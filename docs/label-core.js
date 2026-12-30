@@ -179,6 +179,33 @@ window.LabelCore = (function () {
       + 'purchase price, property tax, or upkeep. In today’s dollars.</div></div>';
   }
 
+  // ── How local a row's figure really is ─────────────────────────────────────
+  // Many rows describe the census tract, the county, or the water utility rather
+  // than the parcel, and which one varies by address (a slow upstream drops solar
+  // from parcel to county; water uses the utility when EPA maps one). The API says
+  // which in `location_notes`, so read it per label. "" = this address, or not said.
+  // ponytail: matches the note's wording; give the payload a geo_level field if
+  // those notes are ever reworded (test_subscores.py pins the current wording).
+  function rowPlace(note) {
+    note = String(note || "");
+    if (/refined to this parcel|queried at this parcel/i.test(note)) return "";
+    if (/national-average/i.test(note)) return "National average";
+    if (/SDWIS record for/i.test(note)) return "Water utility figure";
+    if (/\btract \d/i.test(note)) return "Neighborhood figure";
+    if (/\bcounty \d/i.test(note)) return "County figure";
+    return "";
+  }
+  // "Beats N% of US homes" is a claim about this home, so only a figure for this
+  // home may make it.
+  function rankText(d, data) {
+    var p = d.national_percentile;
+    if (typeof p !== "number" || !isFinite(p)) return "";
+    var place = rowPlace((data.location_notes || {})[d.key]);
+    if (!place) return "Beats " + Math.min(p, 99) + "% of US homes";
+    if (place === "National average") return place + ", not local data";
+    return place + (p >= 100 ? ": best possible nationally" : ": beats " + p + "% nationally");
+  }
+
   // Expandable detail panel body: plain-language "what this measures" + the real
   // per-dimension numbers from the API + a data-quality provenance line.
   function dimDetail(d, data) {
@@ -192,7 +219,7 @@ window.LabelCore = (function () {
       html += '<dl class="dim-nums">';
       // The percentile spelled out, in the one place with room for a sentence.
       if (pct != null) {
-        html += '<div class="dim-num"><dt>Compared with US homes</dt><dd>Better than ' + pct + '% of them</dd></div>';
+        html += '<div class="dim-num"><dt>National rank</dt><dd>' + esc(rankText(d, data)) + '</dd></div>';
       }
       rows.forEach(function (row) {
         html += '<div class="dim-num"><dt>' + esc(row.label) + '</dt><dd>' + esc(row.value) + '</dd></div>';
@@ -235,9 +262,8 @@ window.LabelCore = (function () {
         whisker = '<div class="ci-whisker" style="left:' + wlo + '%;width:' + Math.max(0, whi - wlo)
           + '%"><div class="ci-line"></div></div>';
       }
-      if (typeof d.national_percentile === "number" && isFinite(d.national_percentile)) {
-        notes.push("Beats " + d.national_percentile + "% of US homes");
-      }
+      var rank = rankText(d, data);
+      if (rank) notes.push(esc(rank));
       var g = gradeOf(d);
       // Score and grade, not "48.5 / C" — a slash between them reads as a
       // fraction ("48.5 out of C"). The chip is the same badge the composite
@@ -315,6 +341,10 @@ window.LabelCore = (function () {
   // describes. It used to sit below all thirteen — two-and-a-half phone screens
   // past the first row it was explaining — and only when confidence data existed,
   // even though the rows expand either way.
+  function scaleNote() {
+    return '<p class="scale-note"><strong>Rows are graded on their score out of 100.</strong> The Building and '
+      + 'Site grades above are ranks against US homes, so rows graded C can still add up to a low rank.</p>';
+  }
   function tapHint() {
     return '<p class="dim-hint"><strong>Tap any row</strong> to see what it measures and the numbers behind it.</p>';
   }
@@ -409,31 +439,60 @@ window.LabelCore = (function () {
       var g = a.grade || "\u2014";
       var bg = GRADE_COLORS[g] || "#64748b", ink = GRADE_INK[g] || "#ffffff";
       var pct = a.score == null ? null : Math.round(a.score);
-      return '<div class="axis-cell">'
+      return '<div class="axis-cell"><div class="axis-top">'
+        + '<span class="grade-xl" style="background:' + bg + ';color:' + ink + '">'
+        + esc(g) + '</span><div>'
         + '<div class="axis-cap">' + a.cap + '</div>'
         + '<div class="axis-num">' + (pct == null ? "N/A" : pct)
-        + (pct == null ? "" : '<span class="axis-pct">' + ordSuffix(pct) + ' pct</span>') + '</div>'
-        + '<span class="grade-md" style="background:' + bg + ';color:' + ink + '">'
-        + esc(g) + '</span>'
+        + (pct == null ? "" : '<span class="axis-pct">' + ordSuffix(pct) + ' percentile</span>') + '</div>'
+        + '</div></div>'
         + '<div class="axis-blurb">' + a.blurb + '</div>'
         + '</div>';
     }).join("");
 
-    // Two grades that disagree are the whole point of splitting them, but a
-    // reader shown "A" and "D" with no gloss will assume one of them is wrong.
-    var note = "";
-    var b = axes[0].score, l = axes[1].score;
-    if (b != null && l != null) {
-      var gap = Math.round(b - l);
-      if (Math.abs(gap) >= 20) {
-        note = gap > 0
-          ? "A well-built home in a demanding place: the structure beats most US homes, its surroundings do not."
-          : "A modest structure in a strong place: the surroundings beat most US homes, the building does not.";
-        note += " Both are national percentiles, so they are read the same way.";
-      }
-    }
+    var note = axisNote(axes[0].score, axes[1].score);
     return '<div class="axis-pair">' + cells + '</div>'
-      + (note ? '<div class="axis-note">' + note + '</div>' : "");
+      + '<div class="axis-note">Ranked against US homes.' + (note ? " " + note : "") + '</div>';
+  }
+
+  // Two grades that disagree are the whole point of splitting them, but a reader
+  // shown "A" and "D" with no gloss will assume one of them is wrong. Each side is
+  // described by its OWN rank: choosing the sentence from the gap alone told a
+  // 59th-percentile site that it did not beat most US homes.
+  // Mirrored by _axis_note() in housing_label/label_svg.py.
+  function axisNote(b, s) {
+    if (b == null || s == null || Math.abs(Math.round(b - s)) < 20) return "";
+    function side(v) { v = Math.round(v); return v > 50 ? "above most" : v < 50 ? "below most" : "in the middle"; }
+    var B = side(b), S = side(s);
+    if (B === S) {
+      return "Both rank " + B + ", but the " + (b > s ? "building ranks well above the site." : "site ranks well above the building.");
+    }
+    return "The building ranks " + B + "; the site ranks " + S + ".";
+  }
+
+  // What the home is, with every value nobody observed marked as such. The card is
+  // what gets printed and screenshotted, so the caveat has to sit on the value.
+  // The year mirrors housing_label.confidence.year_built_display: a neighborhood
+  // typical is stated as the range it came from.
+  function buildSummary(data) {
+    var h = data.house || {}, info = data.building || {}, bits = [];
+    function mark(key) {
+      var s = (info[key] || {}).status;
+      return s === "assumed" ? " (assumed)" : s === "estimated" ? " (estimated)" : "";
+    }
+    if (h.construction) bits.push((WALL_LABELS[h.construction] || h.construction) + mark("construction"));
+    var yb = info.year_built;
+    if (yb && yb.value != null && yb.status === "assumed") {
+      var tr = yb.typical_range;
+      bits.push("built " + (tr && tr.length === 2 && tr[0] != null && tr[1] != null
+        ? tr[0] + "\u2013" + tr[1] : "~" + yb.value) + " (area typical)");
+    } else if (yb && yb.value != null) {
+      bits.push("built " + yb.value + mark("year_built"));
+    } else if (h.year_built) {
+      bits.push("built " + h.year_built);
+    }
+    if (h.sqft != null) bits.push(Math.round(h.sqft).toLocaleString() + " sqft" + mark("sqft"));
+    return bits.join(" \u00b7 ");
   }
 
   // Full label card. `opts` may carry {heading, subline} to override the header
@@ -470,27 +529,7 @@ window.LabelCore = (function () {
     if (loc.county_name) metaParts.push(esc(loc.county_name));
     if (loc.climate_zone) metaParts.push("IECC " + esc(loc.climate_zone));
 
-    var subline = opts.subline != null ? opts.subline : (function () {
-      var bits = [];
-      if (h.construction) bits.push(WALL_LABELS[h.construction] || h.construction);
-      // Mirrors housing_label.confidence.year_built_display — the terminal card, the
-      // printable SVG and this one all state a neighborhood typical as the range it
-      // came from. A bare number here reads as a fact about the building, and this
-      // is the one field whose whole difficulty is that it usually is not one.
-      var ybInfo = (data.building || {}).year_built;
-      if (ybInfo && ybInfo.value != null && ybInfo.status === "assumed") {
-        var tr = ybInfo.typical_range;
-        bits.push("built " + (tr && tr.length === 2 && tr[0] != null && tr[1] != null
-          ? tr[0] + "\u2013" + tr[1] + " (area typical)"
-          : "~" + ybInfo.value + " (area typical)"));
-      } else if (ybInfo && ybInfo.value != null) {
-        bits.push("built " + ybInfo.value);
-      } else if (h.year_built) {
-        bits.push("built " + h.year_built);
-      }
-      if (h.sqft != null) bits.push(Math.round(h.sqft).toLocaleString() + " sqft");
-      return bits.length ? esc(bits.join(" · ")) : "";
-    })();
+    var subline = opts.subline != null ? opts.subline : esc(buildSummary(data));
 
     // Detected building context (NSI). Shown only for multi-unit buildings — for
     // a single-family home it just confirms the default assumption, so it's noise.
@@ -506,16 +545,18 @@ window.LabelCore = (function () {
       + (metaParts.length ? '<div class="meta">' + metaParts.join(" &middot; ") + '</div>' : "")
       + (subline ? '<div class="build-line">' + subline + '</div>' : '')
       + (structLine ? '<div class="build-line">' + structLine + '</div>' : '')
-      // "59.9" alone is not a quantity — readers guess percent, price, or index.
-      // The denominator and a one-word caption say what it is before the grade
-      // chip has to.
-      + '</div><div class="label-score"><div class="composite-cap">Overall</div>'
-      + '<div class="composite-num">'
-      + (comp == null ? "N/A" : comp.toFixed(1)) + (comp == null ? "" : '<span class="of100">/100</span>') + '</div>'
-      + '<span class="grade-lg" style="background:' + color + ';color:' + ink + '">' + esc(compGrade) + '</span></div></div>';
+      + '</div></div>';
 
+    // The pair leads. The composite averages the two questions a buyer has into a
+    // number that answers neither, so it follows, smaller, with its own explanation.
+    html += axisPair(data);
+    // "59.9" alone is not a quantity — readers guess percent, price, or index.
+    // The denominator and the caption say what it is before the grade chip has to.
     var confLine = compositeConfLine(data);
-    html += confLine.html;
+    html += '<div class="overall"><span class="grade-lg" style="background:' + color + ';color:' + ink + '">'
+      + esc(compGrade) + '</span><div><span class="composite-cap">Overall</span> <span class="composite-num">'
+      + (comp == null ? "N/A" : comp.toFixed(1)) + (comp == null ? "" : '<span class="of100">/100</span>') + '</span>'
+      + confLine.html + '</div></div>';
     // Caveats change how a specific row should be read ("Infrastructure Burden
     // falls back to the pilot cost model"), so they land before the numbers they
     // qualify rather than below all thirteen.
@@ -523,7 +564,7 @@ window.LabelCore = (function () {
       html += '<div class="insight warn card-caveat">' + esc(c) + '</div>';
     });
     html += strip;
-    html += axisPair(data);
+    if (data.construction_score != null || data.location_score != null) html += scaleNote();
     html += tapHint();
     html += dimRows(data.dimensions || [], data);
     if (metricBits.length) html += '<p class="meta card-metrics">' + esc(metricBits.join("  ·  ")) + '</p>';
@@ -652,7 +693,7 @@ window.LabelCore = (function () {
     WALL_LABELS: WALL_LABELS, UPGRADE_LABELS: UPGRADE_LABELS,
     CONFIDENCE: CONFIDENCE, confInfo: confInfo, compositeConfidence: compositeConfidence,
     confDot: confDot, dimRow: dimRow, dimRows: dimRows, costStrip: costStrip,
-    renderCard: renderCard, deltaTable: deltaTable, legendHtml: legendHtml, tapHint: tapHint,
+    renderCard: renderCard, buildSummary: buildSummary, axisNote: axisNote, rowPlace: rowPlace, deltaTable: deltaTable, legendHtml: legendHtml, tapHint: tapHint,
     legalNote: legalNote, DISCLAIMER_FALLBACK: DISCLAIMER_FALLBACK,
     trajTable: trajTable, trajPointInTime: trajPointInTime, trajDir: trajDir
   };
