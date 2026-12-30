@@ -15,8 +15,8 @@ reflows at 380px — is either meaningless or actively wrong once the thing is a
 sheet of paper. So the two surfaces are drawn separately and constrained
 differently:
 
-* **The sheet has an edge.** Content is budgeted against ``PAGE_H`` and the row
-  pitch is fixed, so a 13-dimension label lands inside one page rather than
+* **The sheet has an edge.** Content is budgeted against ``PAGE_H`` and the rows
+  run in two columns, so a 13-dimension label lands inside one page rather than
   breaking across two at whatever point the browser chose. Nothing is hidden to
   achieve that: the disclosure panels the screen hides behind a tap are the one
   thing left off, because their numbers are the API's own ``details`` and a page
@@ -57,6 +57,7 @@ document a browser will parse if it is ever opened directly.
 from __future__ import annotations
 
 import math
+import re
 
 # badge.py is where the SVG primitives and the grade palette live; importing
 # them (rather than restating them) is what keeps a printed grade the same
@@ -80,32 +81,38 @@ PAGE_H = 1056
 # come out of whatever printer is in the house.
 PAD = 48
 COL = PAGE_W - 2 * PAD
+# The frame sits on that margin and everything else sits inside the frame.
+IN = PAD + 16
+IN_W = COL - 32
+GUTTER = 24
+COL_W = (IN_W - GUTTER) / 2
 
 # Estimated advance width as a fraction of the font size, per weight. There is no
 # web font and no way to measure text, so these are deliberately generous: the
 # system stack resolves to Segoe UI, Roboto, or SF depending on the machine, and
 # the widest of those has to fit.
-_ADVANCE = {400: 0.52, 600: 0.55, 700: 0.57, 800: 0.58}
+_ADVANCE = {400: 0.52, 600: 0.55, 700: 0.57, 800: 0.58, 900: 0.6}
 
-# Mirrors GROUP_LABEL in docs/label-core.js. Context dimensions count in
-# Overall but in neither headline grade (see simulate/dimensions.py); the heading is the only place that says so
-# on a sheet with no room for the paragraph.
+# Mirrors GROUP_LABEL in docs/label-core.js. Context dimensions count in Overall but
+# in neither headline grade (see simulate/dimensions.py), and the heading says so.
+_SITE = "The site & environment"
 _GROUPS = [
-    ("construction", "The building itself"),
-    ("location", "The site & environment"),
-    ("context", "Neighborhood context (in Overall, not Building or Site)"),
+    ("construction", "The building itself", ""),
+    ("location", _SITE, ""),
+    ("context", "Neighborhood context", "Not counted in Building or Site; included in Overall"),
 ]
 _AXES = [
-    ("The building", "construction", "how it is built — envelope, materials, hazard"),
-    ("The site", "location", "what surrounds it — air, noise, water, services"),
+    ("The building", "construction",
+     "How it is built: envelope, materials, and how it stands up to hazards"),
+    ("The site", "location", "What surrounds it: air, noise, water, hazards, and services"),
 ]
 
 _CONF_RANK = {"low": 1, "moderate": 2, "high": 3}
 _CONF_WORD = {"low": "Low", "moderate": "Moderate", "high": "High"}
 
-# The glyph channel (●/◐/○) that the web card pairs with its word is dropped
-# here. At 9.5px on paper the three glyphs are one dot of ink apart, and unlike a
-# screen there is no zoom — so the sheet carries the word alone.
+# The mark (●/◐/○) that the web card pairs with its word is dropped here. At this
+# size on paper the three are one dot of ink apart, and unlike a screen there is no
+# zoom — so the sheet carries the word alone.
 _WALL_LABELS = {
     "frame": "wood frame", "brick": "brick", "brick-frame": "brick veneer",
     "block": "concrete block", "icf": "ICF", "sip": "SIP", "steel": "steel frame",
@@ -181,38 +188,31 @@ def _t(x, y, text, size, *, fill="var(--tx)", weight=None, anchor=None,
     return f'<text {" ".join(attrs)}>{text if raw else _esc(text)}</text>'
 
 
-def _rule(y, x=PAD, w=COL, color="var(--bd)") -> str:
-    return (f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(w)}" height="1" '
+def _rule(y, x=IN, w=IN_W, h=1, color="var(--hair)") -> str:
+    """A hairline between rows, or (5 and 12 high, in ink) the bars between sections."""
+    return (f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(w)}" height="{_num(h)}" '
             f'fill="{color}"/>')
 
 
-def _chip(x, y, w, h, grade: str, size: float, rx: float = 4) -> str:
+def _chip(x, y, w, h, grade: str, size: float) -> str:
     """A grade letter on its own colored field. Color and letter are read from
     the same value, so they cannot disagree — and the letter is what carries the
     grade when the sheet is photocopied in black and white."""
     bg = GRADE_COLORS.get(grade, UNSCORED)
     ink = GRADE_INK.get(grade, UNSCORED_INK)
     return (f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(w)}" height="{_num(h)}" '
-            f'rx="{_num(rx)}" fill="{bg}"/>'
+            f'rx="2" fill="{bg}"/>'
             + _t(x + w / 2, _center_baseline(y + h / 2, size), grade, size,
                  fill=ink, weight=700, anchor="middle"))
 
 
 def _bar(x, y, w, h, score, grade: str) -> str:
-    """Score bar: a track, a fill as long as the score, and a hairline around
-    both. The hairline is what keeps the bar legible when a printer drops light
-    fills, and it is why an unscored row still reads as an empty bar rather than
-    as nothing at all."""
+    """Score bar: a track, and a fill in the grade's color as long as the score."""
     pct = 0.0 if score is None else max(0.0, min(100.0, float(score)))
-    fill = GRADE_COLORS.get(grade, UNSCORED)
-    out = (f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(w)}" height="{_num(h)}" '
-           f'rx="{_num(h / 2)}" fill="var(--track)"/>')
+    out = _rule(y, x, w, h, "var(--bd)")
     if pct > 0:
-        out += (f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(w * pct / 100)}" '
-                f'height="{_num(h)}" rx="{_num(h / 2)}" fill="{fill}"/>')
-    return out + (f'<rect x="{_num(x + 0.5)}" y="{_num(y + 0.5)}" width="{_num(w - 1)}" '
-                  f'height="{_num(h - 1)}" rx="{_num(h / 2)}" fill="none" '
-                  f'stroke="var(--bd)"/>')
+        out += _rule(y, x, w * pct / 100, h, GRADE_COLORS.get(grade, UNSCORED))
+    return out
 
 
 # ── Payload reading ──────────────────────────────────────────────────────────
@@ -297,100 +297,64 @@ def _money(v: float) -> str:
 
 
 # ── Sections ─────────────────────────────────────────────────────────────────
-def _masthead(out: list, source: str, y: float) -> float:
-    out.append(_t(PAD, y, WORDMARK, 11, weight=700, ls=0.8))
-    out.append(_t(PAD + COL, y, source, 10.5, fill="var(--mu)", anchor="end"))
-    out.append(_rule(y + 10))
-    return y + 34
+# Each takes the y its content starts at and returns the y the next one starts at.
+# They follow renderCard() in docs/label-core.js, in the same order.
+def _masthead(out: list, y: float) -> float:
+    # textLength sets the width exactly whatever font the reader has; the size is
+    # what an application that ignores the attribute falls back to.
+    out.append(f'<text x="{IN}" y="{_num(y + 44)}" font-size="54" font-weight="900" '
+               f'fill="var(--ink)" textLength="{IN_W}">Housing Nutrition Label™</text>')
+    out.append(_rule(y + 56, color="var(--ink)"))
+    return y + 64
+
+
+def _build_line(payload: dict) -> str:
+    """What the home is, with every value nobody observed marked as such. Mirrors
+    ``buildSummary`` in docs/label-core.js."""
+    house, info = payload.get("house") or {}, payload.get("building") or {}
+
+    def mark(key: str) -> str:
+        status = (info.get(key) or {}).get("status")
+        return f" ({status})" if status in ("assumed", "estimated") else ""
+
+    bits = []
+    if house.get("construction"):
+        bits.append(_WALL_LABELS.get(house["construction"], house["construction"])
+                    + mark("construction"))
+    yb = year_built_display(info)
+    if yb:
+        # An assumed year already says "(area typical)".
+        bits.append(f"built {yb}" + ("" if "(" in yb else mark("year_built")))
+    elif house.get("year_built"):
+        bits.append(f'built {house["year_built"]}')
+    if house.get("sqft") is not None:
+        bits.append(f'{_r(house["sqft"]):,} sqft' + mark("sqft"))
+    st = payload.get("structure") or {}
+    if st.get("num_units") and st["num_units"] > 1:
+        bits.append(f'{st["num_units"]}-unit building')
+    return " · ".join(bits)
 
 
 def _identity(out: list, payload: dict, address, y: float) -> float:
-    """Address, context, and the composite — the block that says which house this
-    is. The composite sits right, at the size the eye lands on first, because a
-    sheet handed to somebody else has to answer "what is this" before "how good"."""
+    """Which house this is, before anything about how good it is."""
     loc = payload.get("location") or {}
     house = payload.get("house") or {}
-    score_w = 150                       # reserved for the composite block
-    title_w = COL - score_w - 24
-
     heading = address or loc.get("label") or ""
     # Both halves or neither: a payload carrying one coordinate is a payload with
     # no location, and half a coordinate is not a heading.
     if not heading and house.get("lat") is not None and house.get("lon") is not None:
         heading = f'{house["lat"]}, {house["lon"]}'
-    top = y
-    for line in _wrap(heading, title_w, 21, 700, max_lines=2):
-        out.append(_t(PAD, y + 16, line, 21, weight=700, fill="var(--hd)"))
-        y += 26
+    for line in _wrap(heading, IN_W, 21, 800, max_lines=2):
+        out.append(_t(IN, y + 18, line, 21, weight=800, fill="var(--ink)"))
+        y += 25
     meta = " · ".join(
-        [b for b in (loc.get("county_name"),
-                     f'IECC {loc["climate_zone"]}' if loc.get("climate_zone") else None) if b])
-    if meta:
-        out.append(_t(PAD, y + 12, _fit(meta, title_w, 11.5), 11.5, fill="var(--mu)"))
-        y += 18
-    bits = []
-    if house.get("construction"):
-        bits.append(_WALL_LABELS.get(house["construction"], house["construction"]))
-    yb = year_built_display(payload.get("building"))
-    if yb:
-        bits.append(f"built {yb}")
-    elif house.get("year_built"):
-        bits.append(f'built {house["year_built"]}')
-    if house.get("sqft") is not None:
-        bits.append(f'{_r(house["sqft"]):,} sqft')
-    st = payload.get("structure") or {}
-    if st.get("num_units") and st["num_units"] > 1:
-        bits.append(f'{st["num_units"]}-unit building')
-    if bits:
-        out.append(_t(PAD, y + 12, _fit(" · ".join(bits), title_w, 11.5), 11.5,
-                      fill="var(--mu)"))
-        y += 18
-
-    # The composite. "59.9" alone is not a quantity, so the denominator and a
-    # one-word caption say what it is before the grade chip has to.
-    comp = payload.get("composite_score")
-    grade = payload.get("composite_national_grade") or "—"
-    right = PAD + COL
-    out.append(_t(right, top + 10, "OVERALL", 9, fill="var(--mu)", weight=600,
-                  ls=0.7, anchor="end"))
-    shown = "N/A" if comp is None else f"{float(comp):.1f}"
-    out.append(_t(right - 52, top + 44, shown, 32, weight=800, fill="var(--hd)", anchor="end"))
-    if comp is not None:
-        out.append(_t(right - 48, top + 44, "/100", 12, fill="var(--mu)", weight=600))
-    out.append(_chip(right - 42, top + 54, 42, 42, grade, 24, rx=6))
-    return max(y, top + 104)
-
-
-def _confidence_line(out: list, payload: dict, y: float) -> float:
-    cc = _composite_confidence(payload)
-    if not cc:
-        return y
-    quality = ", ".join(f'{name} {_CONF_WORD[c["tier"]]}' for name, c in (
-        ("Building", _composite_confidence(payload, "construction")),
-        ("Site", _composite_confidence(payload, "location"))) if c)
-    text = (f'Overall is the average of the {cc["n_scored"]} dimensions scored here, '
-            f'out of {cc["n_total"]}. Data quality: {quality}.')
-    out.append(_t(PAD, y + 10, _fit(text, COL, 10.5), 10.5, fill="var(--mu)"))
-    return y + 22
-
-
-def _caveats(out: list, payload: dict, y: float) -> float:
-    """Caveats land above the numbers they qualify, the same order the card uses:
-    a note that a row rests on a pilot cost model changes how that row is read,
-    and a reader who meets it underneath thirteen rows has already read them."""
-    for c in payload.get("caveats") or []:
-        lines = _wrap(c, COL - 22, 10, max_lines=2)
-        if not lines:
-            continue
-        h = 10 + 13 * len(lines)
-        out.append(f'<rect x="{PAD}" y="{_num(y)}" width="{COL}" height="{_num(h)}" '
-                   f'rx="3" fill="var(--note)"/>')
-        out.append(f'<rect x="{PAD}" y="{_num(y)}" width="3" height="{_num(h)}" '
-                   f'fill="var(--noteline)"/>')
-        for i, line in enumerate(lines):
-            out.append(_t(PAD + 12, y + 15 + i * 13, line, 10, fill="var(--tx)"))
-        y += h + 8
-    return y
+        b for b in (loc.get("county_name"),
+                    f'IECC {loc["climate_zone"]}' if loc.get("climate_zone") else None,
+                    _build_line(payload)) if b)
+    for line in _wrap(meta, IN_W, 12, max_lines=2):
+        out.append(_t(IN, y + 13, line, 12, fill="var(--mu)"))
+        y += 17
+    return y + 8
 
 
 def _axis_note(b: float | None, s: float | None) -> str:
@@ -408,40 +372,94 @@ def _axis_note(b: float | None, s: float | None) -> str:
 
 
 def _axis_pair(out: list, payload: dict, y: float) -> float:
-    """The two headline grades, side by side and the same size. A buyer asks two
-    questions, not one, and the composite above averages them away."""
+    """The two headline grades, the biggest things on the sheet and the same size.
+    A buyer asks two questions, not one, and the composite averages them away."""
+    out.append(_rule(y, h=12, color="var(--ink)"))
+    y += 12
     if all(payload.get(f"{k}_score") is None for _cap, k, _b in _AXES):
         return y
-    cell_w, gap, h = (COL - 14) / 2, 14, 82
-    for i, (cap, key, blurb) in enumerate(_AXES):
-        x = PAD + i * (cell_w + gap)
+    right = IN + IN_W
+    out.append(_t(right, y + 15, "Ranked against US homes", 11.5, weight=700,
+                  fill="var(--ink)", anchor="end"))
+    y += 21
+    for cap, key, blurb in _AXES:
         score = payload.get(f"{key}_score")
         grade = payload.get(f"{key}_national_grade") or "—"
-        out.append(f'<rect x="{_num(x)}" y="{_num(y)}" width="{_num(cell_w)}" '
-                   f'height="{h}" rx="6" fill="none" stroke="var(--bd)"/>')
-        out.append(_t(x + 14, y + 20, cap.upper(), 9, fill="var(--mu)", weight=600, ls=0.7))
+        out.append(_rule(y))
+        out.append(_t(IN, y + 23, cap, 23, weight=900, fill="var(--ink)"))
+        out.append(_t(IN, y + 40, blurb, 11, fill="var(--mu)"))
         if score is None:
-            out.append(_t(x + 14, y + 45, "Not scored", 17, weight=700, fill="var(--mu)"))
+            out.append(_t(right - 54, y + 32, "Not scored", 17, weight=700,
+                          fill="var(--mu)", anchor="end"))
         else:
             pct = _r(float(score))
-            out.append(_t(x + 14, y + 46, str(pct), 22, weight=800, fill="var(--hd)"))
-            out.append(_t(x + 14 + _text_w(str(pct), 22, 800) + 5, y + 46,
-                          f"{_ordinal(pct)} percentile", 10, fill="var(--mu)", weight=600))
-        out.append(_chip(x + cell_w - 44, y + 16, 32, 32, grade, 19, rx=5))
-        for j, line in enumerate(_wrap(blurb, cell_w - 28, 9.5, max_lines=2)):
-            out.append(_t(x + 14, y + 62 + j * 12, line, 9.5, fill="var(--mu)"))
-    y += h + 8
-
+            out.append(_t(right - 133, y + 36, str(pct), 32, weight=900,
+                          fill="var(--ink)", anchor="end"))
+            out.append(_t(right - 130, y + 36, f"{_ordinal(pct)} percentile", 11,
+                          fill="var(--mu)", weight=600))
+        out.append(_chip(right - 42, y + 5, 42, 42, grade, 25))
+        y += 52
     # Two grades that disagree are the point of splitting them, but a reader shown
     # "A" and "D" with no gloss assumes one of them is wrong.
-    b, s = payload.get("construction_score"), payload.get("location_score")
-    note = _axis_note(b, s)
+    note = _axis_note(payload.get("construction_score"), payload.get("location_score"))
     if note:
-        note = "Ranked against US homes. " + note
-        lines = _wrap(note, COL, 10, max_lines=2)
+        out.append(_rule(y))
+        out.append(_t(IN, y + 16, note, 11.5))
+        y += 23
+    return y
+
+
+def _confidence_line(out: list, payload: dict, y: float) -> float:
+    """How Overall was built, and how solid the data under each headline grade is."""
+    cc = _composite_confidence(payload)
+    if not cc:
+        return y
+    quality = ", ".join(f'{name} {_CONF_WORD[c["tier"]]}' for name, c in (
+        ("Building", _composite_confidence(payload, "construction")),
+        ("Site", _composite_confidence(payload, "location"))) if c)
+    n, total = cc["n_scored"], cc["n_total"]
+    text = (f'The average of the {n} dimension{"" if n == 1 else "s"} we could score'
+            + (f" here, out of {total}" if n != total else "") + f". Data quality: {quality}.")
+    missing = [str(d.get("label") or d.get("key") or "") for d in payload.get("dimensions") or []
+               if not isinstance(d.get("score"), (int, float))]
+    if missing:
+        text += f' Not scored: {", ".join(missing)}.'
+    for line in _wrap(text, IN_W - 60, 11, max_lines=2):
+        out.append(_t(IN, y + 11, line, 11, fill="var(--mu)"))
+        y += 14
+    return y
+
+
+def _overall(out: list, payload: dict, y: float) -> float:
+    """The composite, after the pair and smaller. "59.9" alone is not a quantity,
+    so it carries its denominator and a line saying what it is an average of."""
+    comp = payload.get("composite_score")
+    grade = payload.get("composite_national_grade") or "—"
+    shown = "N/A" if comp is None else f"{float(comp):.1f}"
+    out.append(_rule(y))
+    out.append(_t(IN, y + 20, "Overall", 16, weight=800, fill="var(--ink)"))
+    out.append(_t(IN + 68, y + 20, shown, 16, weight=800, fill="var(--ink)"))
+    if comp is not None:
+        out.append(_t(IN + 71 + _text_w(shown, 16, 700), y + 20, "/100", 11, fill="var(--mu)",
+                      weight=600))
+    out.append(_chip(IN + IN_W - 34, y + 7, 34, 34, grade, 20))
+    return max(_confidence_line(out, payload, y + 25), y + 41) + 8
+
+
+def _caveats(out: list, payload: dict, y: float) -> float:
+    """Caveats land above the numbers they qualify, the same order the card uses:
+    a note that a row rests on a pilot cost model changes how that row is read,
+    and a reader who meets it underneath thirteen rows has already read them."""
+    for c in payload.get("caveats") or []:
+        lines = _wrap(c, IN_W - 24, 11, max_lines=2)
+        if not lines:
+            continue
+        h = 12 + 14 * len(lines)
+        out.append(f'<rect x="{IN + 1}" y="{_num(y + 1)}" width="{IN_W - 2}" height="{_num(h - 2)}" '
+                   f'fill="var(--note)" stroke="var(--ink)" stroke-width="2"/>')
         for i, line in enumerate(lines):
-            out.append(_t(PAD, y + 10 + i * 12, line, 10, fill="var(--mu)"))
-        y += 12 * len(lines) + 6
+            out.append(_t(IN + 12, y + 17 + i * 14, line, 11))
+        y += h + 8
     return y
 
 
@@ -453,80 +471,156 @@ def _cost_strip(out: list, payload: dict, y: float) -> float:
     pv = _cost_pv(house, base)
     if pv is None:
         return y
-    same = abs(pv) < 1
+    right = IN + IN_W
     label = (base or {}).get("label") or "a typical comparable here"
-    out.append(_rule(y))
-    out.append(_t(PAD, y + 18, "COST TO RUN, OVER A 30-YEAR MORTGAGE", 9,
-                  fill="var(--mu)", weight=600, ls=0.7))
-    if same:
-        out.append(_t(PAD, y + 42, "About the same to run", 19, weight=800, fill="var(--hd)"))
-        out.append(_t(PAD, y + 60, _fit(f"as {label}", COL, 10.5), 10.5, fill="var(--mu)"))
+    out.append(_rule(y, h=5, color="var(--ink)"))
+    out.append(_t(IN, y + 21, "Cost to run, over a 30-year mortgage", 11.5, weight=700,
+                  fill="var(--ink)"))
+    if abs(pv) < 1:
+        head, than = "About the same to run", f"as {label}"
     else:
-        word = "less" if pv > 0 else "more"
-        head = f"{_money(_round_money(pv))} {word} to run"
-        out.append(_t(PAD, y + 42, _fit(head, COL, 19, 800), 19, weight=800, fill="var(--hd)"))
+        word, color = ("less", "--less") if pv > 0 else ("more", "--more")
+        head = (f'{_money(_round_money(pv))} <tspan fill="var({color})">{word}</tspan> to run')
         per_year = _r(abs(pv / _annuity(30, 0.04)) / 10) * 10
-        out.append(_t(PAD, y + 60, _fit(f"than {label} — about {_money(per_year)} a year",
-                                        COL, 10.5), 10.5, fill="var(--mu)"))
+        than = f"than {label} — about {_money(per_year)} a year"
+    out.append(_t(IN, y + 45, head, 23, weight=900, fill="var(--ink)", raw=True))
     monthly = (payload.get("metrics") or {}).get("est_monthly_energy_cost")
     if monthly is not None:
-        out.append(_t(PAD + COL, y + 42, f"Energy bill about ${_r(monthly):,} a month", 10.5,
-                      fill="var(--mu)", anchor="end"))
-    out.append(_t(PAD + COL, y + 60, "Energy and likely disaster losses only — not price, "
-                                     "tax, or upkeep", 9, fill="var(--mu)", anchor="end"))
-    out.append(_rule(y + 70))
-    return y + 80
+        out.append(_t(right, y + 45, f"Estimated energy bill: ${_r(monthly):,} a month", 11.5,
+                      weight=700, fill="var(--ink)", anchor="end"))
+    out.append(_t(IN, y + 62, _fit(than, IN_W, 11.5), 11.5))
+    out.append(_t(IN, y + 77, "Counts energy bills and likely disaster losses only, not the "
+                  "purchase price, property tax, or upkeep. In today’s dollars.", 10,
+                  fill="var(--mu)"))
+    return y + 88
 
 
-def _dim_rows(out: list, payload: dict, y: float) -> float:
-    """The thirteen rows, grouped the way a buyer's question splits: is the
-    problem the house, or the block? Each row carries the name, the bar, the
-    number, the letter, and — in the caption — the percentile spelled out, since
-    "17th US" reads as a rank from the top when it means the opposite."""
-    dims = payload.get("dimensions") or []
-    conf = payload.get("confidence") or {}
-    by_kind: dict[str, list] = {}
-    for d in dims:
-        by_kind.setdefault(d.get("kind") or "", []).append(d)
-    order = [(k, lab) for k, lab in _GROUPS if by_kind.get(k)]
-    grouped = len(order) > 1 and sum(len(v) for _k, v in by_kind.items()) == sum(
-        len(by_kind[k]) for k, _lab in order)
-    if not grouped:
-        order = [("", "")]
-        by_kind = {"": dims}
-
-    note_w, score_x, chip_x = 190, PAD + COL - 34, PAD + COL - 28
-    for key, group_label in order:
-        if group_label:
-            out.append(_t(PAD, y + 10, group_label.upper(), 9, fill="var(--mu)",
-                          weight=600, ls=0.7))
-            y += 20
-        for d in by_kind[key]:
-            score, grade = d.get("score"), _grade_of(d)
-            scored = isinstance(score, (int, float))
-            name_w = COL - note_w - 90
-            out.append(_t(PAD, y + 11, _fit(d.get("label") or d.get("key") or "", name_w, 12, 600),
-                          12, weight=600))
-            notes = []
-            if isinstance(d.get("national_percentile"), (int, float)):
-                notes.append(f'Beats {_r(d["national_percentile"])}% of US homes')
-            tier = conf.get(d.get("key"))
-            if tier in _CONF_WORD:
-                notes.append(f"{_CONF_WORD[tier]} data")
-            if not scored:
-                notes = ["No data here — left out of Overall"]
-            if notes:
-                out.append(_t(score_x - 46, y + 11,
-                              _fit(" · ".join(notes), note_w, 9.5), 9.5,
-                              fill="var(--mu)", anchor="end"))
-            if scored:
-                out.append(_t(score_x, y + 11, f"{float(score):.1f}", 11.5,
-                              weight=700, anchor="end"))
-            out.append(_chip(chip_x, y + 1, 28, 15, grade if scored else "—", 10.5, rx=3))
-            out.append(_bar(PAD, y + 18, COL, 7, score if scored else None, grade))
-            y += 31
-        y += 2
+def _rows_head(out: list, payload: dict, y: float) -> float:
+    """What the rows are measured in, above the rows. Mirrors ``rowsHead``."""
+    out.append(_rule(y, h=12, color="var(--ink)"))
+    y += 12
+    x = IN
+    for g, span in (("A", "80+"), ("B", "60–79"), ("C", "40–59"), ("D", "20–39"), ("F", "0–19")):
+        out.append(f'<rect x="{_num(x)}" y="{_num(y + 7)}" width="10" height="10" rx="2" '
+                   f'fill="{GRADE_COLORS[g]}"/>')
+        out.append(_t(x + 15, y + 16, f"{g} {span}", 11, fill="var(--mu)"))
+        x += 70
+    out.append(_t(IN + IN_W, y + 16, "Score out of 100", 11.5, weight=700, fill="var(--ink)",
+                  anchor="end"))
+    y += 24
+    if any(payload.get(f"{k}_score") is not None for _c, k, _b in _AXES):
+        out.append(_t(IN, y + 10, "The Building and Site grades above are ranks against US homes, so "
+                      "rows graded C can still add up to a low rank.",
+                      10, fill="var(--mu)"))
+        y += 18
     return y
+
+
+def _rank_text(d: dict, payload: dict) -> str:
+    """"Beats N% of US homes" is a claim about this home, so only a figure for this
+    home may make it. Mirrors ``rowPlace`` and ``rankText`` in docs/label-core.js."""
+    p = d.get("national_percentile")
+    if not isinstance(p, (int, float)):
+        return ""
+    p = _r(p)
+    note = str((payload.get("location_notes") or {}).get(d.get("key")) or "")
+    if not note or re.search(r"refined to this parcel|queried at this parcel", note, re.I):
+        return f"Beats {min(p, 99)}% of US homes"
+    if re.search(r"national-average", note, re.I):
+        return "National average, not local data"
+    for pattern, place in ((r"SDWIS record for", "Water utility figure"),
+                           (r"\btract \d", "Neighborhood figure"),
+                           (r"\bcounty \d", "County figure")):
+        if re.search(pattern, note, re.I):
+            return place + (": best possible nationally" if p >= 100 else f": beats {p}% nationally")
+    return f"Beats {min(p, 99)}% of US homes"
+
+
+def _dim_row(out: list, d: dict, payload: dict, x: float, y: float, air: float) -> float:
+    """Name, number, and letter; the bar; then a caption with the rank spelled out,
+    since "17th US" reads as a rank from the top when it means the opposite. ``air``
+    is extra height for the row, when the page has some to give."""
+    score, grade = d.get("score"), _grade_of(d)
+    scored = isinstance(score, (int, float))
+    out.append(_rule(y, x, COL_W))
+    bottom, y = y + air, y + air * 0.4
+    out.append(_t(x, y + 14, _fit(d.get("label") or d.get("key") or "", COL_W - 100, 12.5, 700),
+                  12.5, weight=700))
+    if scored:
+        out.append(_t(x + COL_W - 24, y + 14, f"{float(score):.1f}", 12.5, weight=700, anchor="end"))
+        out.append(_chip(x + COL_W - 18, y + 2, 18, 15, grade, 11))
+        notes = [_rank_text(d, payload)]
+    else:
+        out.append(_t(x + COL_W, y + 14, "Not scored here", 11, fill="var(--mu)", anchor="end"))
+        notes = ["No data for this address, so left out of Overall"]
+    out.append(_bar(x, y + 19 + air * 0.2, COL_W, 6, score if scored else None, grade))
+    tier = (payload.get("confidence") or {}).get(d.get("key"))
+    if scored and tier in _CONF_WORD:
+        notes.append(f"{_CONF_WORD[tier]} data")
+    if scored and d.get("key") == "resilience":
+        notes.append("Counts in both grades")
+    y = bottom + 25 - air * 0.2
+    for line in _wrap(" · ".join(n for n in notes if n), COL_W, 10, max_lines=2):
+        out.append(_t(x, y + 10, line, 10, fill="var(--mu)"))
+        y += 13
+    return y + 2 + air * 0.2
+
+
+def _dim_columns(out: list, payload: dict, y: float, air: float) -> float:
+    """The thirteen rows, grouped the way a buyer's question splits: is the problem
+    the house, or the block? One column on the web; two here, because a Letter page
+    is as wide as two of those columns and not tall enough for one."""
+    dims = payload.get("dimensions") or []
+    groups = [(label, sub, [d for d in dims if d.get("kind") == kind])
+              for kind, label, sub in _GROUPS]
+    groups = [g for g in groups if g[2]]
+    if len(groups) > 1 and sum(len(g[2]) for g in groups) == len(dims):
+        site = [g for g in groups if g[0] == _SITE]
+        columns = [[g for g in groups if g[0] != _SITE], site]
+    else:
+        half = (len(dims) + 1) // 2
+        columns = [[("", "", dims[:half])], [("", "", dims[half:])]]
+
+    metrics, bits = payload.get("metrics") or {}, []
+    if metrics.get("eui_kbtu_sqft_yr") is not None:
+        bits.append(f'Uses {metrics["eui_kbtu_sqft_yr"]:.1f} kBTU of energy per sqft a year (EUI)')
+    if metrics.get("est_monthly_energy_cost") is not None and _cost_pv(
+            payload.get("cost"), payload.get("baseline_cost")) is None:
+        bits.append(f'Estimated energy bill ${_r(metrics["est_monthly_energy_cost"]):,} a month')
+    if metrics.get("fiscal_ratio") is not None:
+        bits.append(f'Its property tax and utility fees cover {metrics["fiscal_ratio"]:.2f}× '
+                    "what city services here cost (fiscal ratio)")
+    if _composite_confidence(payload):
+        bits.append("“High data” means solid data, not a good score.")
+
+    ends = []
+    for i, column in enumerate(columns):
+        x, cy = IN + i * (COL_W + GUTTER), y
+        for label, sub, rows in column:
+            if label:
+                out.append(_rule(cy, x, COL_W, h=5, color="var(--ink)"))
+                out.append(_t(x, cy + 21, label, 15, weight=900, fill="var(--ink)"))
+                cy += 27
+                if sub:
+                    out.append(_t(x, cy + 7, sub, 10, fill="var(--mu)"))
+                    cy += 13
+            for d in rows:
+                cy = _dim_row(out, d, payload, x, cy, air)
+            cy += 4
+        ends.append(cy)
+    if bits:
+        # The web card has these below the rows; the shorter column has the room.
+        i = ends.index(min(ends))
+        x, cy = IN + i * (COL_W + GUTTER), ends[i]
+        out.append(_rule(cy, x, COL_W, h=5, color="var(--ink)"))
+        cy += 8
+        for bit in bits:
+            for line in _wrap(bit, COL_W, 10, max_lines=2):
+                out.append(_t(x, cy + 10, line, 10, fill="var(--mu)"))
+                cy += 13
+            cy += 2
+        ends[i] = cy + 4
+    return max(ends)
 
 
 def _footer(out: list, payload: dict, y: float, generated, source: str) -> float:
@@ -534,25 +628,16 @@ def _footer(out: list, payload: dict, y: float, generated, source: str) -> float
     numbers; on paper it is one glance, and a sheet that leaves the house is the
     copy most likely to be read with nothing of ours anywhere near it — so this
     carries the whole disclaimer rather than the short form the badge uses."""
-    metrics = payload.get("metrics") or {}
-    bits = []
-    if metrics.get("eui_kbtu_sqft_yr") is not None:
-        bits.append(f'Uses {metrics["eui_kbtu_sqft_yr"]:.1f} kBTU per sqft a year (EUI)')
-    if metrics.get("fiscal_ratio") is not None:
-        bits.append(f'Tax and fees cover {metrics["fiscal_ratio"]:.2f}× the cost to serve it')
-    if bits:
-        out.append(_t(PAD, y + 10, _fit("  ·  ".join(bits), COL, 9.5), 9.5, fill="var(--mu)"))
-        y += 18
     out.append(_rule(y))
-    y += 14
-    for line in _wrap(payload.get("disclaimer") or DISCLAIMER, COL, 8.5, max_lines=5):
-        out.append(_t(PAD, y + 8, line, 8.5, fill="var(--mu)"))
-        y += 11
+    y += 5
+    for line in _wrap(payload.get("disclaimer") or DISCLAIMER, IN_W, 9, max_lines=5):
+        out.append(_t(IN, y + 9, line, 9, fill="var(--mu)"))
+        y += 11.5
     stamp = [f"{WORDMARK} · {source}"]
     if generated:
         stamp.append(f"scored {generated}")
-    out.append(_t(PAD, y + 12, _fit(" · ".join(stamp), COL, 8.5), 8.5, fill="var(--mu)"))
-    return y + 18
+    out.append(_t(IN, y + 12, _fit(" · ".join(stamp), IN_W, 9), 9, fill="var(--mu)"))
+    return y + 22
 
 
 # ── The sheet ────────────────────────────────────────────────────────────────
@@ -570,12 +655,13 @@ def validate_theme(theme: str) -> None:
 
 
 def _sheet_css(theme: str) -> str:
-    """The badge's theme tokens plus the two this renderer adds. Same shape, so a
-    reader who has both files open sees one system, not two."""
+    """The badge's theme tokens plus the label card's own (docs/label-core.css)."""
     css = _theme_css(theme)
-    extra = ("--track:#eceae4;--note:#f4f1ea;--noteline:#c9a227;--hd:#13233d")
-    dark = ("--track:#232b3a;--note:#1e2634;--noteline:#c9a227;--hd:#e8e6e0")
-    css += f":root{{{extra if theme != 'dark' else dark}}}"
+    light = ("--ink:#13233d;--hair:rgba(19,35,61,.28);--note:#fbe3b4;"
+             "--less:#166534;--more:#b91c1c")
+    dark = ("--ink:#e8e6e0;--hair:rgba(232,230,224,.28);--note:#4a3714;"
+            "--less:#4ade80;--more:#f87171")
+    css += f":root{{{light if theme != 'dark' else dark}}}"
     if theme == "auto":
         css += f"@media(prefers-color-scheme:dark){{:root{{{dark}}}}}"
     return css
@@ -604,15 +690,29 @@ def render_sheet(payload: dict, *, address: str | None = None, theme: str = "lig
     """
     validate_theme(theme)
 
-    out: list[str] = []
-    y = _masthead(out, source, PAD + 10)
-    y = _identity(out, payload, address, y)
-    y = _confidence_line(out, payload, y)
-    y = _caveats(out, payload, y + 4)
-    y = _axis_pair(out, payload, y + 4)
-    y = _cost_strip(out, payload, y + 4)
-    y = _dim_rows(out, payload, y + 6)
-    y = _footer(out, payload, y, generated, source)
+    def draw(air: float = 0) -> tuple[list[str], float]:
+        out: list[str] = []
+        y = _masthead(out, PAD + 8)
+        y = _identity(out, payload, address, y)
+        y = _axis_pair(out, payload, y)
+        y = _overall(out, payload, y)
+        y = _caveats(out, payload, y)
+        y = _cost_strip(out, payload, y)
+        y = _rows_head(out, payload, y)
+        y = _dim_columns(out, payload, y, air)
+        return out, _footer(out, payload, y, generated, source)
+
+    # Drawn tight first, then again with whatever the page has left shared out among
+    # the rows of the longer column, so it still fits.
+    out, y = draw()
+    spare = PAGE_H - PAD - y
+    kinds = [d.get("kind") for d in payload.get("dimensions") or []]
+    if spare > 0 and kinds:
+        site = kinds.count("location")
+        out, y = draw(min(10, spare / max(site, len(kinds) - site)))
+    # One heavy frame, square corners, ending where the label does.
+    out.append(f'<rect x="{PAD + 1}" y="{PAD + 1}" width="{COL - 2}" height="{_num(y - PAD - 2)}" '
+               'fill="none" stroke="var(--ink)" stroke-width="2"/>')
     height = max(PAGE_H, _r(y + PAD))
 
     grades = ", ".join(
