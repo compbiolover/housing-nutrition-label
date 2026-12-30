@@ -471,12 +471,12 @@ _SHARED_HOST_RE = re.compile(r"^services\d*\.arcgis\.com$")
 
 # The public datasets behind a label, by the host that serves each one. A host is
 # the right key because each of these services is one dataset here: we ask
-# nsi.sec.usace.army.mil exactly one question, and asking chronicdata.cdc.gov a
+# github.com exactly one question (the packed NSI file), and asking chronicdata.cdc.gov a
 # second one would be a second dataset with its own row. The names are what a
 # reader is told when one of them is missing from their label, so they are the
 # publisher's name for the data, not ours — "CDC PLACES", not "health".
 DATASET_NAMES = {
-    "nsi.sec.usace.army.mil": "the USACE National Structure Inventory",
+    "github.com": "the USACE National Structure Inventory (2022 release)",
     "hazards.fema.gov": "the FEMA National Flood Hazard Layer",
     "earthquake.usgs.gov": "the USGS seismic hazard service",
     "chronicdata.cdc.gov": "CDC PLACES",

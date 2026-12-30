@@ -91,7 +91,7 @@ class Location:
     sqft: float | None = None
     foundation: str | None = None         # slab | crawl | partial-basement | full-basement
     construction: str | None = None       # frame | vinyl | brick | block | stone | icf | sip (coarse)
-    structure_source: str | None = None   # "NSI" when detected
+    structure_source: str | None = None   # "NSI 2022" when detected
     structure_unavailable: bool = False    # NSI unreachable this pass (don't cache the label)
     structure_attr_source: str | None = None  # NSI provenance: "P" parcel/observed, else modeled
     units_confidence: str | None = None   # "detected" (from NSI) | "estimated" (cluster heuristic)
@@ -338,12 +338,12 @@ def resolve_location(
 
     from housing_label.enrich.footprint import footprint_for_point
     from housing_label.enrich.footprint import warm as footprint_warm
-    from housing_label.enrich.structure import NSIUnavailable, structure_for_point
+    from housing_label.enrich.structure import NSI_URL, NSIUnavailable, structure_for_point
     from housing_label.enrich.water_system import (
         ServiceAreaUnavailable, water_system_for_point)
 
     def _structure():
-        # Building structure (USACE NSI, live keyless API): what kind of
+        # Building structure (USACE NSI, 2022 release): what kind of
         # building sits here — single-family, multi-family, unit count,
         # stories.
         try:
@@ -571,7 +571,7 @@ def resolve_location(
         # A task the window ran out on is an outage for this request, and is
         # treated exactly like one: NSI's flag keeps the label out of the cache.
         s, loc.structure_unavailable = _outcome(structure, (None, True),
-                                                "nsi.sec.usace.army.mil")
+                                                utils.host_of(NSI_URL))
         if s:
             loc.structure_type = s.get("structure_type")
             loc.num_units = s.get("num_units")

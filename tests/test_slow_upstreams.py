@@ -642,9 +642,9 @@ def test_the_label_says_which_dataset_it_gave_up_on():
     from housing_label.api import _dropped_datasets, _may_cache
 
     utils.begin(per_host=1)
-    utils._timings.starved = ["nsi.sec.usace.army.mil", "made.up.example"]
+    utils._timings.starved = ["github.com", "made.up.example"]
     assert _dropped_datasets() == [
-        {"host": "nsi.sec.usace.army.mil", "dataset": "the USACE National Structure Inventory"},
+        {"host": "github.com", "dataset": "the USACE National Structure Inventory (2022 release)"},
         # An upstream nobody added to the roster is still named, by its host: a
         # dataset that says "made.up.example" is searchable, one that says "a
         # public dataset" is not.
