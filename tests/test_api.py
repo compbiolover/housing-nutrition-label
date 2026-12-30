@@ -19,6 +19,11 @@ def test_api_healthz_and_validation():
     assert client.get("/healthz").json() == {"ok": True}
     # Missing both address and lat/lon → 400, no network involved.
     assert client.get("/label").status_code == 400
+    # A year the scorer would silently drop is refused, on every scoring endpoint.
+    for path in ("/label", "/density", "/timeline", "/label.svg"):
+        for year in (3000, 1500):
+            r = client.get(path, params={"lat": 35.1, "lon": -89.9, "year_built": year})
+            assert r.status_code == 400 and "year_built" in r.text, (path, year, r.text)
 
 
 def test_cors_default_allowlist():

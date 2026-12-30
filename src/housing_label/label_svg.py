@@ -87,13 +87,13 @@ COL = PAGE_W - 2 * PAD
 # the widest of those has to fit.
 _ADVANCE = {400: 0.52, 600: 0.55, 700: 0.57, 800: 0.58}
 
-# Mirrors GROUP_LABEL in docs/label-core.js. Context dimensions are shown and not
-# graded (see simulate/dimensions.py); the heading is the only place that says so
+# Mirrors GROUP_LABEL in docs/label-core.js. Context dimensions count in
+# Overall but in neither headline grade (see simulate/dimensions.py); the heading is the only place that says so
 # on a sheet with no room for the paragraph.
 _GROUPS = [
     ("construction", "The building itself"),
     ("location", "The site & environment"),
-    ("context", "Neighborhood context (not graded)"),
+    ("context", "Neighborhood context (in Overall, not Building or Site)"),
 ]
 _AXES = [
     ("The building", "construction", "how it is built — envelope, materials, hazard"),
@@ -229,13 +229,15 @@ def _grade_of(d: dict) -> str:
     return "A" if s >= 80 else "B" if s >= 60 else "C" if s >= 40 else "D" if s >= 20 else "F"
 
 
-def _composite_confidence(payload: dict):
+def _composite_confidence(payload: dict, kind: str | None = None):
     """Coverage-penalized composite confidence — the Python of
     ``compositeConfidence`` in docs/label-core.js, kept in step so the printed
     sheet and the screen it was printed from cannot report different data
     quality for the same house."""
     conf = payload.get("confidence") or {}
-    dims = payload.get("dimensions") or []
+    # `kind` limits it to what one headline grade is built from; resilience feeds both.
+    dims = [d for d in payload.get("dimensions") or []
+            if not kind or d.get("kind") == kind or d.get("key") == "resilience"]
     n_total = len(dims)
     ranks, n_scored = [], 0
     for d in dims:
@@ -363,8 +365,11 @@ def _confidence_line(out: list, payload: dict, y: float) -> float:
     cc = _composite_confidence(payload)
     if not cc:
         return y
+    quality = ", ".join(f'{name} {_CONF_WORD[c["tier"]]}' for name, c in (
+        ("Building", _composite_confidence(payload, "construction")),
+        ("Site", _composite_confidence(payload, "location"))) if c)
     text = (f'Overall is the average of the {cc["n_scored"]} dimensions scored here, '
-            f'out of {cc["n_total"]}. Data quality: {_CONF_WORD[cc["tier"]]}.')
+            f'out of {cc["n_total"]}. Data quality: {quality}.')
     out.append(_t(PAD, y + 10, _fit(text, COL, 10.5), 10.5, fill="var(--mu)"))
     return y + 22
 
