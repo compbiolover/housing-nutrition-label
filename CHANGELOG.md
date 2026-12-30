@@ -9,6 +9,14 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.24](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.23...v0.2.24) (2026-12-30)
+
+
+### Features
+
+* **site:** make the score page the home page's street, lit by the score ([#355](https://github.com/compbiolover/housing-nutrition-label/issues/355)) ([97b21ad](https://github.com/compbiolover/housing-nutrition-label/commit/97b21adb6bcf25a130957757b8ad5b3cddd5cec0))
+* **svg:** draw the saved sheet in the new label style ([#357](https://github.com/compbiolover/housing-nutrition-label/issues/357)) ([eade7bb](https://github.com/compbiolover/housing-nutrition-label/commit/eade7bb9b7a2e300ff7dee321c1320d240ba14af))
+
 ## [0.2.23](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.22...v0.2.23) (2026-12-30)
 
 
