@@ -3,82 +3,124 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Housing Nutrition Label</title>
+  <title>Housing Nutrition Label: see what&rsquo;s inside a home before you buy</title>
+  <meta name="description" content="A free nutrition label for any US home. Separate grades for the building and the site, from public data.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-  <!-- Matches --navy, the nav/hero surface, so mobile browser chrome and the
-       home-screen icon tile are the same color. -->
-  <meta name="theme-color" content="#13233d">
+  <!-- --navy, the same as the home-screen icon tile. -->
+  <meta name="theme-color" content="#1d3461">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="label-core.css">
   <!-- Default scoring API for the address search (override per-visit with ?api=...). -->
   <script>window.HOUSING_LABEL_API = "https://housing-nutrition-label.onrender.com"</script>
   <style>
-    /* The scoring widget (label-form.js) renders inside the dark-navy hero. Its
-       form, refine panel, density, mode toggle, and card are styled by the shared
-       label-core.css; only these dark-hero re-theming overrides stay page-local.
-       The widget mounts into #score-widget and generates .lf-* / .label-* nodes. */
-    .addr-search { max-width: 640px; margin: 0 auto; text-align: left; }
-    .hero .label-addr-form .go { background: var(--cta); color: #fff; }   /* Harbor CTA: white on #15618c = 6.7:1 */
-    /* Only re-light text that sits directly on the dark hero. The mode-toggle
-       buttons keep their own white background, so lightening their text made them
-       near-invisible; leave them on the shared var(--text). */
-    .hero .picker label { color: #e2e8f0; }
-    .hero .addr-details summary, .hero .addr-upgrades legend { color: #cbd5e1; }
-    .hero .addr-fields label { color: #cbd5e1; }
-    .hero .lf-privacy, .hero .lf-geo { color: #cbd5e1; }
-    /* Muted-gray captions that land directly on the navy: the view-mode question
-       and explanation around the toggle, and the "N of M estimated" count on the
-       refine summary. var(--muted) is tuned for the warm page background (2.6:1
-       here). */
-    .hero .mode-cap, .hero .mode-help, .hero .refine-count { color: #cbd5e1; }
-    .hero .lf-tick { color: #4ade80; }   /* the scored tick, brightened for the navy */
-    /* The callouts under the form — the no-API note, the ?api= warning, and the
-       "this looks like a business" heads-up — paint their own light panel but sit
-       outside .lf-app, so they inherited the hero's white text: white on cream,
-       1.06:1. Give them the body ink the card subtree already gets (it re-lights
-       itself in dark mode, where those panels turn dark). */
-    .hero .addr-search .insight { color: var(--text); }
-    /* The take-it-with-you actions (Print / Save as SVG) sit in the form's own
-       button row, directly on the navy. The buttons paint their own light ground
-       and are fine; the status note beside them is muted gray tuned for the warm
-       page. */
-    .hero .lf-actions-note { color: #cbd5e1; }
-    /* The scored-location caption defaults to navy/muted text;
-       re-light it so it's legible on the dark hero. */
-    .hero .label-loc, .hero .label-loc strong { color: #cbd5e1; }
-    /* The label card renders inside the dark hero; theme the whole subtree so card
-       text and cream caveat boxes aren't white-on-light in light mode. */
-    .hero .lf-app { max-width: 640px; margin: 0 auto; text-align: left; color: var(--text); }
-    .hero .lf-app:not(:empty) { margin-top: 1.5rem; }
-    .hero .lf-density-wrap { text-align: left; color: var(--text); }
-    /* The density comparison is body ink by design (a data table, plus insight and
-       caveat boxes), but on the hero it painted straight onto the navy gradient —
-       dark text on dark, and the table's navy header row vanished into it. Give it
-       the same light card surface the label card sits on. */
-    .hero .lf-density-result { overflow-x: auto; }
-    .hero .lf-density-result:not(:empty) { background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 0.1rem 1rem 1rem; }
-    .hero .lf-density-result .comparison { margin: 1rem 0 0; }
+    /* The block: sky, road and lots run the full width; the finished label stands at the
+       end of the street, across all three. */
+    .home-block { --label: 32rem; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) var(--label); }
+    .home-block > div { grid-column: 1 / -1; padding-right: calc(var(--label) + 5px); }
+    .home-block .sky { grid-row: 1; } .home-block .road { grid-row: 2; } .home-block .plan { grid-row: 3; }
+    .home-block .sample { grid-column: 2; grid-row: 1 / 4; align-self: start; z-index: 2; margin: 0.5rem 2rem 2.5rem 0; }
+    .sample .label-card { outline: 5px solid var(--ln); }
+    .sample figcaption { margin-top: 1rem; font-size: 0.95rem; }
+    .home-block .sky { background: linear-gradient(var(--sky) 38%, var(--sky-low) 38%); }
+    .home-block .sky::before { left: 34%; right: auto; top: 38%; width: 19vw; margin-top: -10.5vw; }
+    .sky-in { container-type: inline-size; }
+    .place { font-size: 18.2cqi; line-height: 0.95; margin: 0 0 1.4rem 1.5rem; white-space: nowrap; }
+    @media (prefers-reduced-motion: no-preference) {
+      .home-block .sky::before { animation: sunrise 1.6s cubic-bezier(.16,1,.3,1); }
+      @keyframes sunrise { from { transform: translateY(14rem); } }
+    }
+    .road-in { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2rem; align-items: center;
+      padding: 1.5rem 2rem 2.2rem 1.5rem; }
+    .road h1 { color: #fff; font-size: clamp(1.7rem, 2.5vw, 2.6rem); line-height: 1.12; margin: 0; }
+    .road .label-addr-form { max-width: none; margin: 0; gap: 0.4rem; }
+    .road .addr-primary { gap: 0; }
+    .road input { border: 3px solid #fff; background: #fff; color: #1a2440; min-height: 3.4rem; font-size: 1.0625rem; }
+    .road input::placeholder { color: #525d6e; }
+    .road .go { min-height: 3.4rem; font-weight: 800; padding-inline: 1.5rem; border: 3px solid #fff; }
+    .road p { margin: 0; font-size: 0.95rem; color: #d5def0; }
+    .plan { background: var(--map); }
+    .plan-in { padding: 3rem 2rem 3.5rem 1.5rem; }
+    .plan-in > h2 + p { max-width: 46ch; font-size: 1.15rem; }
+    /* Two named streets, lots of different depths fronting each, and the river. */
+    .st { background: var(--bg); border-block: 2px solid var(--line); margin: 0 -2rem 0 -1.5rem; padding: 0.6rem 2rem 0.7rem 1.5rem; }
+    .plan-in > p + .st { margin-top: 2rem; }
+    .st h3 { font: 400 1.5rem/1.2 var(--display); letter-spacing: 0.06em; margin: 0; }
+    .st p { margin: 0; font-size: 0.98rem; }
+    .lots { list-style: none; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+    .lots li + li { border-left: 2px dashed var(--line); }
+    .lots a { position: relative; display: block; height: 100%; padding: 0.7rem 0.8rem 1.5rem; color: var(--text); text-decoration: none; font-size: 0.95rem; line-height: 1.35; }
+    .lots a:hover { background: var(--card); }
+    .lots a:hover strong { text-decoration: underline; text-decoration-thickness: 2px; }
+    .lots svg { display: block; width: 100%; max-width: 13rem; height: auto; margin-bottom: 0.7rem; }
+    .lots i { position: absolute; right: 0.8rem; bottom: 0.5rem; font: 700 0.95rem/1 Archivo, sans-serif; color: var(--line); }
+    .lots.four li:nth-child(4n + 1) { border-left: 0; }
+    .lots.four li:nth-child(n + 5) { border-top: 2px dashed var(--line); }
+    .river { display: block; width: calc(100% + 3.5rem); height: 5.5rem; margin: 0 -2rem 0 -1.5rem; }
+    .lots strong { display: block; font-size: 1.05rem; color: var(--line); }
+    .lots.three { --n: 3; } .lots.two { --n: 3; }
+    @media (max-width: 1239px) {
+      .home-block { grid-template: none / minmax(0, 1fr); }
+      .home-block > div { padding-right: 0; grid-row: auto !important; }
+      .home-block .sample { grid-column: 1; grid-row: auto; justify-self: center; width: min(100%, 34rem); margin: 0; padding: 2.5rem 1rem; }
+      .place { font-size: 15cqi; }
+    }
+    @media (max-width: 760px) {
+      .place { font-size: 17.6cqi; margin-left: 1rem; }
+      .home-block .sky::before { width: 38vw; margin-top: -19vw; left: 50%; }
+      /* Walk the street sideways. */
+      .home-block .street { grid-auto-columns: 5.4rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+      .road-in { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem 1rem 2rem; }
+      .plan-in { padding: 2.5rem 1rem; }
+      .lots, .lots.three, .lots.two { --n: 1; }
+      .lots a { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 2rem 0.7rem 0; }
+      .lots svg { flex: none; width: 5rem; margin: 0; }
+      .lots i { right: 0; bottom: 0.7rem; }
+      .lots li + li, .lots.four li { border-left: 0; border-top: 2px dashed var(--line); }
+      .lots li:first-child { border-top: 0; }
+      .st { margin-inline: -1rem; padding-inline: 1rem; }
+      .river { width: calc(100% + 2rem); margin-inline: -1rem; height: 4rem; }
+    }
+    @media (max-width: 480px) { .road .addr-primary { gap: 0.6rem; } }
 
-    /* Section rhythm, page-local. The shared 4rem block padding puts 8rem between
-       sections, which reads right on the long documentation pages. This page's
-       sections are now four short ones, and at that length the gaps were bigger
-       than the content sitting in them. */
-    main > section { padding-top: 2.75rem; padding-bottom: 2.75rem; }
+    .reason { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 1rem 4rem; }
+    .reason div > :first-child { font-size: 1.35rem; line-height: 1.5; }
+    /* One paint strip, five steps. */
+    .read { margin-top: 4rem; }
+    .steps + p { margin: 1.25rem 0 0; max-width: 60ch; }
+    .steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 3px solid var(--ln); }
+    .steps li { color: #0f172a; font: 400 clamp(2rem, 4.5vw, 3.6rem)/1 var(--display); padding: 4rem 0 0; }
+    .steps .grade-f { color: #fff; }
+    .steps li + li { border-left: 3px solid var(--ln); }
+    .steps b { display: block; padding: 0 0 0.6rem 0.7rem; font-weight: 400; }
+    .steps span { display: block; background: #fff; color: #1d3461; border-top: 3px solid var(--ln); padding: 0.55rem 0.7rem;
+      font: 700 clamp(0.8rem, 1.3vw, 1rem)/1.3 Archivo, sans-serif; letter-spacing: 0; }
+    .stand { columns: 2; column-gap: 4rem; }
+    .stand p { break-inside: avoid; }
+    @media (max-width: 760px) { .reason { grid-template-columns: minmax(0, 1fr); } .stand { columns: 1; } .steps li { padding-top: 2.5rem; } }
+    .last { --row: clamp(110px, 15vw, 220px); padding: 3.5rem 2rem 0;   /* the horizon sits behind the roofs, below the button */
+      background: linear-gradient(var(--sky) calc(100% - var(--row) * 0.8), var(--sky-low) calc(100% - var(--row) * 0.8)); }
+    .last::before { top: 12%; right: 14%; }
+    .last > div { max-width: 72rem; margin: 0 auto; }
+    .last h2 { font-size: clamp(2.4rem, 7vw, 6rem); line-height: 1.05; color: inherit; margin-bottom: 2.5rem; }
+    .last a { display: inline-block; background: var(--cta); color: #fff; font-weight: 800; font-size: 1.15rem; padding: 0.95rem 1.7rem; text-decoration: none; }
+    .last a:hover { background: #97210f; }
+    .last::after { content: ""; display: block; height: var(--row); margin: 3.5rem -2rem 0; background: url("img/frieze.svg") repeat-x 50% 100% / auto 100%; }
+    .last + footer, main:has(.last) + footer { margin-top: 0; }
+    @media print { .sample { margin: 0 !important; } .last { display: none; } }
   </style>
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to content</a>
-<nav>
-  <a href="index.html" class="logo">Housing<span>Label</span>.dev</a>
-  <button class="hamburger" aria-label="Menu">&#9776;</button>
+<nav aria-label="Main">
+  <a href="index.html" class="logo">HousingLabel.dev</a>
+  <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   <ul>
-    <li><a href="index.html" class="active">Overview</a></li>
-    <li><a href="methodology.html">Methodology</a></li>
+    <li><a href="label.html">Score a home</a></li>
+    <li><a href="methodology.html">How it works</a></li>
     <li><a href="examples.html">Examples</a></li>
-    <li><a href="label.html">Label</a></li>
+    <li><a href="accuracy.html">Accuracy</a></li>
     <li><a href="coverage.html">Coverage</a></li>
     <li><a href="setup.html">Setup</a></li>
     <li><a href="reference.html">Reference</a></li>
@@ -87,103 +129,102 @@
 </nav>
 <main id="main">
 
-<div class="hero">
-  <div class="badge">Source available &middot; 13 dimensions &middot; any U.S. address</div>
-  <h1>Housing Nutrition Label&trade;</h1>
-  <!-- The tagline used to spell out all thirteen dimensions, which ran eleven
-       lines on a phone and pushed the address field below the fold. Naming a few
-       examples had the same effect at half the length, so this now says only what
-       the scorecard is; the roster is one screen down, and on every label. -->
-  <p class="tagline">A free, nutrition-label-style scorecard for any U.S. home &mdash; what it costs to run, how well it holds up, and what the neighborhood is like. Thirteen dimensions, all from public data.</p>
-  <div class="addr-search">
-    <!-- Unified scoring widget (label-form.js) generates the address form,
-         refine panel, detected/hypothetical modes, and density here. -->
-    <div id="score-widget"></div>
-  </div>
-
-  <!-- No trailing instruction line here any more. It used to walk through all
-       three what-if modes before the visitor had scored anything — telling them
-       about controls the widget only reveals after a result, and labels there
-       anyway. Cutting it to "enter an address" then made it a duplicate of the
-       widget's own idle prompt (label-form.js render(): state.idle), which sits
-       directly beneath it and says the same thing with an example. -->
+<!-- The sample is a real /label response for Midtown Memphis rendered by label-core.js and
+     saved as markup, so a finished label is on screen before any script or request. -->
+<div class="home-block">
+  <div class="sky"><div class="sky-in">
+    <p class="place">Memphis</p>
+    <ul class="street" aria-label="The sample home&rsquo;s building and site scores">
+      <li><a href="methodology.html#energy"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#energy"/></svg><span class="tag"><span class="name">Energy Efficiency</span><span class="val">50<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#durability"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#durability"/></svg><span class="tag"><span class="name">Durability</span><span class="val">35<span class="grade grade-d">D</span></span></span></a></li>
+      <li><a href="methodology.html#environmental"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#environmental"/></svg><span class="tag"><span class="name">Environmental Footprint</span><span class="val">53<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#resilience"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#resilience"/></svg><span class="tag"><span class="name">Disaster Resilience</span><span class="val">53<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#infrastructure"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#infrastructure"/></svg><span class="tag"><span class="name">Infrastructure Burden</span><span class="val">54<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#air-quality"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#air-quality"/></svg><span class="tag"><span class="name">Air Quality</span><span class="val">55<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#noise"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#noise"/></svg><span class="tag"><span class="name">Noise</span><span class="val">24<span class="grade grade-d">D</span></span></span></a></li>
+      <li><a href="methodology.html#walkability"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#walkability"/></svg><span class="tag"><span class="name">Walkability</span><span class="val">79<span class="grade grade-b">B</span></span></span></a></li>
+      <li><a href="methodology.html#climate"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#climate"/></svg><span class="tag"><span class="name">Climate Projections</span><span class="val">42<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#solar"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#solar"/></svg><span class="tag"><span class="name">Solar Potential</span><span class="val">47<span class="grade grade-c">C</span></span></span></a></li>
+      <li><a href="methodology.html#water"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#water"/></svg><span class="tag"><span class="name">Water Quality</span><span class="val full">100<span class="grade grade-a">A</span></span></span></a></li>
+    </ul>
+  </div></div>
+  <div class="road"><div class="road-in">
+    <h1>See what&rsquo;s inside before you buy</h1>
+    <form class="label-addr-form" id="find" action="label.html" method="get">
+      <label class="lf-addr-label" for="addr">Home address</label>
+      <div class="addr-primary">
+        <div class="addr-ac" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-owns="addr-list">
+          <input type="text" id="addr" name="address" required autocomplete="off" role="textbox" aria-autocomplete="list" aria-controls="addr-list" aria-activedescendant="" placeholder="111 S Grand Ave, Los Angeles">
+          <ul class="addr-suggest" id="addr-list" role="listbox" hidden></ul>
+        </div>
+        <button type="submit" class="go">Score it</button>
+      </div>
+      <p id="find-note">A free nutrition label for any US home, from public data. What you type, even part of an address, is sent to our scoring API to look it up.</p>
+    </form>
+  </div></div>
+  <figure class="sample">
+    <div class="label-card"><div class="label-mast" translate="no">Housing Nutrition Label&trade;</div><div class="label-head"><div><h2 class="label-title">Midtown Memphis, TN</h2><div class="meta">Shelby County &middot; IECC 3A</div><div class="build-line">wood frame (assumed) · built 1923–1956 (area typical) · 2,000 sqft (assumed)</div></div></div><div class="axis-pair"><div class="axis-lead">Ranked against US homes</div><div class="axis-cell"><div><div class="axis-cap">The building</div><div class="axis-blurb">How it is built: envelope, materials, and how it stands up to hazards</div></div><div class="axis-num">15<span class="axis-pct">th percentile</span></div><span class="grade-xl" style="background:#dc2626;color:#ffffff">F</span></div><div class="axis-cell"><div><div class="axis-cap">The site</div><div class="axis-blurb">What surrounds it: air, noise, water, hazards, and services</div></div><div class="axis-num">59<span class="axis-pct">th percentile</span></div><span class="grade-xl" style="background:#eab308;color:#0f172a">C</span></div></div><div class="axis-note">The building ranks below most; the site ranks above most.</div><div class="overall"><div><span class="composite-cap">Overall</span> <span class="composite-num">52.9<span class="of100">/100</span></span><div class="composite-conf"><div class="cc-avg">The average of the 13 dimensions we could score.</div><div class="cc-conf tip" tabindex="0" aria-label="Data quality: Building Moderate, Site High. Confidence reflects data quality (source, resolution, completeness) — not whether the score is good. A parcel can be confidently an F." data-tip="Confidence reflects data quality (source, resolution, completeness) — not whether the score is good. A parcel can be confidently an F.">Data quality: <span class="cc-tier">Building <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate</span> &middot; <span class="cc-tier">Site <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High</span></div></div></div><span class="grade-lg" style="background:#eab308;color:#0f172a">C</span></div><div class="cost-strip"><div class="cost-cap">Cost to run, over a 30-year mortgage</div><div class="cost-delta">$24,000 <span class="pricier">more</span> to run</div><div class="cost-vs">than a same-size 2000-era frame home &mdash; about $1,370 a year</div><div class="cost-band">$23.7k–$30.7k more depending on how future costs are weighed</div><div class="cost-energy">Estimated energy bill: <strong>$237 a month</strong></div><div class="cost-note">Counts energy bills and likely disaster losses only &mdash; not the purchase price, property tax, or upkeep. In today’s dollars.</div></div><div class="rows-head"><span class="dim-hint">Tap a row for the details</span><strong>Score out of 100</strong></div><div class="legend"><span><span class="swatch" style="background:#16a34a"></span><b>A</b> 80+</span><span><span class="swatch" style="background:#84cc16"></span><b>B</b> 60–79</span><span><span class="swatch" style="background:#eab308"></span><b>C</b> 40–59</span><span><span class="swatch" style="background:#f97316"></span><b>D</b> 20–39</span><span><span class="swatch" style="background:#dc2626"></span><b>F</b> 0–19</span></div><p class="scale-note">Rows are graded on this score. The Building and Site grades above are ranks against US homes, so rows graded C can still add up to a low rank.</p><h3 class="dim-group">The building itself</h3><details class="score-bar-container dim-row" data-dim="energy"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Energy Efficiency</span><span class="dim-score">50.4<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:50.4%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Beats 30% of US homes &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate data</span></div></summary><div class="dim-detail"><p class="dim-about">How much energy the home needs per square foot each year (its Energy Use Intensity), from its age, construction, and local climate zone. Less energy per square foot scores higher.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Beats 30% of US homes</dd></div><div class="dim-num"><dt>Energy use intensity</dt><dd>46.6 kBTU/sqft·yr</dd></div><div class="dim-num"><dt>Est. energy cost</dt><dd>$237/mo</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Data quality: <strong>Moderate</strong> &mdash; Base EUI from NREL ResStock 2024 building-type×zone×vintage medians × ResStock-derived foundation/HVAC (and size/wall) within-cell factors — no metered data. Confidence is held at Moderate here because this dimension is being computed from a neighborhood typical rather than a record of this building. Measured against assessor records in the two places that have been checked, the letter differs between about a third and about half the time on such inputs. Correcting the building details above resolves it.</p></div></details><details class="score-bar-container dim-row" data-dim="durability"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Durability</span><span class="dim-score">35.0<span class="grade grade-d">D</span></span></div><div class="score-bar"><div class="fill" style="width:35%;background:#f97316"></div></div><div class="dim-meta"><span class="dim-notes">Beats 7% of US homes &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate data</span></div></summary><div class="dim-detail"><p class="dim-about">How much service life the home's major components — structure, roof, systems — still have, from its material, age, grade, and condition. More remaining life scores higher.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Beats 7% of US homes</dd></div><div class="dim-num"><dt>Structural material</dt><dd>frame</dd></div><div class="dim-num"><dt>Remaining service life</dt><dd>5%</dd></div><div class="dim-num"><dt>Components past service life</dt><dd>7</dd></div><div class="dim-num"><dt>Condition</dt><dd>average</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Data quality: <strong>Moderate</strong> &mdash; Component-lifespan model from CAMA building attributes + assessor condition. Confidence is held at Moderate here because this dimension is being computed from a neighborhood typical rather than a record of this building. Measured against assessor records in the two places that have been checked, the letter differs between about a third and about half the time on such inputs. Correcting the building details above resolves it.</p></div></details><details class="score-bar-container dim-row" data-dim="environmental"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Environmental Footprint</span><span class="dim-score">53.5<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:53.5%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Beats 27% of US homes &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate data</span></div></summary><div class="dim-detail"><p class="dim-about">The home's yearly climate footprint: operational carbon from energy, embodied carbon from materials (spread over the building's life), and water use. A smaller total scores higher.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Beats 27% of US homes</dd></div><div class="dim-num"><dt>Total carbon footprint</dt><dd>11,370 kg CO₂e/yr</dd></div><div class="dim-num"><dt>— operational (energy)</dt><dd>10,872 kg CO₂e/yr</dd></div><div class="dim-num"><dt>— embodied (materials)</dt><dd>202 kg CO₂e/yr</dd></div><div class="dim-num"><dt>Water use</dt><dd>90,324 gal/yr</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Data quality: <strong>Moderate</strong> &mdash; Operational leg strong (consumed kWh × eGRID2023 Rev 2 average, with solar/efficiency-avoided kWh credited at the NREL Cambium 2023 LRMER marginal rate — CONUS only, average elsewhere); embodied-carbon leg is bottom-up from industry-average EPD factors × the home's real footprint (USA Structures) where available — modeled, not metered; water leg uses a national embedded-energy constant.</p></div></details><h3 class="dim-group">The site &amp; environment</h3><details class="score-bar-container dim-row" data-dim="resilience"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Disaster Resilience</span><span class="dim-score">53.6<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:53.6%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Beats 17% of US homes &middot; Counts toward both Building and Site &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">The average yearly dollar loss this home faces from local natural disasters — flood, wind/tornado, earthquake, and wildfire — as a share of its value. Lower expected loss scores higher.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Beats 17% of US homes</dd></div><div class="dim-num"><dt>Expected annual loss</dt><dd>$381/yr</dd></div><div class="dim-num"><dt>Flood</dt><dd>$7/yr</dd></div><div class="dim-num"><dt>Wind / tornado</dt><dd>$97/yr</dd></div><div class="dim-num"><dt>Earthquake</dt><dd>$188/yr</dd></div><div class="dim-num"><dt>Wildfire</dt><dd>$89/yr</dd></div><div class="dim-num"><dt>On a home value of</dt><dd>$268,700</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; Parcel-level flood zone + seismic; wildfire resolves at county level here; every construction and above-code feature credit is calibrated to published FEMA, IBHS, NFPA, NIST or PEER-CEA data, and features with no measured effect on these four perils carry no credit rather than an estimated one.</p></div></details><details class="score-bar-container dim-row" data-dim="infrastructure"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Infrastructure Burden</span><span class="dim-score">54.5<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:54.5%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Beats 54% of US homes &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate data</span></div></summary><div class="dim-detail"><p class="dim-about">The revenue this home generates — property tax plus the utility and trash fees its residents pay — versus the public cost to serve it (roads, water, sewer, fire, police). The score is a national percentile: the typical US home covers about two-thirds of its cost, so a ratio near 0.66 scores about average and above ~1 the home fully pays its way. Higher is better.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Beats 54% of US homes</dd></div><div class="dim-num"><dt>Fiscal ratio (revenue ÷ cost to serve)</dt><dd>0.72</dd></div><div class="dim-num"><dt>Est. property tax (per unit)</dt><dd>$2,143/yr</dd></div><div class="dim-num"><dt>Est. user fees — water, sewer, trash (per unit)</dt><dd>$1,374/yr</dd></div><div class="dim-num"><dt>Est. total revenue (per unit)</dt><dd>$3,517/yr</dd></div><div class="dim-num"><dt>Est. public cost to serve (per unit)</dt><dd>$4,853/yr</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Data quality: <strong>Moderate</strong> &mdash; Density cost model calibrated to county spending; documented ±30% on absolute dollars.</p></div></details><details class="score-bar-container dim-row" data-dim="air_quality"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Air Quality</span><span class="dim-score">55.3<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:55.3%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 55% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">The neighborhood's ambient air quality — annual fine-particulate (PM2.5) and ozone at the census tract from the CDC Tracking model, plus the county's EPA radon zone — scored against the national distribution of US tracts. Higher means cleaner, safer air.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 55% nationally</dd></div><div class="dim-num"><dt>Air quality index (national percentile)</dt><dd>55.3 / 100</dd></div><div class="dim-num"><dt>Fine particulate (PM2.5, annual avg)</dt><dd>8.5 µg/m³</dd></div><div class="dim-num"><dt>Ozone (annual 8-hour avg)</dt><dd>38 ppb</dd></div><div class="dim-num"><dt>Radon</dt><dd>Zone 3 (low radon potential, &lt;2 pCi/L)</dd></div><div class="dim-num"><dt>Source</dt><dd>CDC Tracking PM2.5/ozone (tract 47157006600) + EPA radon zone (county 47157)</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; Tract-level ambient PM2.5 + ozone (CDC Tracking downscaler model) and county EPA radon zone, scored as a national percentile (bundled, keyless).</p></div></details><details class="score-bar-container dim-row" data-dim="noise"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Noise</span><span class="dim-score">24.9<span class="grade grade-d">D</span></span></div><div class="score-bar"><div class="fill" style="width:24.9%;background:#f97316"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 25% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">How quiet the location is — the share of the census tract's residents exposed to loud (≥60 dB) transportation noise from aircraft, highways, and railroads (US DOT BTS National Transportation Noise Map), scored against the national distribution of US tracts. Higher means quieter.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 25% nationally</dd></div><div class="dim-num"><dt>Quiet index (national percentile)</dt><dd>24.9 / 100</dd></div><div class="dim-num"><dt>Residents exposed to loud transport noise (≥60 dB)</dt><dd>4.8%</dd></div><div class="dim-num"><dt>Source</dt><dd>BTS transportation-noise exposure (tract 47157006600)</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; Tract-level transportation-noise exposure (US DOT BTS National Transportation Noise Map — aviation + road + rail), scored as a national percentile (bundled, keyless).</p></div></details><details class="score-bar-container dim-row" data-dim="walkability"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Walkability</span><span class="dim-score">79.6<span class="grade grade-b">B</span></span></div><div class="score-bar"><div class="fill" style="width:79.6%;background:#84cc16"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 96% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">How easy it is to run daily errands on foot and by transit (EPA National Walkability Index — intersection density, transit proximity, and land-use mix). Higher means more walkable.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 96% nationally</dd></div><div class="dim-num"><dt>Walkability (national index)</dt><dd>79.6 / 100</dd></div><div class="dim-num"><dt>Source</dt><dd>Census Tract 47157006600 (EPA National Walkability Index (Smart Location Database v3, 2021))</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; EPA National Walkability Index (block-group, aggregated to tract; national, public-domain).</p></div></details><details class="score-bar-container dim-row" data-dim="climate"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Climate Projections</span><span class="dim-score">42.9<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:42.9%;background:#eab308"></div><div class="ci-whisker" style="left:40.5%;width:2.3999999999999986%"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 43% nationally &middot; Bracket: range across emissions scenarios &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate data</span></div></summary><div class="dim-detail"><p class="dim-about">How exposed this location is to worsening climate hazards by mid-century (CMIP6-LOCA2 downscaled projections). Higher means less projected hazard.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 43% nationally</dd></div><div class="dim-num"><dt>Projection score</dt><dd>42.9 / 100</dd></div><div class="dim-num"><dt>Mid-century band (SSP2-4.5 – 5-8.5)</dt><dd>42.9–40.5</dd></div><div class="dim-num"><dt>Source</dt><dd>CMIP6-LOCA2 (tract 47157006600, SSP2-4.5 mid-century)</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Data quality: <strong>Moderate</strong> &mdash; CMIP6-LOCA2 tract-level projection; scenario band SSP2-4.5 → SSP5-8.5 (mid-century).</p></div></details><details class="score-bar-container dim-row" data-dim="solar"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Solar Potential</span><span class="dim-score">47.3<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:47.3%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">County figure: beats 47% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">How productive rooftop solar is here — the annual energy a standard array makes per kW installed (PVGIS on NSRDB satellite data), scored against the national distribution of US counties. Higher means sunnier, so a system pays off faster. The details show what a typical system would produce, save, and offset in CO₂.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>County figure: beats 47% nationally</dd></div><div class="dim-num"><dt>Solar potential index (national percentile)</dt><dd>47.3 / 100</dd></div><div class="dim-num"><dt>Rooftop yield</dt><dd>1,359 kWh per kW·yr</dd></div><div class="dim-num"><dt>A 6 kW system would make</dt><dd>8,153 kWh/yr</dd></div><div class="dim-num"><dt>— offsetting</dt><dd>$877/yr</dd></div><div class="dim-num"><dt>— avoiding</dt><dd>1,926 kg CO₂e/yr</dd></div><div class="dim-num"><dt>Source</dt><dd>PVGIS-NSRDB rooftop yield (county 47157) — PVGIS unavailable, so this is the county centroid's yield, not this parcel's</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; County rooftop specific yield modeled by PVGIS on the NSRDB satellite record, scored as a national percentile (bundled, keyless).</p></div></details><details class="score-bar-container dim-row" data-dim="water"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Water Quality</span><span class="dim-score">100.0<span class="grade grade-a">A</span></span></div><div class="score-bar"><div class="fill" style="width:100%;background:#16a34a"></div></div><div class="dim-meta"><span class="dim-notes">Water utility figure: best possible nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">How safe the tap water is — of the county's residents on a community water system, the share served by a system that had a recent health-based drinking-water violation (EPA SDWIS), scored against the national distribution of US counties. Higher means cleaner, safer drinking water. (Covers community water systems, not private wells.)</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Water utility figure: best possible nationally</dd></div><div class="dim-num"><dt>Drinking-water safety index (national percentile)</dt><dd>100.0 / 100</dd></div><div class="dim-num"><dt>Source</dt><dd>EPA SDWIS record for MEMPHIS LIGHT, GAS, &amp; WATER (TN0000450) — no health-based violation in the last 5 years. Matched to this point by EPA service-area boundaries</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; County share of community-water-system population with a recent health-based drinking-water violation (EPA SDWIS), scored as a national percentile (bundled, keyless).</p></div></details><h3 class="dim-group">Neighborhood context <span>Not counted in Building or Site; included in Overall</span></h3><details class="score-bar-container dim-row" data-dim="health"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Health Impact</span><span class="dim-score">49.3<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:49.3%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 49% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">A neighborhood health index (CDC PLACES) — the census tract's percentile against the national distribution of US tracts across chronic-disease and health-outcome measures, so it's comparable across cities. Higher means a healthier local context.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 49% nationally</dd></div><div class="dim-num"><dt>Neighborhood health index (national percentile)</dt><dd>49.3 / 100</dd></div><div class="dim-num"><dt>Source</dt><dd>Census Tract 47157006600 (CDC PLACES 2023 BRFSS (crude prevalence, adults 18+; national percentile))</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; CDC PLACES model-based tract estimates, scored as a national percentile (bundled, keyless).</p></div></details><details class="score-bar-container dim-row" data-dim="socioeconomic"><summary class="dim-summary"><div class="score-bar-label"><span class="dim-name"><svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>Socioeconomic</span><span class="dim-score">41.6<span class="grade grade-c">C</span></span></div><div class="score-bar"><div class="fill" style="width:41.6%;background:#eab308"></div></div><div class="dim-meta"><span class="dim-notes">Neighborhood figure: beats 42% nationally &middot; <svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High data</span></div></summary><div class="dim-detail"><p class="dim-about">A census-tract socioeconomic index (Census ACS: poverty, income, housing-cost burden, education, and unemployment) scored against the national distribution of US tracts, comparable across locations. Higher is a stronger local socioeconomic profile.</p><dl class="dim-nums"><div class="dim-num"><dt>National rank</dt><dd>Neighborhood figure: beats 42% nationally</dd></div><div class="dim-num"><dt>Socioeconomic index (national percentile)</dt><dd>41.6 / 100</dd></div><div class="dim-num"><dt>Source</dt><dd>Census Tract 47157006600 (Census ACS 5-year 2024 (national percentile))</dd></div></dl><p class="dim-prov"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> Data quality: <strong>High</strong> &mdash; Census ACS income/poverty/housing-cost-burden, scored as a national percentile (bundled offline — no API key needed).</p></div></details><p class="meta card-metrics">Uses 46.6 kBTU of energy per sqft a year (EUI)  ·  Its property tax and utility fees cover 0.72× what city services here cost (fiscal ratio)</p><div class="conf-legend"><span class="cc-tier"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5a4.75 4.75 0 0 0 0-9.5z"/></svg> High</span> <span class="cc-tier"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/><path d="M6 1.25a4.75 4.75 0 0 0 0 9.5z"/></svg> Moderate</span> <span class="cc-tier"><svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/></svg> Low</span> How solid the data is, not how good the score is.</div><p class="label-legal">Informational purposes only. This label is a modeled estimate built from public data. It is not an inspection, appraisal, survey, or insurance quote, and it is not legal, financial, insurance, engineering, or real estate advice. It describes what the model expects of a home like this one at this location; it cannot tell you the condition, safety, value, or insurability of any particular property. Verify anything you would act on with a qualified professional. Provided as is, without warranty.</p></div>
+    <figcaption>A real label for Midtown Memphis, scored in December 2026. Open any row for the numbers behind it.</figcaption>
+  </figure>
+  <div class="plan"><div class="plan-in">
+    <h2>Is it the house, or is it the block?</h2>
+    <p>Every label answers both. Thirteen scores, split between the building and what surrounds it. Follow any one to see how it&rsquo;s calculated.</p>
+    <div class="st"><h3>The building itself</h3><p>What the structure is. None of it changes if you put the same house somewhere else.</p></div>
+    <ul class="lots three">
+        <li><a href="methodology.html#energy"><svg viewBox="0 0 120 86" aria-hidden="true"><use href="img/street.svg#lot-energy"/></svg><span><strong>Energy Efficiency</strong> Energy use and the monthly bill</span><i aria-hidden="true">1</i></a></li>
+        <li><a href="methodology.html#durability"><svg viewBox="0 0 120 112" aria-hidden="true"><use href="img/street.svg#lot-durability"/></svg><span><strong>Durability</strong> Life left in the major systems</span><i aria-hidden="true">2</i></a></li>
+        <li><a href="methodology.html#environmental"><svg viewBox="0 0 120 78" aria-hidden="true"><use href="img/street.svg#lot-environmental"/></svg><span><strong>Environmental Footprint</strong> Carbon and water, every year</span><i aria-hidden="true">3</i></a></li>
+      </ul>
+    <div class="st"><h3>The site &amp; environment</h3><p>What surrounds it: hazards, air, water, sun, streets, and the cost of serving the lot.</p></div>
+    <ul class="lots four">
+        <li><a href="methodology.html#resilience"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="img/street.svg#lot-resilience"/></svg><span><strong>Disaster Resilience</strong> Likely damage from floods, wind, quakes and fire</span><i aria-hidden="true">4</i></a></li>
+        <li><a href="methodology.html#infrastructure"><svg viewBox="0 0 120 84" aria-hidden="true"><use href="img/street.svg#lot-infrastructure"/></svg><span><strong>Infrastructure Burden</strong> Whether taxes cover the cost of serving the lot</span><i aria-hidden="true">5</i></a></li>
+        <li><a href="methodology.html#air-quality"><svg viewBox="0 0 120 108" aria-hidden="true"><use href="img/street.svg#lot-air-quality"/></svg><span><strong>Air Quality</strong> Particles, ozone and radon</span><i aria-hidden="true">6</i></a></li>
+        <li><a href="methodology.html#noise"><svg viewBox="0 0 120 80" aria-hidden="true"><use href="img/street.svg#lot-noise"/></svg><span><strong>Noise</strong> Aircraft, highway and rail noise</span><i aria-hidden="true">7</i></a></li>
+        <li><a href="methodology.html#walkability"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="img/street.svg#lot-walkability"/></svg><span><strong>Walkability</strong> Getting around without a car</span><i aria-hidden="true">8</i></a></li>
+        <li><a href="methodology.html#climate"><svg viewBox="0 0 120 88" aria-hidden="true"><use href="img/street.svg#lot-climate"/></svg><span><strong>Climate Projections</strong> Heat, rain and drought by mid-century</span><i aria-hidden="true">9</i></a></li>
+        <li><a href="methodology.html#solar"><svg viewBox="0 0 120 92" aria-hidden="true"><use href="img/street.svg#lot-solar"/></svg><span><strong>Solar Potential</strong> What a rooftop panel would make here</span><i aria-hidden="true">10</i></a></li>
+        <li><a href="methodology.html#water"><svg viewBox="0 0 120 104" aria-hidden="true"><use href="img/street.svg#lot-water"/></svg><span><strong>Water Quality</strong> Recent drinking-water violations</span><i aria-hidden="true">11</i></a></li>
+      </ul>
+    <svg class="river" viewBox="0 0 960 88" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 18Q180-6 400 14T970 10V72Q760 92 560 74T-10 78Z" fill="var(--river)" stroke="var(--line)" stroke-width="2.5"/><path d="M60 40q22-9 44 0t44 0M250 58q22-9 44 0t44 0M420 34q22-9 44 0t44 0M610 54q22-9 44 0t44 0M790 34q22-9 44 0t44 0" fill="none" stroke="#e4f1f3" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="st"><h3>Neighborhood context</h3><p>Across the river: shown in full, but left out of both grades. These measure the people nearby rather than the place.</p></div>
+    <ul class="lots two">
+        <li><a href="methodology.html#health"><svg viewBox="0 0 120 92" aria-hidden="true"><use href="img/street.svg#lot-health"/></svg><span><strong>Health Impact</strong> Rates of asthma, diabetes and similar</span><i aria-hidden="true">12</i></a></li>
+        <li><a href="methodology.html#socioeconomic"><svg viewBox="0 0 120 96" aria-hidden="true"><use href="img/street.svg#lot-socioeconomic"/></svg><span><strong>Socioeconomic</strong> Income, education and jobs nearby</span><i aria-hidden="true">13</i></a></li>
+      </ul>
+    <h2 class="read">Reading a score</h2>
+    <ol class="steps" aria-label="Grade scale">
+      <li class="grade-a"><b>A</b><span>80 and up</span></li>
+      <li class="grade-b"><b>B</b><span>60 to 79</span></li>
+      <li class="grade-c"><b>C</b><span>40 to 59</span></li>
+      <li class="grade-d"><b>D</b><span>20 to 39</span></li>
+      <li class="grade-f"><b>F</b><span>Below 20</span></li>
+    </ol>
+    <p>Every dimension gets a <strong>grade</strong> on fixed national thresholds, so a B means the same thing in any city, and a <strong>national percentile</strong> (&ldquo;72nd US&rdquo;), the share of comparable U.S. homes it beats. <a href="methodology.html#grades">How grades and percentiles are built</a>.</p>
+  </div></div>
 </div>
 
-<!-- "The problem" and "The idea" were two sections making one point, and both sat
-     between the address box and the answer. Merged, and cut to the argument. -->
-<section>
+<section class="reason">
   <h2>Why this exists</h2>
-  <p>A home is one of the biggest purchases people make, yet it's surprisingly hard to judge. Buyers can't easily see how well a home is built, what it will cost to run, or how exposed it is to disasters. Builders get little credit for doing better, because the market can't tell the difference. Cities struggle to show how much cheaper compact neighborhoods are to serve than sprawl.</p>
+  <div>
+  <p>A home is one of the biggest purchases people make, yet it&rsquo;s surprisingly hard to judge.</p>
+  <p>Buyers can&rsquo;t easily see how well a home is built, what it will cost to run, or how exposed it is to disasters. Builders get little credit for doing better, because the market can&rsquo;t tell the difference. Cities struggle to show how much cheaper compact neighborhoods are to serve than sprawl.</p>
   <p>So this puts all of it into one open scorecard: thirteen dimensions, each scored 0&ndash;100 from public data, with a grade and a percentile that say how the home compares to the rest of the country.</p>
-</section>
-
-<!-- Each dimension used to get a card and a ~40-word paragraph naming its own
-     datasets and method: thirteen of them, ~550 words, the densest block on the
-     page and a duplicate of methodology.html. The roster is what a first-time
-     visitor needs here — the names, and the split between what the building
-     scores and what its surroundings score. Each chip is the door to the detail
-     rather than a summary of it. Grouped as the rendered label groups its rows
-     (simulate/dimensions.py: CONSTRUCTION_DRIVEN / LOCATION_DRIVEN /
-     CONTEXT_ONLY), so the grouping is learned here and recognized there. -->
-<section>
-  <h2>What gets scored</h2>
-  <p>Thirteen dimensions, split the way the question usually splits: is it the house, or is it the block? Every label groups them this way too. Follow any one for how it's calculated.</p>
-
-  <div class="roster-group">
-    <h3>The building itself</h3>
-    <p>What the structure is. None of it changes if you put the same house somewhere else.</p>
-    <ul class="roster-chips">
-      <li><a class="roster-chip" href="methodology.html#energy"><span class="i" aria-hidden="true">&#x26A1;</span>Energy Efficiency</a></li>
-      <li><a class="roster-chip" href="methodology.html#durability"><span class="i" aria-hidden="true">&#x1F6E0;</span>Durability</a></li>
-      <li><a class="roster-chip" href="methodology.html#environmental"><span class="i" aria-hidden="true">&#x1F33F;</span>Environmental Footprint</a></li>
-    </ul>
-  </div>
-
-  <div class="roster-group">
-    <h3>The site &amp; environment</h3>
-    <p>What surrounds it &mdash; hazards, air, water, sun, streets, and the cost of serving the lot.</p>
-    <ul class="roster-chips">
-      <li><a class="roster-chip" href="methodology.html#resilience"><span class="i" aria-hidden="true">&#x1F3D7;</span>Disaster Resilience</a></li>
-      <li><a class="roster-chip" href="methodology.html#infrastructure"><span class="i" aria-hidden="true">&#x1F3D8;</span>Infrastructure Burden</a></li>
-      <li><a class="roster-chip" href="methodology.html#air-quality"><span class="i" aria-hidden="true">&#x1F32B;</span>Air Quality</a></li>
-      <li><a class="roster-chip" href="methodology.html#noise"><span class="i" aria-hidden="true">&#x1F507;</span>Noise</a></li>
-      <li><a class="roster-chip" href="methodology.html#walkability"><span class="i" aria-hidden="true">&#x1F6B6;</span>Walkability</a></li>
-      <li><a class="roster-chip" href="methodology.html#climate"><span class="i" aria-hidden="true">&#x1F321;</span>Climate Projections</a></li>
-      <li><a class="roster-chip" href="methodology.html#solar"><span class="i" aria-hidden="true">&#x2600;</span>Solar Potential</a></li>
-      <li><a class="roster-chip" href="methodology.html#water"><span class="i" aria-hidden="true">&#x1F6B0;</span>Water Quality</a></li>
-    </ul>
-  </div>
-
-  <div class="roster-group">
-    <h3>Neighborhood context</h3>
-    <p>Shown in full, but deliberately left out of the site grade: both measure the people nearby rather than the place.</p>
-    <ul class="roster-chips">
-      <li><a class="roster-chip" href="methodology.html#health"><span class="i" aria-hidden="true">&#x2764;</span>Health Impact</a></li>
-      <li><a class="roster-chip" href="methodology.html#socioeconomic"><span class="i" aria-hidden="true">&#x1F4CA;</span>Socioeconomic</a></li>
-    </ul>
   </div>
 </section>
 
-<!-- Two cards restating what methodology.html covers in full. Kept, because a
-     reader needs it to read their own label, but cut to the two facts and the
-     scale itself. -->
-<section>
-  <h2>Reading a score</h2>
-  <p>Every dimension gets a <strong>grade</strong> on fixed national thresholds &mdash; so a B means the same thing in any city &mdash; and a <strong>national percentile</strong> (&ldquo;72nd US&rdquo;), the share of comparable U.S. homes it beats.</p>
-  <p><span class="grade grade-a">A</span> <span class="grade grade-b">B</span> <span class="grade grade-c">C</span> <span class="grade grade-d">D</span> <span class="grade grade-f">F</span> &nbsp;A&nbsp;&ge;&nbsp;80, B&nbsp;&ge;&nbsp;60, C&nbsp;&ge;&nbsp;40, D&nbsp;&ge;&nbsp;20, F&nbsp;&lt;&nbsp;20. <a href="methodology.html#grades">How grades and percentiles are built</a>.</p>
-</section>
-
-<!-- Was two dense paragraphs (status, geographic caveat, and the full PolyForm /
-     MIT-through-v0.1.82 licensing history) followed by a seventeen-row sources
-     table — a datasheet closing a landing page. The table moved to
-     methodology.html, which is where sourcing belongs and already opens by
-     naming these agencies; the licensing history is one line and a link, with
-     the full text in the repo. -->
 <section>
   <h2>Where the project stands</h2>
-  <p>Any U.S. address scores across all thirteen dimensions today, from national public data: FEMA, USGS, EPA, CDC, NOAA, the Census Bureau, and the EIA &mdash; all of it free and keyless, none of it proprietary. You can also model construction choices, multi-unit buildings, and 20+ above-code upgrades. The project began as a pilot in Shelby County, TN, and a few cost baselines are still being generalized nationwide; the label flags those where they apply. <a href="methodology.html#sources">See every dataset</a>.</p>
+  <div class="stand">
+  <p>Any U.S. address scores across all thirteen dimensions today, from national public data: FEMA, USGS, EPA, CDC, NOAA, the Census Bureau, and the EIA, all of it free and keyless, none of it proprietary. You can also model construction choices, multi-unit buildings, and 20+ above-code upgrades. The project began as a pilot in Shelby County, TN, and a few cost baselines are still being generalized nationwide; the label flags those where they apply. <a href="methodology.html#sources">See every dataset</a>.</p>
   <p>The engine, data pipeline, and address-search service are source-available under <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/LICENSE">PolyForm Shield 1.0.0</a> &mdash; public to read, run, self-host, and build on, but not to resell as a competing service. The government data underneath is public domain and isn't licensed by us.</p>
+  </div>
 </section>
+
+<div class="sky sky-coral last"><div>
+  <h2>What about your street?</h2>
+  <a href="label.html">Score a home</a>
+</div></div>
 
 </main>
 <footer>
@@ -193,23 +234,38 @@
 </footer>
 <script src="nav.js"></script>
 <script src="back-to-top.js"></script>
-<script src="label-core.js"></script>
 <script src="addr-suggest.js"></script>
-<script src="label-form.js"></script>
 <script>
-  // Home hero: detect-from-address by default, with hypothetical construction
-  // profiles (Single) and the density comparison. Having both means the widget
-  // also offers the combined view ("What-if build + denser" — a chosen profile
-  // swept across unit counts). Compare mode lives on the Label page. Default
-  // location is Cooper-Young, Memphis.
-  LabelForm.mount({
-    container: document.getElementById("score-widget"),
-    modes: ["detected", "single"],
-    density: true,
-    geolocate: true,
-    persist: true,
-    defaultLat: 35.13, defaultLon: -89.99
-  });
+  // Hand the address to the score page. A picked suggestion also sends its coordinates
+  // and, for a place that isn't a home, that verdict, so the API can refuse it.
+  // An ?api= override applies here too and travels with the address.
+  (function () {
+    var form = document.getElementById("find"), input = document.getElementById("addr");
+    var custom = new URLSearchParams(location.search).get("api");
+    var api = (custom || window.HOUSING_LABEL_API || "").replace(/\/+$/, "");
+    if (custom) {
+      var keep = document.createElement("input");
+      keep.type = "hidden"; keep.name = "api"; keep.value = custom;
+      form.appendChild(keep);
+      var host = api; try { host = new URL(api).host || api; } catch (e) {}
+      document.getElementById("find-note").textContent = "Heads up: addresses you enter (including partial text typed for "
+        + "suggestions) are sent to the API at " + host + " (set via this link\u2019s ?api= parameter).";
+    }
+    var ac = AddrSuggest.attach({ input: input, box: document.getElementById("addr-list"), apiBase: api });
+    form.addEventListener("submit", function (e) {
+      var p = ac.picked();
+      if (!p || p.label !== input.value.trim()) return;
+      e.preventDefault();
+      var wait = new Promise(function (r) { setTimeout(r, 2000); });
+      Promise.race([ac.resolvePicked(), wait]).then(function () {
+        var q = new URLSearchParams({ address: p.label });
+        if (p.lat != null && p.lon != null) { q.set("lat", p.lat); q.set("lon", p.lon); }
+        if (p.residential === false) q.set("nonresidential", "1");
+        if (custom) q.set("api", custom);
+        location.href = "label.html?" + q;
+      });
+    });
+  })();
 </script>
 </body>
 </html>

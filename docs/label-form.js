@@ -1053,6 +1053,7 @@ window.LabelForm = (function () {
     }
 
     function render() {
+      announceShown();
       if (!API_BASE) { app.innerHTML = ""; return; }
       if (state.idle) {
         // Nothing scored yet — say so rather than auto-scoring a default.
@@ -1641,12 +1642,13 @@ window.LabelForm = (function () {
           // this turns out to be a multi-unit building.
           if (availableModes().indexOf(state.mode) < 0) state.mode = availableModes()[0];
           persistLocation(); setFormBusy(false); render(); applyBuilding(state.building);
-          // The payload uses "—" when there's no composite to grade; only a real
-          // letter grade belongs in the confirmation line.
-          var grade = String(data.composite_national_grade || "");
-          var hasGrade = grade.length === 1 && "ABCDF".indexOf(grade) >= 0;
+          // The two headline grades, not the average that hides them. The payload uses
+          // "—" when there's nothing to grade; only a real letter belongs here.
+          var grades = [["building", data.construction_national_grade], ["site", data.location_national_grade]]
+            .filter(function (x) { return /^[ABCDF]$/.test(x[1] || ""); })
+            .map(function (x) { return x[0] + " " + x[1]; }).join(", ");
           mainStatus.done(rescore ? "Label updated" : "Label ready",
-            "Scored " + scoredAt(data) + (hasGrade ? " — overall grade " + grade + "." : "."));
+            "Scored " + scoredAt(data) + (grades ? ": " + grades + "." : "."));
           handoff();
         })
         .catch(fail(seq));
@@ -1707,6 +1709,17 @@ window.LabelForm = (function () {
         if (ps && ps.length) { render(); loadDensity(false); }
         else loadPresets();                          // roster failed → scored list
       });
+    }
+    // Pages can follow the label on screen (label.html's street does): its payload, or
+    // null when there isn't exactly one, as when two builds are compared.
+    var announced = null;
+    function announceShown() {
+      var shown = state.idle ? null
+        : state.mode === "detected" || state.mode === "timeline" ? state.detected
+        : state.mode === "single" ? (state.presets || [])[state.idx] : null;
+      if ((shown || null) === announced) return;
+      announced = shown || null;
+      root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: announced }));
     }
     // Everything scored for the last location. One list, used by both ways of
     // leaving it: a cache missed here shows one home's data under another's address.
@@ -1769,8 +1782,11 @@ window.LabelForm = (function () {
       var c = coord(p.get("lat"), p.get("lon"));
       var a = (p.get("address") || "").trim();
       // Coordinates decide what gets scored; the address beside them is its name.
-      if (c) { if (a) c.label = a; return c; }
-      return a ? { address: a } : null;
+      var d = c || (a ? { address: a } : null);
+      if (c && a) c.label = a;
+      // The geocoder's "not a home" verdict, which neither a name nor a point carries.
+      if (d && p.get("nonresidential") === "1") d.nonResidential = true;
+      return d;
     }
     // Edits and view travel under the API's own parameter names, plus `view`.
     function editsFromUrl() {
@@ -1785,12 +1801,13 @@ window.LabelForm = (function () {
       if (!window.history || !history.replaceState) return;
       var params; try { params = new URLSearchParams(location.search); } catch (e) { return; }
       params.delete("address"); params.delete("lat"); params.delete("lon");
-      params.delete("upgrades"); params.delete("view");
+      params.delete("nonresidential"); params.delete("upgrades"); params.delete("view");
       FIELDS.forEach(function (f) { params.delete(f.key); });
       if (desc && desc.lat != null && desc.lon != null) {
         params.set("lat", desc.lat); params.set("lon", desc.lon);
         if (desc.label) params.set("address", desc.label);
       } else if (desc && desc.address) { params.set("address", desc.address); }
+      if (desc && desc.nonResidential) params.set("nonresidential", "1");
       if (desc) {
         // What the card on screen was scored with, not edits still waiting.
         var ed = state.scored ? state.scored.edits : getEdits();

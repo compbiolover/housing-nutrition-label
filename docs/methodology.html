@@ -7,77 +7,41 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-  <!-- Matches --navy, the nav/hero surface, so mobile browser chrome and the
-       home-screen icon tile are the same color. -->
-  <meta name="theme-color" content="#13233d">
+  <!-- --navy, the same as the home-screen icon tile. -->
+  <meta name="theme-color" content="#1d3461">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Layered reading: a plain-language lead everyone can read, with the
-       technical detail one click away in a <details> for those who want it.
-       Spacing is kept tight so the collapsed list of 13 dimensions, and the
-       expanded technical detail, stay compact and quick to scroll. */
-    .plain { border-left: 4px solid var(--green); background: #f0fdf4;
-      padding: 0.6rem 1rem; border-radius: 0 var(--radius) var(--radius) 0; margin: 0 0 0.5rem; }
-    .plain strong { color: var(--navy); }
-    .method-section .plain:last-child { margin-bottom: 0; }   /* no dangling gap when a card has no details */
-    details.tech { margin-top: 0.25rem; }
-    details.tech > summary { cursor: pointer; font-weight: 600; color: var(--navy);
-      font-size: 0.9rem; padding: 0.35rem 0; }
+    /* A plain-language lead for everyone; the method is one click away in a <details>. */
+    .plain { font-size: 1.15rem; line-height: 1.5; margin: 0 0 0.75rem; }
+    details.tech > summary { cursor: pointer; font-weight: 700; color: var(--link); padding: 0.35rem 0; }
     details.tech[open] > summary { margin-bottom: 0.5rem; }
-    /* Compact the expanded technical content (h4s use the browser default of
-       ~1.33em top/bottom otherwise, which is a lot of air over 13 sections). */
-    details.tech h4 { margin: 0.9rem 0 0.35rem; font-size: 1rem; }
-    details.tech > p:first-of-type { margin-top: 0; }
-    details.tech p { margin-bottom: 0.6rem; }
-    /* Tighter vertical rhythm between this page's stacked sections. The global
-       4rem top+bottom leaves a lot of dead space to scroll past. */
-    section { padding-top: 2rem; padding-bottom: 2rem; }
-    /* Per-dimension icon badge (same emoji set as the home-page cards). A
-       consistent neutral badge with a varied glyph breaks up the monotony of 13
-       near-identical headers and gives each dimension a quick visual anchor. */
-    .method-section > h3:first-child { display: flex; align-items: center; gap: 0.6rem; }
-    .dim-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-      width: 2.1rem; height: 2.1rem; border-radius: var(--radius);
-      background: var(--bg); border: 1px solid var(--border);
-      font-size: 1.15rem; line-height: 1; }
-    /* Two-family grouping (construction-driven vs location-driven) breaks the 13
-       cards into scannable chunks that mirror how the label itself splits them. */
-    .dim-group { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--muted); font-weight: 700; margin: 1.75rem 0 0.75rem;
-      padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+    details.tech h4 { margin: 1.1rem 0 0.35rem; font-size: 1.05rem; }
+    details.tech p { margin-bottom: 0.7rem; }
+    section { padding-top: 2.5rem; padding-bottom: 1rem; }
+    .dim-group { margin: 3rem 0 1rem; }
     .dim-group:first-child { margin-top: 0; }
-    .dim-group span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
-    /* Anchored jumps (from the TOC) must clear the sticky nav. */
-    .method-section, .dim-group { scroll-margin-top: 4.5rem; }
-    /* "On this page" jump list. */
-    .toc { background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 1rem 1.25rem; margin: 0; }
-    .toc > strong { display: block; color: var(--navy); margin-bottom: 0.6rem; }
-    .toc-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2rem; }
-    .toc-label { display: block; font-size: 0.72rem; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin-bottom: 0.3rem; }
-    .toc ul { list-style: none; margin: 0; padding: 0; }
-    .toc li { margin: 0.1rem 0; }
-    .toc a { display: inline-flex; align-items: baseline; gap: 0.4rem; font-size: 0.9rem; }
-    .toc a .i { font-size: 0.95rem; }
-    @media (max-width: 620px) { .toc-groups { grid-template-columns: 1fr; } }
-    @media (prefers-color-scheme: dark) { .toc > strong { color: #e2e8f0; } }
-    @media (prefers-color-scheme: dark) {
-      .plain { background: #0e2417; }
-      .plain strong, details.tech > summary { color: #e2e8f0; }
-    }
+    .dim-group span { display: block; font: 500 1.05rem/1.5 Archivo, sans-serif; letter-spacing: 0; color: var(--text); }
+    .toc { padding: 1.25rem 1.5rem 1.5rem; background: var(--map); }
+    .toc > strong { display: block; font: 400 1.3rem/1.2 var(--display); color: var(--line); margin-bottom: 1rem; }
+    .toc-groups { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 1rem 2.5rem; }
+    .toc-groups > div:nth-child(2) ul { columns: 2; }
+    .toc-label { display: block; font-weight: 800; margin-bottom: 0.3rem; }
+    .toc ul { list-style: none; padding: 0; }
+    .toc a { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; color: var(--text); }
+    .toc .i { flex: none; width: 1rem; height: 1rem; border: 2px solid var(--ln); }
+    @media (max-width: 760px) { .toc-groups { grid-template-columns: 1fr; } }
   </style>
 </head>
-<body>
+<body class="sky-blue">
 <a href="#main" class="skip-link">Skip to content</a>
-<nav>
-  <a href="index.html" class="logo">Housing<span>Label</span>.dev</a>
-  <button class="hamburger" aria-label="Menu">&#9776;</button>
+<nav aria-label="Main">
+  <a href="index.html" class="logo">HousingLabel.dev</a>
+  <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   <ul>
-    <li><a href="index.html">Overview</a></li>
-    <li><a href="methodology.html" class="active">Methodology</a></li>
+    <li><a href="label.html">Score a home</a></li>
+    <li><a href="methodology.html" class="active" aria-current="page">How it works</a></li>
     <li><a href="examples.html">Examples</a></li>
-    <li><a href="label.html">Label</a></li>
+    <li><a href="accuracy.html">Accuracy</a></li>
     <li><a href="coverage.html">Coverage</a></li>
     <li><a href="setup.html">Setup</a></li>
     <li><a href="reference.html">Reference</a></li>
@@ -86,8 +50,8 @@
 </nav>
 <main id="main">
 
+<header class="sky masthead"><h1>How the scores work</h1></header>
 <section>
-  <h1>How the scores work</h1>
   <p>Each of the thirteen dimensions is scored from 0 to 100. Every score starts with a short, plain-language summary of what it tells you; open <strong>&ldquo;How it&rsquo;s calculated&rdquo;</strong> under any dimension for the full method, data sources, and formulas. Everything is built from public data and documented so the numbers can be checked.</p>
   <div class="insight"><strong>Where the data comes from:</strong> the label scores any U.S. address using national datasets: FEMA, USGS, EPA, CDC, the Census Bureau, and the EIA. It began as a pilot in one county (Shelby County, TN), and a few cost-model baselines are still being generalized nationwide. Wherever one of those still applies, the label flags it, so a score is never presented as more locally precise than it is. <a href="#sources">Every dataset used</a>.
   </div>
@@ -100,29 +64,29 @@
       <div>
         <span class="toc-label">Construction-driven</span>
         <ul>
-          <li><a href="#energy"><span class="i" aria-hidden="true">&#x26A1;</span>1. Energy Efficiency</a></li>
-          <li><a href="#durability"><span class="i" aria-hidden="true">&#x1F6E0;</span>2. Durability</a></li>
-          <li><a href="#environmental"><span class="i" aria-hidden="true">&#x1F33F;</span>3. Environmental Footprint</a></li>
+          <li><a href="#energy"><span class="i" style="background:var(--p-energy)"></span>Energy Efficiency</a></li>
+          <li><a href="#durability"><span class="i" style="background:var(--p-durability)"></span>Durability</a></li>
+          <li><a href="#environmental"><span class="i" style="background:var(--p-environmental)"></span>Environmental Footprint</a></li>
         </ul>
       </div>
       <div>
         <span class="toc-label">Site &amp; environment</span>
         <ul>
-          <li><a href="#resilience"><span class="i" aria-hidden="true">&#x1F3D7;</span>4. Disaster Resilience</a></li>
-          <li><a href="#infrastructure"><span class="i" aria-hidden="true">&#x1F3D8;</span>5. Infrastructure Burden</a></li>
-          <li><a href="#air-quality"><span class="i" aria-hidden="true">&#x1F32B;</span>6. Air Quality</a></li>
-          <li><a href="#noise"><span class="i" aria-hidden="true">&#x1F507;</span>7. Noise</a></li>
-          <li><a href="#walkability"><span class="i" aria-hidden="true">&#x1F6B6;</span>8. Walkability</a></li>
-          <li><a href="#climate"><span class="i" aria-hidden="true">&#x1F321;</span>9. Climate Projections</a></li>
-          <li><a href="#solar"><span class="i" aria-hidden="true">&#x2600;</span>10. Solar Potential</a></li>
-          <li><a href="#water"><span class="i" aria-hidden="true">&#x1F6B0;</span>11. Water Quality</a></li>
+          <li><a href="#resilience"><span class="i" style="background:var(--p-resilience)"></span>Disaster Resilience</a></li>
+          <li><a href="#infrastructure"><span class="i" style="background:var(--p-infrastructure)"></span>Infrastructure Burden</a></li>
+          <li><a href="#air-quality"><span class="i" style="background:var(--p-air-quality)"></span>Air Quality</a></li>
+          <li><a href="#noise"><span class="i" style="background:var(--p-noise)"></span>Noise</a></li>
+          <li><a href="#walkability"><span class="i" style="background:var(--p-walkability)"></span>Walkability</a></li>
+          <li><a href="#climate"><span class="i" style="background:var(--p-climate)"></span>Climate Projections</a></li>
+          <li><a href="#solar"><span class="i" style="background:var(--p-solar)"></span>Solar Potential</a></li>
+          <li><a href="#water"><span class="i" style="background:var(--p-water)"></span>Water Quality</a></li>
         </ul>
       </div>
       <div>
         <span class="toc-label">Neighborhood context</span>
         <ul>
-          <li><a href="#health"><span class="i" aria-hidden="true">&#x2764;</span>12. Health Impact</a></li>
-          <li><a href="#socioeconomic"><span class="i" aria-hidden="true">&#x1F4CA;</span>13. Socioeconomic</a></li>
+          <li><a href="#health"><span class="i" style="background:var(--p-health)"></span>Health Impact</a></li>
+          <li><a href="#socioeconomic"><span class="i" style="background:var(--p-socioeconomic)"></span>Socioeconomic</a></li>
         </ul>
       </div>
     </div>
@@ -132,7 +96,8 @@
 <section>
   <h2 class="dim-group">Construction-driven <span>(what the structure is)</span></h2>
   <div class="method-section" id="energy">
-    <h3><span class="dim-icon" aria-hidden="true">&#x26A1;</span>1. Energy Efficiency</h3>
+    <div class="chip" style="background:var(--p-energy)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#energy"/></svg></div>
+    <h3>Energy Efficiency</h3>
     <p class="plain"><strong>What this tells you:</strong> roughly how much energy the home uses and what that costs each month at local utility rates, driven by its age, size, construction, and heating/cooling system. A higher score means it uses less energy.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -150,7 +115,8 @@
     </details>
   </div>
   <div class="method-section" id="durability">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F6E0;</span>2. Durability</h3>
+    <div class="chip" style="background:var(--p-durability)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#durability"/></svg></div>
+    <h3>Durability</h3>
     <p class="plain"><strong>What this tells you:</strong> how much useful life the home's major systems (structure, roof, HVAC, plumbing, and so on) have left, adjusted for the home's observed condition. A higher score means more life left before big repairs.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -171,7 +137,8 @@
     </details>
   </div>
   <div class="method-section" id="environmental">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F33F;</span>3. Environmental Footprint</h3>
+    <div class="chip" style="background:var(--p-environmental)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#environmental"/></svg></div>
+    <h3>Environmental Footprint</h3>
     <p class="plain"><strong>What this tells you:</strong> the home's yearly climate impact: from the energy it uses day to day, the carbon built into its materials, and its water use. A higher score means a smaller footprint.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -191,7 +158,8 @@
   <h2 class="dim-group">Site &amp; environment <span>(where the home sits)</span></h2>
   <p class="plain"><strong>Disaster Resilience appears on both grades.</strong> Expected annual loss is the site's hazard multiplied by how the building responds to it, so it is split rather than assigned: the <em>site leg</em> (the hazard a neutral building would face here) counts toward this grade, and the <em>building leg</em> (the same construction, scored at a typical US site) counts toward the building grade. The row itself still reports the real expected loss for this house at this address.</p>
   <div class="method-section" id="resilience">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F3D7;</span>4. Disaster Resilience</h3>
+    <div class="chip" style="background:var(--p-resilience)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#resilience"/></svg></div>
+    <h3>Disaster Resilience</h3>
     <p class="plain"><strong>What this tells you:</strong> how much damage the home is likely to suffer from floods, tornadoes, earthquakes, and fire in a typical year, and how much its construction (age, materials, and upgrades like a reinforced roof) lowers or raises that risk. A higher score means less expected damage.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -233,7 +201,8 @@
     </details>
   </div>
   <div class="method-section" id="infrastructure">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F3D8;</span>5. Infrastructure Burden</h3>
+    <div class="chip" style="background:var(--p-infrastructure)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#infrastructure"/></svg></div>
+    <h3>Infrastructure Burden</h3>
     <p class="plain"><strong>What this tells you:</strong> how much of the cost of serving this home &mdash; roads, water, sewer, fire, police &mdash; is covered by the revenue it generates. Denser housing shares those costs across more homes, so it scores better. The score is a <strong>national percentile, not a pass/fail</strong>: the typical US home covers about <strong>two-thirds</strong> of what it costs to serve, so a ratio near 0.67 is an average score and only about 18% of homes clear 1.0. The gap is real rather than an accounting artifact &mdash; fire and police have no user charge anywhere in the Census data, so property tax alone has to pay for them.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -283,7 +252,8 @@
     </details>
   </div>
   <div class="method-section" id="air-quality">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F32B;</span>6. Air Quality</h3>
+    <div class="chip" style="background:var(--p-air-quality)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#air-quality"/></svg></div>
+    <h3>Air Quality</h3>
     <p class="plain"><strong>What this tells you:</strong> how clean the local air is: fine-particle and ozone pollution outdoors, plus the natural radon potential indoors. A higher score means cleaner, safer air. (Like Health, this describes the location, not the building.)</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -298,7 +268,8 @@
     </details>
   </div>
   <div class="method-section" id="noise">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F507;</span>7. Noise</h3>
+    <div class="chip" style="background:var(--p-noise)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#noise"/></svg></div>
+    <h3>Noise</h3>
     <p class="plain"><strong>What this tells you:</strong> how quiet the location is: how much aircraft, highway, and railroad noise reaches the neighborhood. A higher score means quieter. (Like Health and Air Quality, this describes the location, not the building.)</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -307,7 +278,8 @@
     </details>
   </div>
   <div class="method-section" id="walkability">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F6B6;</span>8. Walkability</h3>
+    <div class="chip" style="background:var(--p-walkability)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#walkability"/></svg></div>
+    <h3>Walkability</h3>
     <p class="plain"><strong>What this tells you:</strong> how easy it is to get around from this address on foot, by transit, or by bike. A higher score means more of daily life is reachable without a car.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -318,7 +290,8 @@
     </details>
   </div>
   <div class="method-section" id="climate">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F321;</span>9. Climate Projections</h3>
+    <div class="chip" style="background:var(--p-climate)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#climate"/></svg></div>
+    <h3>Climate Projections</h3>
     <p class="plain"><strong>What this tells you:</strong> how the local climate is projected to change by mid-century: more extreme heat, heavier rain and flooding, and drought. A higher score means less projected climate hazard. The label shows a range, because how much it changes depends on future emissions.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -328,7 +301,8 @@
     </details>
   </div>
   <div class="method-section" id="solar">
-    <h3><span class="dim-icon" aria-hidden="true">&#x2600;</span>10. Solar Potential</h3>
+    <div class="chip" style="background:var(--p-solar)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#solar"/></svg></div>
+    <h3>Solar Potential</h3>
     <p class="plain"><strong>What this tells you:</strong> how productive rooftop solar is at this location: how much electricity a panel makes here versus the rest of the country. A higher score means sunnier, so a system pays off faster. The details estimate what a typical system would produce, save on your power bill, and offset in CO&#8322;.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -338,7 +312,8 @@
     </details>
   </div>
   <div class="method-section" id="water">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F6B0;</span>11. Water Quality</h3>
+    <div class="chip" style="background:var(--p-water)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#water"/></svg></div>
+    <h3>Water Quality</h3>
     <p class="plain"><strong>What this tells you:</strong> how safe the tap water is: whether the community water systems serving the area have had recent health-based drinking-water violations. A higher score means cleaner water. (Like Health and Air Quality, this describes the location, not the building.)</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -348,7 +323,8 @@
   </div>
   <h2 class="dim-group">Neighborhood context <span>(shown in full, not folded into either grade)</span></h2>
   <div class="method-section" id="health">
-    <h3><span class="dim-icon" aria-hidden="true">&#x2764;</span>12. Health Impact</h3>
+    <div class="chip" style="background:var(--p-health)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#health"/></svg></div>
+    <h3>Health Impact</h3>
     <p class="plain"><strong>What this tells you:</strong> how healthy the surrounding neighborhood is, based on local rates of conditions like obesity, diabetes, high blood pressure, and asthma. A higher score means a healthier area. (This describes the neighborhood, not the building.)</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
@@ -359,7 +335,8 @@
     </details>
   </div>
   <div class="method-section" id="socioeconomic">
-    <h3><span class="dim-icon" aria-hidden="true">&#x1F4CA;</span>13. Socioeconomic</h3>
+    <div class="chip" style="background:var(--p-socioeconomic)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#socioeconomic"/></svg></div>
+    <h3>Socioeconomic</h3>
     <p class="plain"><strong>What this tells you:</strong> the economic profile of the neighborhood: income, poverty, education, and jobs. A higher score means stronger local economic opportunity. (Like Health, this describes the area, not the building.)</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>

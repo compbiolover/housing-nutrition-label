@@ -1,150 +1,148 @@
-/* Housing Nutrition Label — housinglabel.dev */
+/* Housing Nutrition Label — housinglabel.dev
+   One street, seen from the front (houses, one per score) and from above (lots). */
+@font-face { font-family: "Dela Gothic One"; font-weight: 400; font-display: swap;
+  src: url("fonts/dela-gothic-one-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Dela Gothic One"; font-weight: 400; font-display: swap;
+  src: url("fonts/dela-gothic-one-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url("fonts/archivo-variable-latin.woff2") format("woff2"); }
+
 :root {
   color-scheme: light dark;   /* native form controls + scrollbars follow the OS theme */
-  /* Brand: Bureau Blue "Harbor" — a deep ink-navy surface with a petrol-leaning
-     blue accent, set over subtly warm neutrals so the page reads credible rather
-     than clinical. The green→red grade scale stays vivid: the data, not the
-     chrome, is what carries color. */
-  --navy: #13233d;            /* dark brand surface: nav, hero, footer, headings, table headers */
-  --slate: #1d3350;           /* hero-gradient end */
-  --accent-on-dark: #4fb3d9;  /* Harbor accent where it sits on the dark brand (nav/footer/hero) */
-  --cta: #15618c;             /* primary-button fill, white text = 6.7:1 (constant across themes) */
+  --navy: #1d3461;            /* ink: linework, road, headings, table headers */
+  --slate: #2b4a86;           /* ink, lifted, for hover */
+  --accent-on-dark: #f2b441;  /* marigold, wherever it sits on the ink */
+  --cta: #b92d19;             /* vermilion button fill; white text = 6.3:1 */
   --green: #22c55e;           /* data green: score-bar fills only (grades keep their own scale) */
   --yellow: #eab308;
   --red: #ef4444;
   --orange: #f97316;
   --blue: #3b82f6;
-  --purple: #8b5cf6;
-  --teal: #14b8a6;
-  --bg: #f6f4f0;              /* warm paper */
-  --card: #fffdf9;           /* warm card */
-  --text: #22262e;
-  --muted: #6b6960;          /* warm gray, 4.8:1 on --bg */
-  --border: #e8e3da;
-  --link: #15618c;           /* Harbor accent on light (5.8:1); brightened for dark below */
-  --radius: 8px;
+  --bg: #edf2e8;              /* map ground, pale */
+  --map: #cfdcc6;             /* map ground */
+  --card: #fffdf9;
+  --text: #1a2440;
+  --muted: #525d6e;
+  --border: #b9c7b1;
+  --link: #17567f;
+  --line: #1d3461;            /* drawn outlines; --navy stays dark for fills */
+  --radius: 2px;
+  --display: "Dela Gothic One", "Archivo Black", sans-serif;
+  /* the sky over each page, and its sun */
+  --sky: #f2b441; --sky-low: #f8d48a; --sun: #d9402a; --on-sky: #1d3461;
+  --win: #fff; --ln: #1d3461; --roof: #1d3461; --river: #7fb0b8;
+  /* house paint, one per score (scripts/build_street.py draws with the same values) */
+  --p-energy: #2f7d6d; --p-durability: #e8794f; --p-environmental: #7fb0b8;
+  --p-resilience: #c9355f; --p-infrastructure: #f7d774; --p-air-quality: #3c62b5;
+  --p-noise: #e9a5b0; --p-walkability: #6f8f3a; --p-climate: #8a4a9e;
+  --p-solar: #ef9a2d; --p-water: #58b7a6; --p-health: #b9674a; --p-socioeconomic: #93a3b8;
+  accent-color: var(--cta);
 }
+/* Each page has its own sky. */
+.sky-blue  { --sky: #8ec3d6; --sky-low: #c3e0e6; --sun: #fff3cf; }
+.sky-coral { --sky: #f2997c; --sky-low: #f9c9b0; --sun: #fff3cf; }
+.sky-lilac { --sky: #bda9dd; --sky-low: #ddd0ee; --sun: #f2b441; }
+.sky-mint  { --sky: #86c9b6; --sky-low: #c4e5d6; --sun: #f2b441; }
+.sky-sage  { --sky: #b3cb8d; --sky-low: #d9e5bd; --sun: #e8794f; }
+.sky-pink  { --sky: #eeabb8; --sky-low: #f7d3d6; --sun: #d9402a; }
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; color: var(--text); background: var(--bg); line-height: 1.6; }
-a { color: var(--link); text-decoration: none; }
-a:hover { text-decoration: underline; }
+html { scrollbar-color: var(--navy) var(--map); }
+body { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-size: 1.0625rem; color: var(--text);
+  background: var(--bg); line-height: 1.6; }
+a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+::selection { background: var(--accent-on-dark); color: #1d3461; }
 
 /* ── Accessibility baseline ─────────────────────────────────────────────────── */
-/* A visible keyboard focus ring for every interactive element. Several custom
-   controls (nav links, buttons, the hamburger) otherwise showed no focus state. */
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
-nav ul a:focus-visible, .hamburger:focus-visible, nav .logo:focus-visible,
-footer a:focus-visible { outline-color: #fff; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+footer a:focus-visible, .road :focus-visible { outline-color: var(--accent-on-dark); }
+nav :focus-visible, .sky :focus-visible { outline-color: var(--on-sky); }
 ::placeholder { color: var(--muted); opacity: 1; }
-/* Skip-to-content link: off-screen until focused, so keyboard/screen-reader users
-   can jump past the nav on every page. */
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 200;
-  background: var(--card); color: var(--text); padding: 0.6rem 1rem;
-  border: 1px solid var(--border); border-radius: 0 0 var(--radius) 0; }
+  background: var(--card); color: var(--text); padding: 0.6rem 1rem; border: 2px solid var(--line); }
 .skip-link:focus { left: 0; }
 /* Jump targets clear the sticky nav instead of hiding beneath it. */
-:target, section[id], [id].method-section { scroll-margin-top: 4.5rem; }
+:target, section[id], h2[id], h3[id], [id].method-section { scroll-margin-top: 5rem; }
 
-/* Nav */
-nav { background: var(--navy); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
-nav .logo { color: #fff; font-weight: 700; font-size: 1.1rem; padding: 1rem 0; }
-nav .logo:hover, nav .logo:focus { text-decoration: none; }   /* logo links home, no underline */
-nav .logo span { color: var(--accent-on-dark); }
-nav ul { list-style: none; display: flex; gap: 0.5rem; }
-nav ul a { color: #cbd5e1; padding: 0.5rem 1rem; border-radius: var(--radius); transition: 0.2s; }
-nav ul a:hover, nav ul a.active { color: #fff; background: rgba(255,255,255,0.1); text-decoration: none; }
-.hamburger { display: none; background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer;
-  padding: 0.5rem; min-width: 44px; min-height: 44px; line-height: 1; }   /* ≥44px tap target */
-@media (max-width: 768px) {
+/* ── Nav: set straight onto the sky ─────────────────────────────────────────── */
+nav { background: var(--sky); color: var(--on-sky); padding: 0 2rem; display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem; position: sticky; top: 0; z-index: 100; min-height: 3.75rem; }
+nav a { color: inherit; text-decoration: none; }
+nav .logo { font-family: var(--display); font-size: 1.25rem; letter-spacing: -0.02em; padding: 0.5rem 0; }
+nav ul { list-style: none; display: flex; }
+nav ul a { display: block; padding: 0.6rem 0.8rem; font-weight: 700; font-size: 1rem; }
+nav ul a:hover, nav ul a.active { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 0.4em; }
+.hamburger { display: none; background: none; border: none; color: inherit; cursor: pointer;
+  padding: 0.5rem; min-width: 44px; min-height: 44px; }
+.hamburger svg, .acc-chev svg { display: block; width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 3; }
+@media (max-width: 1100px) {
+  nav { padding: 0 1rem; }
   .hamburger { display: flex; align-items: center; justify-content: center; }
-  nav ul { display: none; flex-direction: column; position: absolute; top: 100%; left: 0; right: 0; background: var(--navy); padding: 1rem; }
+  nav ul { display: none; flex-direction: column; position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--sky); padding: 0.25rem 1rem 1rem; border-bottom: 3px solid var(--line); }
   nav ul.open { display: flex; }
-}
-/* Comfortable touch targets on coarse pointers (phones/tablets). */
-@media (pointer: coarse) {
-  nav ul a { padding: 0.7rem 1rem; }
+  nav ul a { padding: 0.7rem 0; }
 }
 
-/* Sections */
-.hero { background: linear-gradient(135deg, var(--navy) 0%, var(--slate) 100%); color: #fff; padding: 5rem 2rem; text-align: center; }
-.hero h1 { font-size: 2.8rem; margin-bottom: 1rem; color: #fff; }
-.hero .tagline { font-size: 1.25rem; color: #94a3b8; max-width: 700px; margin: 0 auto 2rem; }
-/* Prose links in the hero: --link is the Harbor accent tuned for the light page,
-   which lands at 2.12:1 on the navy. --accent-on-dark exists for exactly this
-   and was never applied here. Scoped to the hero's own paragraphs so the scoring
-   widget's subtree is untouched. */
-.hero p a { color: var(--accent-on-dark); }
-.hero .badge { display: inline-block; background: rgba(79,179,217,0.14); color: var(--accent-on-dark); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.9rem; margin-bottom: 1.5rem; }
-section { padding: 4rem 2rem; max-width: 1100px; margin: 0 auto; }
-/* Content pages carry a real <h1> (the hero <h1> is larger, styled below). Sized
-   to match the old lead <h2> so promoting the heading changes the outline, not the
-   look. */
-h1 { font-size: 1.9rem; color: var(--navy); margin-bottom: 1.5rem; line-height: 1.25; }
-h2 { font-size: 1.8rem; color: var(--navy); margin-bottom: 1.5rem; }
-h3 { font-size: 1.3rem; color: var(--slate); margin: 1.5rem 0 0.75rem; }
-p { margin-bottom: 1rem; }
+/* ── The sky at the top of each page, with the street along its foot ────────── */
+.sky { position: relative; overflow: hidden; color: var(--on-sky); isolation: isolate;
+  background: linear-gradient(var(--sky) 58%, var(--sky-low) 58%); }
+.sky::before { content: ""; position: absolute; z-index: -1; right: 9%; top: 24%; width: 13rem; aspect-ratio: 1;
+  border-radius: 50%; background: var(--sun); }
+.sky h1, .place { font-family: var(--display); font-weight: 400; letter-spacing: -0.03em; word-spacing: 0.12em; line-height: 1;
+  color: inherit; overflow-wrap: anywhere; }
+.masthead { padding: 1.5rem 2rem 0; border-bottom: 10px solid var(--navy); }
+.masthead > * { max-width: 72rem; margin-inline: auto; }
+.masthead h1 { font-size: clamp(2.6rem, 7.6vw, 6.5rem); margin-bottom: 0; text-wrap: balance; }
+.masthead::after { content: ""; display: block; height: clamp(84px, 11vw, 150px); margin: 1.75rem -2rem 0;
+  background: url("img/frieze.svg") repeat-x 50% 100% / auto 100%; }
+.masthead.has-street::after { content: none; }
+@media (max-width: 600px) { .masthead { padding-inline: 1rem; } .sky::before { width: 8rem; right: 5%; } }
 
-/* Comfortable reading measure. Running prose was ~120–140 characters per line on
-   a wide screen; cap the text columns near 68ch while tables, card grids, the
-   pipeline, and code blocks keep the full section width. Card and callout text
-   is already column-width, so it's left alone. */
+/* A row of houses with their paint-chip tags. */
+.street { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; }
+.street a { display: block; color: #1d3461; text-decoration: none; }
+.street svg { display: block; width: 100%; height: auto; aspect-ratio: 88 / 240; transition: transform 0.35s cubic-bezier(.16,1,.3,1); }
+.street a:hover svg { transform: translateY(-8px); }
+.street li + li .tag { margin-left: -3px; }
+.street .tag { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 5.6rem;
+  background: #fff; border: 3px solid var(--ln); padding: 0.35rem 0.4rem; color: #1d3461; }
+.street .name { font-stretch: 62%; font-weight: 800; font-size: 0.9rem; line-height: 1.1; }
+.street .val { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem;
+  font: 400 1.45rem/1 var(--display); letter-spacing: -0.06em; }
+.street .val.full { font-size: 1.15rem; }
+.street .grade { flex: none; font-family: Archivo, sans-serif; letter-spacing: 0; }
+
+/* The road. */
+.road { background: var(--navy); color: #fff; position: relative; }
+.road::after { content: ""; position: absolute; inset: auto 0 0.5rem; height: 4px;
+  background: repeating-linear-gradient(90deg, var(--map) 0 34px, transparent 34px 56px); }
+
+/* ── Sections and type ──────────────────────────────────────────────────────── */
+section { padding: 4rem 2rem; max-width: 76rem; margin: 0 auto; }
+h1, h2 { font-family: var(--display); font-weight: 400; color: var(--line); letter-spacing: -0.02em; word-spacing: 0.1em; text-wrap: balance; }
+h1 { font-size: 2.4rem; line-height: 1.1; margin-bottom: 1.25rem; }
+h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.12; margin-bottom: 1.1rem; }
+h3 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; color: var(--line); margin: 1.75rem 0 0.6rem; }
+p { margin-bottom: 1rem; text-wrap: pretty; }
 section > p, section > ul, section > ol,
 .method-section > p, .method-section > .plain,
 details.tech > p, details.tech > ul, details.tech > ol { max-width: 68ch; }
+section > ul, section > ol, main > ul, details.tech ul, .acc-body ul, .notes { padding-left: 1.25rem; }
+.report { max-width: 76rem; margin: 0 auto; padding: 2.5rem 2rem 1rem; }
+.report > h2 { margin-top: 4rem; }
+.report > p, .report > ul { max-width: 70ch; }
+.lede { font-size: 1.25rem; line-height: 1.5; max-width: 44rem; }
 
-/* Cards */
-/* min(100%, 300px) so a single card never demands 300px on a ~320px phone and
-   pushes the page into horizontal scroll. */
-.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem; margin: 2rem 0; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; transition: box-shadow 0.2s; }
-.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-.card .icon { font-size: 2rem; margin-bottom: 0.75rem; }
-.card h3 { margin-top: 0; }
-
-/* Dimension roster (home page) */
-/* The thirteen dimensions used to be thirteen full .card blocks, each with a
-   paragraph naming its own data source and method — ~550 words of reference
-   material sitting between the address box and everything below it. The detail
-   already lives on methodology.html (a section per dimension, plus the full
-   source table) and reference.html (per-dimension measures and resolutions), so
-   the roster is a chip apiece here: the name, and a link to that dimension's
-   method. Grouped the way the rendered label groups its rows — construction /
-   location / context, see simulate/dimensions.py — so the page teaches the split
-   a reader will meet again on their own label.
-
-   Named `roster-*`, not `dim-*`: index.html also loads label-core.css, whose
-   `.dim-group` is the uppercase eyebrow above the label card's row groups.
-   Reusing that name inherited text-transform onto the headings, the blurbs and
-   every chip. */
-.roster-group { margin: 1.5rem 0 0; }
-.roster-group > h3 { margin: 0 0 0.2rem; font-size: 1.05rem; color: var(--navy);
-  letter-spacing: 0.01em; }
-.roster-group > p { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.75rem;
-  max-width: 68ch; }
-/* auto-FILL, not auto-fit: the three groups have 3, 8 and 2 chips, and auto-fit
-   collapses the empty tracks, so the two-chip group stretched each of its chips
-   to half the section while the eight-chip group sat at a quarter. Keeping the
-   empty tracks holds one chip width down the whole roster. */
-.roster-chips { display: grid; gap: 0.5rem; list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
-.roster-chip { display: flex; align-items: center; gap: 0.6rem; height: 100%;
-  padding: 0.6rem 0.85rem;
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  color: var(--text); font-size: 0.95rem; line-height: 1.3;
-  transition: border-color 0.2s, box-shadow 0.2s; }
-.roster-chip:hover, .roster-chip:focus-visible { text-decoration: none;
-  border-color: var(--link); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-.roster-chip .i { font-size: 1.15rem; flex: none; }
-
-/* Score bars */
+/* Score bars (inside the label) */
 .score-bar-container { margin: 0.5rem 0; }
 .score-bar-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem; }
 .score-bar { height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
-/* The fill's color is the row's grade color, set inline by label-core.js from the
-   same letter the chip shows — the old four-bucket .fill.green/.yellow/… scale
-   disagreed with the five-grade scale (an A and a B drew the same green). */
-.score-bar .fill { height: 100%; border-radius: 5px; background: var(--muted);
-  transition: width 0.6s ease; }
+/* The fill's color is the row's grade color, set inline by label-core.js. */
+.score-bar .fill { height: 100%; border-radius: 5px; background: var(--muted); transition: width 0.6s ease; }
 
 /* Wide tables can be intrinsically wider than a narrow (mobile) viewport.
    Wrapping each one in .table-scroll keeps the overflow *inside its own box*
@@ -168,14 +166,20 @@ details.tech > p, details.tech > ul, details.tech > ol { max-width: 68ch; }
 .table-scroll:has(> .data-table) { margin: 1.5rem 0; }
 .table-scroll > table { margin: 0; }
 
-/* Comparison table */
-.comparison { width: 100%; border-collapse: collapse; margin: 2rem 0; font-size: 0.95rem; }
-.comparison th { background: var(--navy); color: #fff; padding: 0.75rem 1rem; text-align: left; }
-.comparison td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
-/* First column holds metric labels ("Energy / Unit / Mo") that should wrap;
-   data cells stay nowrap so a score never breaks away from its grade badge. */
+/* ── Tables: ink header, map linework ───────────────────────────────────────── */
+.comparison, .data-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.95rem;
+  background: var(--card); border: 2px solid var(--line); font-variant-numeric: tabular-nums; }
+.comparison th, .data-table th { background: var(--navy); color: #fff; padding: 0.7rem 0.9rem; text-align: left;
+  font-weight: 700; font-size: 0.9rem; line-height: 1.3; vertical-align: bottom; }
+.comparison td, .data-table td { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--border); }
+.comparison td { white-space: nowrap; }
+/* First column holds metric labels that should wrap; data cells stay nowrap so a
+   score never breaks away from its grade badge. */
 .comparison td:first-child { white-space: normal; }
-.comparison tr:hover { background: #f1f5f9; }
+.comparison tbody tr:hover, .data-table tbody tr:hover { background: var(--bg); }
+.data-table .free { color: #166534; font-weight: 600; }
+.data-table .key-needed { color: #9a3412; font-weight: 600; }
+
 /* Badge box for every grade chip (was scoped to .comparison, so the grade legends
    on the home/examples pages rendered as unstyled colored letters). */
 .grade { display: inline-block; min-width: 28px; height: 28px; line-height: 28px; padding: 0 0.35rem;
@@ -190,218 +194,130 @@ details.tech > p, details.tech > ul, details.tech > ol { max-width: 68ch; }
 .grade-d { background: var(--orange); color: #0f172a; }   /* 6.4:1 */
 .grade-f { background: #dc2626; color: #fff; }      /* 4.8:1 */
 
-/* Methodology — compact cards: less chrome per section means less scrolling
-   through the 13 dimensions to reach the one you want. */
-.method-section { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1.5rem; margin: 1rem 0; }
-.method-section > h3:first-child { margin: 0 0 0.5rem; }   /* no top margin doubling the card padding */
-.formula { background: #f1f5f9; padding: 1rem; border-radius: var(--radius); font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.9rem; margin: 1rem 0; overflow-x: auto; }
-.source-tag { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; margin: 0.25rem 0.25rem 0.25rem 0; }
-
-/* Back-to-top button (back-to-top.js) — a floating affordance for long pages.
-   Hidden until scrolled down, then fades in bottom-right. */
-.back-to-top { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 90;
-  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
-  background: var(--navy); color: #fff; font-size: 1.35rem; line-height: 1; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.18);
-  opacity: 0; visibility: hidden; transform: translateY(8px);
-  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s; }
-.back-to-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
-.back-to-top:hover, .back-to-top:focus { background: var(--slate); text-decoration: none; }
-@media (prefers-reduced-motion: reduce) {
-  .back-to-top { transform: none; transition: opacity 0.2s ease, visibility 0.2s; }
-  .back-to-top.show { transform: none; }
+/* ── Paint chips: a field of color above or beside a white tag ──────────────── */
+.card, .method-section, .acc, .toc { background: var(--card); border: 2px solid var(--line); }
+.card { padding: 1.5rem; }
+.method-section { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: 1.75rem;
+  padding-right: 1.75rem; margin: 1.25rem 0; }
+.method-section > * { grid-column: 2; }
+.method-section > h3 { font: 400 1.5rem/1.15 var(--display); letter-spacing: -0.02em; word-spacing: 0.1em; margin: 1.5rem 0 0.75rem; }
+.method-section > :last-child { margin-bottom: 1.5rem; }
+.method-section > .chip { grid-column: 1; grid-row: 1 / span 20; margin: 0; border-right: 2px solid var(--line);
+  display: flex; align-items: flex-start; justify-content: center; padding: 1.5rem 1rem 0; }
+.chip svg { display: block; width: 5rem; height: auto; aspect-ratio: 88 / 240; position: sticky; top: 5rem; }
+@media (max-width: 640px) {
+  .method-section { display: block; padding: 0 1rem 0.1rem; }
+  .method-section > .chip { border: 0; border-bottom: 2px solid var(--line); margin: 0 -1rem; padding: 1rem 0 0; justify-content: flex-start; padding-left: 1rem; }
+  .chip svg { width: 2.4rem; position: static; }
 }
+.formula { background: var(--bg); border: 1px solid var(--border); padding: 0.9rem 1rem; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.875rem; margin: 1rem 0; overflow-x: auto; }
+.source-tag { display: inline-block; background: var(--map); color: #1d3461; padding: 0.15rem 0.6rem; font-weight: 600;
+  font-size: 0.8rem; margin: 0.25rem 0.25rem 0.25rem 0; }
 
-/* Data sources table */
-.data-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; }
-.data-table th { background: #f1f5f9; padding: 0.75rem; text-align: left; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-.data-table td { padding: 0.75rem; border-bottom: 1px solid var(--border); }
-/* One shade darker than the greens/oranges these used to carry: the old pair
-   cleared 4.5:1 against the plain page, but these cells sit in a zebra-striped
-   table, and the stripe pulled them to 4.22:1 and 4.32:1. */
-.data-table .free { color: #166534; font-weight: 600; }         /* positive green, 5.9:1 on the stripe */
-.data-table .key-needed { color: #9a3412; font-weight: 600; }   /* caution orange */
-/* Zebra striping + row hover, using surface-agnostic tints so they read on the
-   page, inside a section card, and in dark mode alike. */
-.data-table td { border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
-.data-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.data-table tbody tr:hover { background: color-mix(in srgb, var(--link) 9%, transparent); }
+/* Back to top (back-to-top.js) */
+.back-to-top { position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 90; width: 48px; height: 48px;
+  border: 2px solid #fff; background: var(--navy); color: #fff; font-size: 1.35rem; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s; }
+.back-to-top.show { opacity: 1; visibility: visible; transform: none; }
+.back-to-top:hover { background: var(--slate); }
 
-/* ── Documentation layout (reference.html, setup.html) ──────────────────────────
-   A sticky "On this page" rail beside collapsible section cards, so these long,
-   table-dense pages can be scanned and folded instead of scrolled top to bottom. */
-.doc-intro { max-width: 1180px; margin: 0 auto; padding: 2.5rem 1.5rem 0; }
-.doc-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 2.5rem;
-  max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; align-items: start; }
+/* ── Documentation layout (reference.html, setup.html) ──────────────────────── */
+.doc-intro { max-width: 76rem; padding: 2.5rem 2rem 0; }
+.doc-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 3rem;
+  max-width: 76rem; margin: 0 auto; padding: 1.5rem 2rem 4rem; align-items: start; }
 .doc-body { min-width: 0; }
 .doc-body > section { max-width: none; margin: 0; padding: 0; }
-
-/* Sticky rail */
-.doc-toc { position: sticky; top: 5rem; align-self: start; font-size: 0.9rem; }
-.doc-toc .toc-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--muted); font-weight: 700; margin: 0 0 0.6rem; }
-.doc-toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.1rem; }
-.doc-toc a { display: block; padding: 0.3rem 0.6rem; border-radius: 6px; color: var(--muted);
-  border-left: 2px solid transparent; text-decoration: none; line-height: 1.3; }
-.doc-toc a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); text-decoration: none; }
-.doc-toc a.active { color: var(--link); border-left-color: var(--link);
-  background: color-mix(in srgb, var(--link) 8%, transparent); font-weight: 600; }
-
-/* Collapsible section card */
-.acc { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  margin: 0 0 1rem; overflow: hidden; }
-.acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.7rem;
-  padding: 0.85rem 1.2rem; }
+.doc-toc { position: sticky; top: 5rem; font-size: 0.95rem; }
+.doc-toc .toc-title { font-weight: 800; color: var(--line); margin: 0 0 0.5rem; }
+.doc-toc ul { list-style: none; }
+.doc-toc a { display: block; padding: 0.35rem 0.6rem; color: var(--text); text-decoration: none; line-height: 1.3; }
+.doc-toc a:hover { background: var(--map); color: #1d3461; }
+.doc-toc a.active { background: var(--navy); color: #fff; font-weight: 700; }
+.acc { margin: 0 0 1.25rem; }
+.acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.7rem; padding: 1rem 1.4rem; }
 .acc > summary::-webkit-details-marker { display: none; }
-.acc > summary:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.acc > summary:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
-.acc > summary h2 { font-size: 1.2rem; margin: 0; flex: 1; }
-.acc-ico { font-size: 1.15rem; line-height: 1; }
-.acc-chev { color: var(--muted); font-size: 1.3rem; line-height: 1; transition: transform 0.2s ease; }
+.acc > summary:hover { background: var(--map); }
+.acc > summary:hover h2, .acc > summary:hover .acc-chev { color: #1d3461; }
+.acc > summary:focus-visible { outline-offset: -4px; }
+.acc > summary h2 { font-size: 1.4rem; margin: 0; flex: 1; }
+.acc-chev { color: var(--line); transition: transform 0.2s ease; }
 .acc[open] > summary .acc-chev { transform: rotate(90deg); }
-.acc-body { padding: 0 1.2rem 1.2rem; }
+.acc-body { padding: 0 1.4rem 1.4rem; }
 .acc-body > *:first-child { margin-top: 0; }
-@media (prefers-reduced-motion: reduce) { .acc-chev { transition: none; } }
 
-/* Tabs (the resilience-upgrade groups). Progressive enhancement: with no JS the
-   tab strip is hidden and every panel shows stacked; docs.js adds .js-tabs to
-   switch to one-at-a-time. */
+/* Tabs: with no JS every panel shows stacked; docs.js adds .js-tabs. */
 .tabs .tablist { display: none; }
-.tabs.js-tabs .tablist { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 1rem;
-  border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
-.tabs .tablist [role="tab"] { font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
-  border: 1px solid transparent; background: none; color: var(--muted); padding: 0.4rem 0.8rem; border-radius: 7px; }
-.tabs .tablist [role="tab"]:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
-.tabs .tablist [role="tab"][aria-selected="true"] { color: #fff; background: var(--cta); }
-.tabs .tablist [role="tab"]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.tabs.js-tabs .tablist { display: flex; flex-wrap: wrap; margin: 0 0 1rem; border-bottom: 2px solid var(--line); }
+.tabs .tablist [role="tab"] { font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; border: 0;
+  background: none; color: var(--text); padding: 0.55rem 0.9rem; }
+.tabs .tablist [role="tab"]:hover { background: var(--map); color: #1d3461; }
+.tabs .tablist [role="tab"][aria-selected="true"] { color: #fff; background: var(--navy); }
 .tabs.js-tabs [role="tabpanel"]:not(.is-active) { display: none; }
-.tab-caption { font-size: 0.9rem; font-weight: 600; color: var(--text); margin: 0 0 0.6rem; }
+.tab-caption { font-weight: 700; margin: 0 0 0.6rem; }
 
-/* Mobile: the rail becomes a horizontal chip strip above the content. */
 @media (max-width: 900px) {
-  .doc-layout { grid-template-columns: 1fr; gap: 0.5rem; padding: 1rem 1rem 3rem; }
-  .doc-toc { position: static; top: auto; order: -1; overflow-x: auto; padding-bottom: 0.5rem; }
+  .doc-layout { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 1rem 1rem 3rem; }
+  .doc-intro { padding: 2rem 1rem 0; }
+  .doc-toc { position: static; order: -1; overflow-x: auto; padding-bottom: 0.5rem; }
   .doc-toc .toc-title { display: none; }
-  .doc-toc ul { flex-direction: row; flex-wrap: nowrap; gap: 0.4rem; }
-  .doc-toc a { white-space: nowrap; border-left: none; border: 1px solid var(--border); }
-  .doc-toc a.active { border-color: var(--link); }
+  .doc-toc ul { display: flex; gap: 0.4rem; }
+  .doc-toc a { white-space: nowrap; border: 2px solid var(--line); padding: 0.55rem 0.8rem; }
 }
 
-/* Code blocks */
-pre { background: var(--navy); color: #e2e8f0; padding: 1.25rem; border-radius: var(--radius); overflow-x: auto; margin: 1rem 0; font-size: 0.9rem; line-height: 1.5; }
-code { font-family: 'SF Mono', 'Fira Code', monospace; }
-p code { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.9em; }
-/* Long unbreakable tokens in inline code (URLs, flag lists) must be able to
-   break, or they push the paragraph — and the whole page — past the viewport. */
+/* ── Code ───────────────────────────────────────────────────────────────────── */
+pre { background: var(--navy); color: #eef2fb; padding: 1.25rem; overflow-x: auto; margin: 1rem 0; font-size: 0.875rem; line-height: 1.55; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+p code, li code, td code { background: var(--map); color: #1d3461; padding: 0.1rem 0.35rem; font-size: 0.875em; }
 p code, li code { overflow-wrap: anywhere; }
 
-/* Insight callouts */
-.insight { border: 1px solid #b9d3f5; background: #eff6ff; padding: 1rem 1.5rem; border-radius: var(--radius); margin: 1.5rem 0; }
-.insight.warn { border-color: #f3c592; background: #fff7ed; }
-.insight strong { color: var(--navy); }
+/* ── Notes ──────────────────────────────────────────────────────────────────── */
+.insight { border: 2px solid var(--line); background: #dcebf0; padding: 1rem 1.4rem; margin: 1.5rem 0; }
+.insight.warn { background: #fbe3b4; }
+.insight > :last-child { margin-bottom: 0; }
 details.insight > summary { cursor: pointer; }
 details.insight[open] > summary { margin-bottom: 1rem; }
 
-/* Footer */
-footer { background: var(--navy); color: #94a3b8; text-align: center; padding: 2rem; margin-top: 3rem; }
+/* ── Footer: the far end of the road ────────────────────────────────────────── */
+footer { background: var(--navy); color: #d5def0; padding: 3rem 2rem; margin-top: 4rem; font-size: 0.95rem; }
+footer > * { max-width: 72rem; margin-inline: auto !important; }
 footer a { color: var(--accent-on-dark); }
-/* The footer runs on the navy in both themes, so the inline-code chip's light
-   page treatment (near-white fill) put gray-on-white at 2.34:1 there. Tint it
-   from the footer's own surface instead. */
-footer code { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
-/* Trademark notice: legal fine print, so it sits a step back from the footer's
-   own #94a3b8 (6.1:1) rather than competing with it — but "quiet" must not mean
-   "unreadable". #8b98ac on --navy measures 5.4:1, comfortably past the 4.5:1 AA
-   floor for text this size. A darker gray read better as hierarchy and landed at
-   4.55:1, which is passing by 0.05 on text people are actually meant to read.
-   block, not inline-block: inline-block does honor margin-top, but inside an
-   inline formatting context the line box absorbs most of it — measured, forcing
-   display:inline moved the gap by 1px, not the 8px the margin implies. So the
-   spacing was really coming from a <br>, which is now gone; as a block the margin
-   does the job on its own. */
-.tm-notice { display: block; margin-top: 0.5rem; font-size: 0.78rem; color: #8b98ac; }
-/* Disclaimer. Same fine-print treatment and the same 5.4:1 as the trademark
-   notice above, but measured to a readable line length and left-aligned rather
-   than centered: it is three sentences someone may actually have to read, and
-   centered prose at this size is a wall. Every page carries it because every page
-   either shows a score or explains how to get one. */
-.legal-notice { max-width: 60ch; margin: 1rem auto 0; text-align: left; font-size: 0.78rem;
-  line-height: 1.6; color: #8b98ac; }
+footer code { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.tm-notice { display: block; margin-top: 0.5rem; font-size: 0.85rem; color: #b9c6e0; }
+.legal-notice { margin-top: 1rem; font-size: 0.85rem; line-height: 1.6; color: #b9c6e0; }
+.legal-notice > * { max-width: 75ch; }
 
-/* Pipeline diagram */
-.pipeline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1.5rem 0; }
-.pipeline .stage { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 1rem; font-size: 0.85rem; white-space: nowrap; }
-.pipeline .arrow { color: var(--muted); font-size: 1.2rem; }
-@media (max-width: 768px) {
-  .hero { padding: 3.5rem 1.5rem; }
-  .hero h1 { font-size: 2rem; }
-  section { padding: 2rem 1rem; }
-}
-/* The hero is a preamble to the address field, and on a phone it was pushing
-   that field — and then the scored label — most of a screen down: 80px of top
-   padding, then a badge, a headline, and an eleven-line tagline. Tighten the
-   whole stack on small screens so the thing the page is for starts near the top.
-   Desktop keeps the roomier proportions, where there is height to spend. */
-@media (max-width: 560px) {
-  .hero { padding: 2.25rem 1.25rem 2.5rem; }
-  .hero .badge { margin-bottom: 1rem; font-size: 0.82rem; padding: 0.35rem 0.8rem; }
-  .hero h1 { font-size: 1.75rem; margin-bottom: 0.6rem; }
-  .hero .tagline { font-size: 1.02rem; margin-bottom: 1.35rem; }
-}
+@media (max-width: 768px) { section { padding: 2.25rem 1rem; } .report { padding: 2rem 1rem 1rem; } footer { padding: 2.5rem 1rem; } }
 
-/* Honor reduced-motion globally: the score bars animate their width on render,
-   chevrons rotate, cards transition their shadow. Near-zero (not 0) keeps any
-   transitionend handlers firing. */
+/* Near-zero (not 0) keeps any transitionend handlers firing. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
   }
+  .street a:hover svg { transform: none; }
 }
 
-/* ── Dark mode (follows the OS via prefers-color-scheme) ─────────────────────── */
+/* ── Night: the same street with its lamps on ───────────────────────────────── */
 @media (prefers-color-scheme: dark) {
+  :root, body[class], .sky {
+    --sky: #1a2859; --sky-low: #2b3f80; --sun: #465ca3; --on-sky: #f8d48a; }
   :root {
-    --bg:     #0f1522;   /* deep blue-black page background */
-    --card:   #18202e;   /* raised surfaces */
-    --text:   #e8e6e0;   /* warm off-white body text */
-    --muted:  #9b988e;   /* warm gray secondary text (5.8:1 on --bg) */
-    --border: #29313f;   /* borders / bar tracks */
-    --link:   #4fb3d9;   /* Harbor accent brightened for the dark ground (7:1) */
-    /* semantic hazard/grade colors stay the same — they read fine on dark */
+    --navy: #0b132b; --slate: #24356e;
+    --bg: #111a35; --map: #26375f; --card: #18233f; --text: #e9ecf5; --muted: #a9b4cc; --border: #35456f;
+    --link: #8ec9e2; --line: #b7c5e6;
+    --win: #ffd75e; --ln: #0c1634; --roof: #4a62a8; --river: #3a6f8f;
   }
-  /* --navy doubles as a dark brand surface (nav/footer/hero/pre/table headers),
-     which still works on a dark page, AND as heading text, which would vanish.
-     Re-light just the text usages. h1 belongs here with h2 — they share the same
-     navy in light mode, and without it every content page's title rendered at
-     1.16:1, a barely-there smudge above the first paragraph. (The hero h1 is
-     already white and was never affected, which is how this stayed hidden.) */
-  h1, h2, .insight strong { color: #e2e8f0; }
-  h3 { color: #cbd5e1; }
-  /* .roster-group > h3 pins the light-mode navy explicitly, so the h3 rule above
-     doesn't reach it. */
-  .roster-group > h3 { color: #cbd5e1; }
-  /* Positive/caution inks in the data-sources table are picked for the light
-     page (5:1 there, 3.6:1 and 3.5:1 here). Brighten to the greens and oranges
-     the rest of the dark theme already uses. */
+  .sky { background: linear-gradient(var(--sky) 58%, var(--sky-low) 58%); }
+  .source-tag, .doc-toc a:hover, .tabs .tablist [role="tab"]:hover, p code, li code, td code { color: var(--text); }
+  .acc > summary:hover h2, .acc > summary:hover .acc-chev { color: #fff; }
+  .doc-toc a.active, .tabs .tablist [role="tab"][aria-selected="true"] { background: var(--accent-on-dark); color: #1d3461; }
   .data-table .free { color: #4ade80; }
   .data-table .key-needed { color: #fb923c; }
-
-  /* Hardcoded light backgrounds → dark equivalents */
-  .formula, p code, .data-table th, .comparison tr:hover { background: #0b1220; }
-  .insight { background: #172033; border-color: #33486b; }
-  .insight.warn { background: #2a2014; border-color: #6b4d24; }
-  .source-tag { background: #0c2a3a; color: #7dd3fc; }
-  pre { background: #0b1220; }
-  /* --navy nearly matches the dark page, so lift the button to a card surface
-     with a visible border instead. */
-  .back-to-top { background: var(--card); color: var(--text); border-color: var(--border); }
-  .back-to-top:hover, .back-to-top:focus { background: var(--border); color: #fff; }
+  .insight { background: #1d2f57; }
+  .insight.warn { background: #4a3714; }
 }
-
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Print — the site's chrome gets out of the way
@@ -422,15 +338,9 @@ footer code { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
   nav, footer, .back-to-top, .skip-link, .hamburger, .doc-toc, .addr-ac-list {
     display: none !important;
   }
-  /* The hero is a dark gradient with white type — unreadable and expensive on
-     paper. Flattened to the page, keeping its heading and the label under it. */
-  .hero { background: #fff !important; color: #000 !important; padding: 0 0 1rem !important;
-    text-align: left; }
-  .hero h1 { color: #13233d !important; font-size: 16pt; }
-  /* The pitch, not the page: a marketing chip and a one-line tagline are what a
-     visitor needs before they have a label, and pure overhead once they have
-     one. Every other page's hero is a title, which stays. */
-  .hero .badge, .hero .tagline { display: none !important; }
+  .home-block .sky, .home-block .road, .home-block .plan, .masthead .street, .place, .sky::before, .masthead::after { display: none !important; }
+  .sky { background: #fff !important; color: #000 !important; padding: 0 !important; border: 0 !important; }
+  .masthead h1 { font-size: 20pt; }
   main, .doc-layout, .doc-intro { display: block; max-width: none; padding: 0; margin: 0; }
   section { padding: 0; margin: 0 0 1rem; }
 
