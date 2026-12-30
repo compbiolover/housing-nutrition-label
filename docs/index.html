@@ -159,7 +159,7 @@
         </div>
         <button type="submit" class="go">Score it</button>
       </div>
-      <p>A free nutrition label for any US home, from public data.</p>
+      <p id="find-note">A free nutrition label for any US home, from public data. What you type, even part of an address, is sent to our scoring API to look it up.</p>
     </form>
   </div></div>
   <figure class="sample">
@@ -236,11 +236,22 @@
 <script src="back-to-top.js"></script>
 <script src="addr-suggest.js"></script>
 <script>
-  // Hand the address to the score page. A picked suggestion also sends its coordinates;
-  // a place that isn't a home sends only its name, so the API can screen it.
+  // Hand the address to the score page. A picked suggestion also sends its coordinates
+  // and, for a place that isn't a home, that verdict, so the API can refuse it.
+  // An ?api= override applies here too and travels with the address.
   (function () {
     var form = document.getElementById("find"), input = document.getElementById("addr");
-    var ac = AddrSuggest.attach({ input: input, box: document.getElementById("addr-list"), apiBase: window.HOUSING_LABEL_API });
+    var custom = new URLSearchParams(location.search).get("api");
+    var api = (custom || window.HOUSING_LABEL_API || "").replace(/\/+$/, "");
+    if (custom) {
+      var keep = document.createElement("input");
+      keep.type = "hidden"; keep.name = "api"; keep.value = custom;
+      form.appendChild(keep);
+      var host = api; try { host = new URL(api).host || api; } catch (e) {}
+      document.getElementById("find-note").textContent = "Heads up: addresses you enter (including partial text typed for "
+        + "suggestions) are sent to the API at " + host + " (set via this link\u2019s ?api= parameter).";
+    }
+    var ac = AddrSuggest.attach({ input: input, box: document.getElementById("addr-list"), apiBase: api });
     form.addEventListener("submit", function (e) {
       var p = ac.picked();
       if (!p || p.label !== input.value.trim()) return;
@@ -248,7 +259,9 @@
       var wait = new Promise(function (r) { setTimeout(r, 2000); });
       Promise.race([ac.resolvePicked(), wait]).then(function () {
         var q = new URLSearchParams({ address: p.label });
-        if (p.lat != null && p.lon != null && p.residential !== false) { q.set("lat", p.lat); q.set("lon", p.lon); }
+        if (p.lat != null && p.lon != null) { q.set("lat", p.lat); q.set("lon", p.lon); }
+        if (p.residential === false) q.set("nonresidential", "1");
+        if (custom) q.set("api", custom);
         location.href = "label.html?" + q;
       });
     });

@@ -102,7 +102,9 @@
 <script>
   // The street above the form follows the label: label-form.js fires "labelscored" with
   // the /label response, or null when the label is cleared.
+  var paints = [];   // houses still waiting to light up
   document.addEventListener("labelscored", function (e) {
+    paints.splice(0).forEach(clearTimeout);   // or an old label's grades land on this one
     var data = e.detail, head = document.querySelector(".masthead"), place = document.getElementById("place");
     var loc = (data && data.location) || {};
     var name = String(loc.label || loc.county_name || "").replace(/ (city|town|village|borough|CDP|municipality)( \(balance\))?$/i, "").split(/[,/]/)[0];
@@ -127,7 +129,7 @@
         chip.textContent = g || (data ? "N/A" : "\u2013");
         a.setAttribute("aria-label", a.title + (g ? ", grade " + g : ""));
       }
-      if (data) setTimeout(paint, i * 70); else paint();
+      if (data) paints.push(setTimeout(paint, i * 70)); else paint();
     });
   });
 </script>

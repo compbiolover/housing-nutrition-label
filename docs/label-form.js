@@ -1774,8 +1774,11 @@ window.LabelForm = (function () {
       var c = coord(p.get("lat"), p.get("lon"));
       var a = (p.get("address") || "").trim();
       // Coordinates decide what gets scored; the address beside them is its name.
-      if (c) { if (a) c.label = a; return c; }
-      return a ? { address: a } : null;
+      var d = c || (a ? { address: a } : null);
+      if (c && a) c.label = a;
+      // The geocoder's "not a home" verdict, which neither a name nor a point carries.
+      if (d && p.get("nonresidential") === "1") d.nonResidential = true;
+      return d;
     }
     // Edits and view travel under the API's own parameter names, plus `view`.
     function editsFromUrl() {
@@ -1790,12 +1793,13 @@ window.LabelForm = (function () {
       if (!window.history || !history.replaceState) return;
       var params; try { params = new URLSearchParams(location.search); } catch (e) { return; }
       params.delete("address"); params.delete("lat"); params.delete("lon");
-      params.delete("upgrades"); params.delete("view");
+      params.delete("nonresidential"); params.delete("upgrades"); params.delete("view");
       FIELDS.forEach(function (f) { params.delete(f.key); });
       if (desc && desc.lat != null && desc.lon != null) {
         params.set("lat", desc.lat); params.set("lon", desc.lon);
         if (desc.label) params.set("address", desc.label);
       } else if (desc && desc.address) { params.set("address", desc.address); }
+      if (desc && desc.nonResidential) params.set("nonresidential", "1");
       if (desc) {
         // What the card on screen was scored with, not edits still waiting.
         var ed = state.scored ? state.scored.edits : getEdits();
