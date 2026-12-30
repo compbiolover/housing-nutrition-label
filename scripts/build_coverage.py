@@ -210,6 +210,42 @@ CURATED: dict[str, dict] = {
         "fields": ("year_built",),
         "verified": {"sample": 400, "resolved": 354, "wrong": 0},
     },
+    # Found by scripts/find_sources.py. The sample includes 102 condominiums each,
+    # except Doña Ana's.
+    "tulsa": {
+        "name": "Tulsa County, Oklahoma", "short": "Tulsa County, OK",
+        "since": "2026-12-30",
+        "fields": ("year_built", "sqft", "stories", "construction", "foundation",
+                   "condition"),
+        "verified": {"sample": 402, "resolved": 319, "wrong": 0},
+    },
+    "lake_il": {
+        "name": "Lake County, Illinois", "short": "Lake County, IL",
+        "since": "2026-12-30",
+        "fields": ("year_built", "sqft", "stories"),
+        "verified": {"sample": 402, "resolved": 342, "wrong": 0},
+    },
+    "solano": {
+        "name": "Solano County, California", "short": "Solano County, CA",
+        "since": "2026-12-30",
+        "fields": ("year_built", "sqft"),
+        "verified": {"sample": 402, "resolved": 339, "wrong": 0},
+    },
+    "santa_barbara": {
+        "name": "Santa Barbara County, California", "short": "Santa Barbara County, CA",
+        "since": "2026-12-30",
+        "fields": ("year_built", "sqft"),
+        "verified": {"sample": 402, "resolved": 326, "wrong": 0},
+    },
+    "dona_ana": {
+        "name": "Doña Ana County, New Mexico (Las Cruces)", "short": "Doña Ana County, NM",
+        "since": "2026-12-30",
+        "fields": ("year_built",),
+        "verified": {"sample": 450, "resolved": 331, "wrong": 1,
+                     "note": "A rear house (\"618 E Chestnut 1/2\") given the front "
+                             "house's record, which had the same year; now caught before "
+                             "lookup."},
+    },
     "sf": {
         "name": "San Francisco, California", "short": "San Francisco",
         "since": "2026-10-03",

@@ -3,6 +3,8 @@
 spc_tornadoes_raw.csv
 # …but the small, keyless reference lookups bundled with the package must ship.
 !src/housing_label/data/*.csv
+# …and so does the list of county sources (counts and links, no parcels).
+!research/source_catalog.csv
 
 # Python
 .venv/

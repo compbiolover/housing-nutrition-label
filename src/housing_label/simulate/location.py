@@ -756,6 +756,10 @@ def _another_house(matched: str, typed: str) -> bool:
     nm, nt = _house_number(matched), _house_number(typed)
     if nm and nt and nm != nt:
         return True
+    # "618 E CHESTNUT 1/2" comes back as 618 E CHESTNUT AVE: the front house, not the rear.
+    half = _FRACTION_RE.search(typed.split(",")[0])
+    if half and half[0] not in matched:
+        return True
     km, kt = address_key(strip_unit(matched)), address_key(strip_unit(typed))
     if km is None or kt is None:
         return False
@@ -816,6 +820,7 @@ def _contradicts(matched_tokens, typed_tokens) -> bool:
 
 
 _HOUSE_NUMBER_RE = re.compile(r"^\s*(\d+[A-Za-z]?)\b")
+_FRACTION_RE = re.compile(r"\b\d/\d\b")
 
 
 def _house_number(address: str | None) -> str | None:
