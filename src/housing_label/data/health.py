@@ -5,7 +5,7 @@ Returns a tract's (or county's) **Health Impact index**: a 0-100 score where 100
 not a within-county rank: each tract is scored against the full national
 distribution of US census tracts (population-weighted), so a "70" means the same
 thing in Memphis and in Denver. This is the fix for the old within-county
-``rank(pct=True)`` in ``enrich/health.py`` that re-baselined every county to a
+``rank(pct=True)`` that re-baselined every county to a
 median of ~50 and made health scores incomparable across locations.
 
 Data

@@ -3,8 +3,8 @@
 
 Why
 ---
-Until now ``enrich/health.py`` computed a tract's ``health_index`` as a percentile
-rank **within its own county** (``rank(pct=True)`` over the county's tracts), and
+A tract's ``health_index`` used to be a percentile rank **within its own
+county** (``rank(pct=True)`` over the county's tracts), and
 the live label ranked within the address's own county too. That silently
 re-baselines per county — a median-health tract scores ~50 in *every* county — so
 the score is **not comparable across locations**. This is the "can't do percentile
