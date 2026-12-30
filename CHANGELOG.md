@@ -9,6 +9,14 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.27](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.26...v0.2.27) (2026-12-30)
+
+
+### Features
+
+* **assessor:** add Santa Clara County, CA (San Jose), 0.70M homes ([#364](https://github.com/compbiolover/housing-nutrition-label/issues/364)) ([bb77195](https://github.com/compbiolover/housing-nutrition-label/commit/bb77195dc507b973c50570722b66a22b9869e6ad))
+* **structure:** read building details from the 2022 NSI release ([#366](https://github.com/compbiolover/housing-nutrition-label/issues/366)) ([176b4c8](https://github.com/compbiolover/housing-nutrition-label/commit/176b4c81979d3679a1eb4a8beec41709fee56107))
+
 ## [0.2.26](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.25...v0.2.26) (2026-12-30)
 
 
