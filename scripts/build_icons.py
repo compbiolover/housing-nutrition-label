@@ -2,10 +2,8 @@
 """Generate the site icons from one source of truth.
 
 ``docs/favicon.svg``, ``docs/favicon.ico`` and ``docs/apple-touch-icon.png`` all
-draw the same mark — a rounded brand-navy tile with a house — and used to be
-maintained by hand. That drifted: the raster pair still carried the pre-Harbor
-palette (a ``#1a2332`` tile and a ``#22c55e`` roof) long after the site moved to
-Harbor, so the iOS home-screen icon no longer matched the site it opened.
+draw the same mark: a pale house under the home page's sun, with a neighbor on each
+side running off the edge, because a home is part of a street.
 
 Everything here derives from ``PALETTE`` below, which mirrors the CSS custom
 properties in ``docs/style.css``. Change a color there and re-run:
@@ -13,12 +11,10 @@ properties in ``docs/style.css``. Change a color there and re-run:
     python scripts/build_icons.py            # rewrite the three icon files
     python scripts/build_icons.py --check    # exit 1 if they are stale (CI)
 
-The geometry is expressed once, in the 32-unit viewBox the SVG uses, and scaled
-to whatever raster size is requested. The SVG markup is generated from those same
-constants rather than kept as a literal, so the vector and bitmap marks cannot
-disagree about where the roof sits. Rasters are drawn at 4x and downsampled so the
-diagonal roof edges and the tile's rounded corners come out anti-aliased — Pillow's
-polygon fill has no built-in AA.
+``SHAPES`` lists the drawing once, back to front, in the SVG's 32-unit viewBox. The
+SVG and the bitmaps both walk that list, so they cannot disagree. Main edges sit on
+even numbers, which are whole pixels in a 16px tab. Bitmaps are drawn at 4x and
+downsampled, because Pillow's fills have no anti-aliasing.
 """
 
 from __future__ import annotations
@@ -34,93 +30,82 @@ _ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = _ROOT / "docs"
 
 # ── Palette (mirrors docs/style.css) ──────────────────────────────────────────
-# --navy is the dark brand surface the nav, hero and footer already use, so the
-# tile matches the top of the page the icon opens. The roof takes marigold
-# (--accent-on-dark), the accent reserved for brand marks sitting on that navy;
-# --green is deliberately NOT used here because style.css scopes it to
-# score-bar fills ("grades keep their own scale") — a green roof read as a
-# grade signal, implying the label was rating itself. The house body is the
-# pale map ground the site's light theme is built on, which keeps it softer
-# than clinical white.
+# --green is deliberately not here: style.css keeps it for score bars, and a green
+# from the grade scale would read as the label rating itself.
 PALETTE = {
-    "tile":  "#1d3461",   # --navy
-    "roof":  "#f2b441",   # --accent-on-dark (marigold)
-    "body":  "#edf2e8",   # --bg (map ground)
-    "door":  "#1d3461",   # --navy, punched back out of the body
+    "sky":   "#f2b441",   # --sky
+    "sun":   "#d9402a",   # --sun
+    "navy":  "#1d3461",   # --navy
+    "house": "#edf2e8",   # --bg
+    "left":  "#e8794f",   # --p-durability
+    "right": "#2f7d6d",   # --p-energy
+    "pane":  "#ffffff",
 }
 
-# ── Geometry, in the SVG's 32-unit box ────────────────────────────────────────
-VIEW = 32.0
-TILE_RADIUS = 7.0
-ROOF = [(16, 6), (27, 15.5), (5, 15.5)]
-BODY = (8.5, 15.5, 23.5, 26.0)      # x0, y0, x1, y1
-BODY_RADIUS = 1.0
-DOOR = (14.25, 19.5, 17.75, 26.0)
-DOOR_RADIUS = 0.6
+# ── Drawing, in the SVG's 32-unit box, back to front ──────────────────────────
+VIEW = 32
+TILE_RADIUS = 7
+# (color, corner points); two points are a rectangle's opposite corners.
+SHAPES = [
+    ("navy",  [(0, 12), (10, 32)]),                 # left neighbor, off the edge
+    ("left",  [(0, 14), (8.5, 28)]),
+    ("pane",  [(2, 20), (6, 24)]),
+    ("navy",  [(22, 18), (32, 32)]),                # right neighbor, off the edge
+    ("right", [(23.5, 20), (32, 28)]),
+    ("pane",  [(26, 22), (30, 26)]),
+    ("navy",  [(8.5, 17), (23.5, 32)]),             # the house
+    ("house", [(10, 18), (22, 28)]),
+    ("navy",  [(16, 7), (26.5, 18), (5.5, 18)]),
+    ("right", [(12, 20), (14, 24)]),
+    ("navy",  [(16, 20), (20, 28)]),
+]
+SUN = (24, 8, 6)                                    # center x, center y, radius
 
 SUPERSAMPLE = 4
 
 
-def _n(v: float) -> str:
-    """Format a viewBox coordinate the way an SVG author would: 16, not 16.0."""
-    return f"{v:g}"
+def _corners(pts):
+    """The outline of a shape: a rectangle's four corners, or the points as given."""
+    if len(pts) > 2:
+        return pts
+    (x0, y0), (x1, y1) = pts
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
 def svg() -> str:
-    """The vector mark, built from the same constants the rasters use.
-
-    Written out rather than kept as a literal template so the SVG and the raster
-    path cannot disagree about where the roof sits — one edit to ROOF/BODY/DOOR
-    moves both.
-    """
-    (ax, ay), (bx, by), (cx, cy) = ROOF
-    bx0, by0, bx1, by1 = BODY
-    dx0, dy0, dx1, dy1 = DOOR
+    """The vector mark."""
+    x, y, r = SUN
+    paths = "".join(
+        f'    <path d="M{" L".join(f"{px:g} {py:g}" for px, py in _corners(pts))} Z"'
+        f' fill="{PALETTE[color]}"/>\n' for color, pts in SHAPES)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_n(VIEW)} {_n(VIEW)}"'
-        f' width="{_n(VIEW)}" height="{_n(VIEW)}">\n'
-        "  <!-- Housing Nutrition Label mark: brand-navy tile, Harbor roof, warm-paper house.\n"
-        "       Generated by scripts/build_icons.py — edit PALETTE/geometry there, not here. -->\n"
-        f'  <rect width="{_n(VIEW)}" height="{_n(VIEW)}" rx="{_n(TILE_RADIUS)}"'
-        f' fill="{PALETTE["tile"]}"/>\n'
-        "  <!-- Roof -->\n"
-        f'  <path d="M{_n(ax)} {_n(ay)} L{_n(bx)} {_n(by)} L{_n(cx)} {_n(cy)} Z"'
-        f' fill="{PALETTE["roof"]}"/>\n'
-        "  <!-- House body -->\n"
-        f'  <rect x="{_n(bx0)}" y="{_n(by0)}" width="{_n(bx1 - bx0)}"'
-        f' height="{_n(by1 - by0)}" rx="{_n(BODY_RADIUS)}" fill="{PALETTE["body"]}"/>\n'
-        "  <!-- Door -->\n"
-        f'  <rect x="{_n(dx0)}" y="{_n(dy0)}" width="{_n(dx1 - dx0)}"'
-        f' height="{_n(dy1 - dy0)}" rx="{_n(DOOR_RADIUS)}" fill="{PALETTE["door"]}"/>\n'
-        "</svg>\n"
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {VIEW} {VIEW}"'
+        f' width="{VIEW}" height="{VIEW}">\n'
+        "  <!-- Generated by scripts/build_icons.py: edit the drawing there, not here. -->\n"
+        f'  <clipPath id="tile"><rect width="{VIEW}" height="{VIEW}" rx="{TILE_RADIUS}"/></clipPath>\n'
+        '  <g clip-path="url(#tile)">\n'
+        f'    <rect width="{VIEW}" height="{VIEW}" fill="{PALETTE["sky"]}"/>\n'
+        f'    <circle cx="{x}" cy="{y}" r="{r}" fill="{PALETTE["sun"]}"/>\n'
+        f"{paths}  </g>\n</svg>\n"
     )
 
 
-def render(size: int, *, rounded: bool = True) -> Image.Image:
-    """Draw the mark at ``size`` px square, anti-aliased via supersampling.
-
-    ``rounded=False`` keeps the tile square — favicon.ico is shown at 16px in a
-    browser tab where a 7/32 corner radius just erodes the silhouette.
-    """
+def render(size: int) -> Image.Image:
+    """The mark at ``size`` px, with square corners: iOS rounds its own, and in a 16px
+    tab rounding only erodes the picture."""
     s = size * SUPERSAMPLE
-    k = s / VIEW                                  # viewBox units → supersampled px
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    k = s / VIEW
+    img = Image.new("RGB", (s, s), PALETTE["sky"])
     d = ImageDraw.Draw(img)
-
-    if rounded:
-        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=TILE_RADIUS * k,
-                            fill=PALETTE["tile"])
-    else:
-        d.rectangle([0, 0, s - 1, s - 1], fill=PALETTE["tile"])
-
-    d.polygon([(x * k, y * k) for x, y in ROOF], fill=PALETTE["roof"])
-
-    x0, y0, x1, y1 = (v * k for v in BODY)
-    d.rounded_rectangle([x0, y0, x1, y1], radius=BODY_RADIUS * k, fill=PALETTE["body"])
-
-    x0, y0, x1, y1 = (v * k for v in DOOR)
-    d.rounded_rectangle([x0, y0, x1, y1], radius=DOOR_RADIUS * k, fill=PALETTE["door"])
-
+    x, y, r = SUN
+    d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k - 1, (y + r) * k - 1], fill=PALETTE["sun"])
+    for color, pts in SHAPES:
+        if len(pts) == 2:
+            (x0, y0), (x1, y1) = pts
+            # Pillow includes the far edge, so stop one pixel short of it.
+            d.rectangle([x0 * k, y0 * k, x1 * k - 1, y1 * k - 1], fill=PALETTE[color])
+        else:
+            d.polygon([(px * k, py * k) for px, py in pts], fill=PALETTE[color])
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -130,21 +115,15 @@ def build() -> dict[pathlib.Path, bytes]:
 
     out[DOCS / "favicon.svg"] = svg().encode()
 
-    # Apple touch icon: 180x180, opaque. iOS applies its own mask, and a
-    # transparent margin would show the home-screen wallpaper through the
-    # corners, so this one is flattened onto the tile color.
-    apple = Image.new("RGB", (180, 180), PALETTE["tile"])
-    art = render(180)
-    apple.paste(art, (0, 0), art)
+    # Opaque: iOS would show the wallpaper through any transparent part.
     buf = io.BytesIO()
-    apple.save(buf, format="PNG", optimize=True)
+    render(180).save(buf, format="PNG", optimize=True)
     out[DOCS / "apple-touch-icon.png"] = buf.getvalue()
 
-    # Multi-size .ico so the tab, bookmark bar and desktop shortcut each get a
-    # bitmap drawn for their size rather than one scaled badly.
+    # Each size is drawn on its own, so small ones keep their whole-pixel edges.
     buf = io.BytesIO()
-    base = render(64, rounded=False)
-    base.save(buf, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    big, *rest = (render(n) for n in (64, 48, 32, 16))
+    big.save(buf, format="ICO", sizes=[(n, n) for n in (16, 32, 48, 64)], append_images=rest)
     out[DOCS / "favicon.ico"] = buf.getvalue()
 
     return out

@@ -50,28 +50,23 @@ def test_committed_icons_match_the_generator():
             f"{path.name} is out of date — run `python scripts/build_icons.py`")
 
 
-def test_svg_geometry_is_derived_from_the_shared_constants():
-    """The SVG is generated from the same ROOF/BODY/DOOR constants the rasters
-    draw from. Moving a constant must move the markup — if the SVG ever goes back
-    to being a hand-written literal, the vector and bitmap marks can drift apart
-    silently, which is the failure this whole module exists to prevent."""
-    before = build_icons.svg()
-    original = build_icons.BODY
-    try:
-        build_icons.BODY = (7.0, 15.5, 25.0, 26.0)      # widen the house
-        assert build_icons.svg() != before, "SVG markup ignored a geometry change"
-    finally:
-        build_icons.BODY = original
-    assert build_icons.svg() == before                   # restored cleanly
+def test_svg_and_bitmaps_draw_from_the_same_shapes(monkeypatch):
+    """Moving a shape must move both, or the two kinds of icon can drift apart."""
+    svg, bitmap = build_icons.svg(), build_icons.render(32).tobytes()
+    monkeypatch.setattr(build_icons, "SHAPES", build_icons.SHAPES[:-1])
+    assert build_icons.svg() != svg
+    assert build_icons.render(32).tobytes() != bitmap
 
 
 def test_palette_tracks_the_stylesheet():
     """The icon palette mirrors docs/style.css, so a brand change there cannot
     quietly leave the icons on the old colors."""
-    assert build_icons.PALETTE["tile"].lower() == _css_var("navy")
-    assert build_icons.PALETTE["door"].lower() == _css_var("navy")
-    assert build_icons.PALETTE["roof"].lower() == _css_var("accent-on-dark")
-    assert build_icons.PALETTE["body"].lower() == _css_var("bg")
+    css = STYLE.read_text()
+    for key, var in {"sky": "sky", "sun": "sun", "navy": "navy", "house": "bg",
+                     "left": "p-durability", "right": "p-energy"}.items():
+        # The first hit is the light theme's :root block.
+        m = re.search(rf"--{var}:\s*(#[0-9a-fA-F]{{3,8}})\s*;", css)
+        assert m and build_icons.PALETTE[key] == m.group(1).lower(), key
 
 
 def test_data_green_is_not_used_as_a_brand_color():
@@ -102,7 +97,7 @@ def test_favicon_ico_carries_the_small_bitmaps():
 
 def test_pages_reference_the_icons_and_theme_color():
     """Each page links all three icons and declares the brand navy, so browser
-    chrome matches the tile."""
+    chrome matches the site."""
     navy = _css_var("navy")
     for page in sorted((_ROOT / "docs").glob("*.html")):
         html = page.read_text()

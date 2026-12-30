@@ -93,7 +93,7 @@ from scripts.jurisdictions import JURISDICTIONS, LABELS, ordered  # noqa: E402
 # of beside it.
 from scripts.build_icons import PALETTE as _ICON_PALETTE  # noqa: E402
 
-_THEME_NAVY = _ICON_PALETTE["tile"]
+_THEME_NAVY = _ICON_PALETTE["navy"]
 
 CACHE_DIR = _ROOT / ".accuracy_cache"
 BENCHMARK = CACHE_DIR / "benchmark.csv"
