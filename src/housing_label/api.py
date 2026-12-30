@@ -95,7 +95,6 @@ Operational env vars::
 from __future__ import annotations
 
 import contextlib
-import functools
 import hashlib
 import logging
 import os
@@ -123,6 +122,7 @@ from housing_label.config import (
     HEADERS, PHOTON_URL, GEOAPIFY_URL, GEOAPIFY_API_KEY,
     GOOGLE_PLACES_AUTOCOMPLETE_URL, GOOGLE_PLACES_DETAILS_URL, GOOGLE_PLACES_API_KEY,
 )
+from housing_label.data._util import num as _coord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR, REFERENCE_YEAR
 from housing_label.legal import DISCLAIMER
 from housing_label.simulate.house import (
@@ -336,8 +336,10 @@ async def _cache_headers(request, call_next):
     response = await call_next(request)
     if request.method == "GET" and response.status_code == 200:
         cc = _CACHE_CONTROL_BY_PATH.get(request.url.path)
-        if cc and "cache-control" not in response.headers:
-            response.headers["Cache-Control"] = "no-store" if "key" in request.query_params else cc
+        if "key" in request.query_params:
+            response.headers["Cache-Control"] = "no-store"    # beats an endpoint's own value
+        elif cc and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = cc
     return response
 
 # ── Rate limiting ────────────────────────────────────────────────────────────────
@@ -652,14 +654,6 @@ def _suggest_get(url: str, params: dict) -> dict | None:
         r.raise_for_status()
         return r.json()
     except Exception:  # noqa: BLE001 — any failure → quietly fall back / empty
-        return None
-
-
-def _coord(v) -> float | None:
-    """Parse a coordinate to float, or None if it isn't numeric."""
-    try:
-        return float(v)
-    except (TypeError, ValueError):
         return None
 
 
@@ -1127,16 +1121,14 @@ def _dropped_datasets() -> list[dict]:
     return [{"host": h, "dataset": utils.dataset_name(h)} for h in utils.starved()]
 
 
+def _structure_unavailable(lbl: dict) -> bool:
+    return bool(getattr(lbl.get("location"), "structure_unavailable", False))
+
+
 # How long an incomplete label is remembered. Long enough that reloading, going back
 # or switching views is instant while a service is down; short enough that the
 # missing piece turns up soon after it recovers.
 _INCOMPLETE_TTL = 60.0
-
-
-def _remember(key, value, structure_unavailable: bool) -> None:
-    """Cache a scored result: for the full TTL if complete, else for a minute."""
-    _result_cache.put(key, value,
-                      None if _may_cache(structure_unavailable) else _INCOMPLETE_TTL)
 
 
 def _may_cache(structure_unavailable: bool) -> bool:
@@ -1173,26 +1165,52 @@ def _timing_context(name: str, address, lat, lon) -> str:
     return name
 
 
-def _times_upstreams(name: str):
-    """Give an endpoint the timing window, without reshaping its body.
+@contextlib.contextmanager
+def _scoring_errors(key: tuple, detail: str = "scoring failed"):
+    """Turn what a scoring call raises into the status the caller should see."""
+    try:
+        yield
+    except NonResidentialProperty as exc:
+        # Not bad input — a deliberate residential-only screen. 422 (Unprocessable
+        # Content) lets the frontend distinguish "we won't score this" from a 400
+        # validation error or a 502 upstream failure, and show the guidance verbatim.
+        raise HTTPException(422, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception:  # noqa: BLE001 — don't leak internals; log server-side
+        log.exception("%s failed (address=%r lat=%r lon=%r)", *key[:4])
+        raise HTTPException(502, detail)
 
-    A decorator rather than a ``with`` inside each one: these bodies run 70 to
-    115 lines and wrapping them by hand is five reindentations for no behavior,
-    which is how a mechanical edit becomes a bug on a production fix. FastAPI
-    reads the signature through ``functools.wraps``, so the endpoint it sees is
-    the one that was written.
 
-    It goes on every endpoint that scores, because the one that hangs is never
-    the one you instrumented.
+def _serve(key: tuple, response: Response, score) -> dict:
+    """The one path every scoring endpoint answers through.
+
+    ``key`` is ``(endpoint, address, lat, lon, *everything else that changes the
+    answer)``. ``score()`` returns ``(result, structure_unavailable)`` and runs
+    only when no cached or in-flight answer exists for that key.
     """
-    def decorate(fn):
-        @functools.wraps(fn)
-        def wrapper(*args, **kwargs):
-            with _upstream_timing(_timing_context(
-                    name, kwargs.get("address"), kwargs.get("lat"), kwargs.get("lon"))):
-                return fn(*args, **kwargs)
-        return wrapper
-    return decorate
+    def compute() -> tuple[dict, bool]:
+        # One window per scoring pass, opened and — whatever happens — closed.
+        # A request that raises must not leave one open on a threadpool thread for
+        # the next request to start filling, and its timings are the ones most worth
+        # having: a 502 after three minutes of upstream is the log line you want.
+        with _upstream_timing(_timing_context(*key[:4])):
+            result, structure_unavailable = score()
+            # A reader looking at an N/A row is owed the reason: "one public dataset
+            # was slow just now, try again in a minute" is a very different thing to
+            # be told than "we have nothing for your address".
+            dropped = _dropped_datasets()
+            if dropped:
+                result["slow_upstreams"] = dropped
+            incomplete = not _may_cache(structure_unavailable)
+            _result_cache.put(key, (result, incomplete),
+                              _INCOMPLETE_TTL if incomplete else None)
+            return result, incomplete
+
+    result, incomplete = _result_cache.get(key) or _single_flight(key, compute)
+    if incomplete:      # no cache downstream should keep it longer than we do
+        response.headers["Cache-Control"] = f"private, max-age={_INCOMPLETE_TTL:.0f}"
+    return result
 
 
 @app.get("/label")
@@ -1260,72 +1278,33 @@ def label(
                  bldg_material, stories, owner_occupied,
                  tuple(upgrade_list),   # already sorted + unique
                  water_source, sewer, lot_context, allow_non_residential)
-    cached = _result_cache.get(cache_key)
-    if cached is not None:
-        return cached
 
-    # Two identical requests in flight share one scoring pass: the second waits
-    # for the first instead of fanning out to the same dozen datasets again. See
-    # _single_flight for when that happens and what it costs.
-    def compute() -> dict:
-        # One window per scoring request, opened and — whatever happens — closed.
-        # A request that raises must not leave one open on a threadpool thread for
-        # the next request to start filling, and its timings are the ones most worth
-        # having: a 502 after three minutes of upstream is the log line you want.
-        with _upstream_timing(_timing_context("label", address, lat, lon)):
-            try:
-                cfg, r, lbl = build_label_parts(
-                    address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
-                    upgrades=upgrade_list,
-                    allow_network=True, allow_non_residential=allow_non_residential,
-                    year_built=year_built, construction=construction, foundation=foundation,
-                    condition=condition, value=value, units=units, sqft=sqft, lot_acres=lot_acres,
-                    bldg_material=bldg_material, stories=stories,
-                    owner_occupied=owner_occupied,
-                    water_source=water_source, sewer=sewer, lot_context=lot_context,
-                )
-            except NonResidentialProperty as exc:
-                # Not bad input — a deliberate residential-only screen. 422 (Unprocessable
-                # Content) lets the frontend distinguish "we won't score this" from a 400
-                # validation error or a 502 upstream failure, and show the guidance verbatim.
-                raise HTTPException(422, str(exc))
-            except ValueError as exc:
-                raise HTTPException(400, str(exc))
-            except Exception:  # noqa: BLE001 — don't leak internals; log server-side
-                log.exception("scoring failed (address=%r lat=%r lon=%r)", address, lat, lon)
-                raise HTTPException(502, "scoring failed")
-            payload = label_payload(cfg, r, lbl)
-            # When the scored home IS its own baseline comparable, the delta is 0 by
-            # definition — reuse the already-computed house cost instead of a redundant
-            # (network-hitting) second scoring pass. See _is_self_baseline.
-            is_self_baseline = _is_self_baseline(
-                preset, year_built=year_built, construction=construction,
-                foundation=foundation, condition=condition, bldg_material=bldg_material,
-                upgrade_list=upgrade_list,
+    def score() -> tuple[dict, bool]:
+        with _scoring_errors(cache_key):
+            cfg, r, lbl = build_label_parts(
+                address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
+                upgrades=upgrade_list,
+                allow_network=True, allow_non_residential=allow_non_residential,
+                year_built=year_built, construction=construction, foundation=foundation,
+                condition=condition, value=value, units=units, sqft=sqft, lot_acres=lot_acres,
+                bldg_material=bldg_material, stories=stories,
+                owner_occupied=owner_occupied,
+                water_source=water_source, sewer=sewer, lot_context=lot_context,
             )
-            _attach_baseline_cost(payload, lbl, cfg, self_baseline=is_self_baseline)
-            _attach_detached_cost(payload, r, cfg)   # multi-unit → density-dividend line
-            # Which datasets this score stopped waiting for, if any. What comes back
-            # is the rest of the label — that is the whole point of the budget — but a
-            # reader looking at an N/A row is owed the reason: "one public dataset was
-            # slow just now, try again in a minute" is a very different thing to be
-            # told than "we have nothing for your address".
-            dropped = _dropped_datasets()
-            if dropped:
-                payload["slow_upstreams"] = dropped
-            # Don't pin a degraded label. When NSI structure detection was unavailable
-            # (a transient upstream outage), the building falls back to generic defaults —
-            # caching that would pin a wrong "single-family / defaults" label onto this
-            # exact coordinate for the whole TTL, poisoning a bookmarked or shared URL.
-            # So it is kept for a minute only (_INCOMPLETE_TTL), then re-detected. A
-            # dataset dropped for slowness, or found to be down, is the same bargain.
-            missing = bool(getattr(lbl.get("location"), "structure_unavailable", False))
-            _remember(cache_key, payload, missing)
-            if not _may_cache(missing):      # the browser should not keep it longer than we do
-                response.headers["Cache-Control"] = f"private, max-age={_INCOMPLETE_TTL:.0f}"
-            return payload
+        payload = label_payload(cfg, r, lbl)
+        # When the scored home IS its own baseline comparable, the delta is 0 by
+        # definition — reuse the already-computed house cost instead of a redundant
+        # (network-hitting) second scoring pass. See _is_self_baseline.
+        is_self_baseline = _is_self_baseline(
+            preset, year_built=year_built, construction=construction,
+            foundation=foundation, condition=condition, bldg_material=bldg_material,
+            upgrade_list=upgrade_list,
+        )
+        _attach_baseline_cost(payload, lbl, cfg, self_baseline=is_self_baseline)
+        _attach_detached_cost(payload, r, cfg)   # multi-unit → density-dividend line
+        return payload, _structure_unavailable(lbl)
 
-    return _single_flight(cache_key, compute)
+    return _serve(cache_key, response, score)
 
 
 _BASELINE_LABEL = "a same-size 2000-era frame home"
@@ -1492,7 +1471,6 @@ _PRESETS_DEFAULT_LAT, _PRESETS_DEFAULT_LON = 35.13, -89.99
 
 
 @app.get("/badge")
-@_times_upstreams("badge")
 def badge(
     response: Response,
     caller: Caller = Depends(_caller),
@@ -1526,24 +1504,14 @@ def badge(
     _meter(caller, response, 1)
 
     cache_key = ("badge", _key_addr(address), _key_coord(lat), _key_coord(lon), preset)
-    payload = _result_cache.get(cache_key)
-    if payload is None:
-        try:
+
+    def score() -> tuple[dict, bool]:
+        with _scoring_errors(cache_key):
             cfg, r, lbl = build_label_parts(
                 address=address, lat=lat, lon=lon, preset=preset, allow_network=True)
-        except NonResidentialProperty as exc:
-            raise HTTPException(422, str(exc))
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-        except Exception:  # noqa: BLE001 — don't leak internals; log server-side
-            log.exception("badge scoring failed (address=%r lat=%r lon=%r)", address, lat, lon)
-            raise HTTPException(502, "scoring failed")
-        payload = label_payload(cfg, r, lbl, include_building=False)
-        # Same rule as every other scoring path: a label built while NSI was
-        # unreachable rests on generic defaults (or a dataset was dropped for being
-        # too slow), and a badge is the worst place to pin that for six hours — it
-        # is the copy a third party leaves up.
-        _remember(cache_key, payload, bool(getattr(lbl.get("location"), "structure_unavailable", False)))
+        return label_payload(cfg, r, lbl, include_building=False), _structure_unavailable(lbl)
+
+    payload = _serve(cache_key, response, score)
 
     try:
         svg = badge_svg.render_badge(payload, style=style, theme=theme,
@@ -1702,7 +1670,6 @@ def preset_profiles() -> dict:
 
 
 @app.get("/presets")
-@_times_upstreams("presets")
 def presets(
     response: Response,
     caller: Caller = Depends(_caller),
@@ -1728,52 +1695,36 @@ def presets(
     _meter(caller, response, len(_WEBSITE_PRESETS))
 
     cache_key = ("presets", _key_addr(address), _key_coord(lat), _key_coord(lon))
-    cached = _result_cache.get(cache_key)
-    if cached is not None:
-        return cached
 
-    out = []
-    resolved = None
-    loc_overrides = None
-    for name, preset, desc in _WEBSITE_PRESETS:
-        kwargs = {"preset": preset, "allow_network": True}
-        if resolved is not None:
-            kwargs["location"] = resolved
-            kwargs["overrides"] = loc_overrides
-        elif address:
-            kwargs["address"] = address
-        else:
-            kwargs["lat"], kwargs["lon"] = lat, lon
-        try:
-            cfg, r, lbl = build_label_parts(**kwargs)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-        except Exception:  # noqa: BLE001 — don't leak internals; log server-side
-            log.exception("preset scoring failed (preset=%r)", preset)
-            raise HTTPException(502, "scoring failed")
-        if resolved is None:                       # capture location + its dims once
-            resolved = lbl.get("location")
-            main = {d["key"]: d.get("score") for d in lbl.get("dimensions", [])}
-            loc_overrides = {k: main.get(k) for k in ("health", "socioeconomic", "walkability")}
-        entry = label_payload(cfg, r, lbl, include_building=False)
-        entry["name"] = name
-        entry["preset"] = preset
-        entry["description"] = desc
-        out.append(entry)
-    result = {"location": out[0].get("location") if out else None, "presets": out}
-    # On the wrapper, not on each profile: one request, one location, one set of
-    # datasets — five copies of the same sentence would only invite a reader to
-    # wonder which profile it was about. Same field name as /label so the page
-    # reads it the same way.
-    dropped = _dropped_datasets()
-    if dropped:
-        result["slow_upstreams"] = dropped
-    # Same rule as /label: a grid scored while NSI was unreachable is built on
-    # generic defaults — as is one missing a dataset that was too slow to wait for
-    # — and caching it would pin that degraded answer to this location for the
-    # whole TTL.
-    _remember(cache_key, result, bool(getattr(resolved, "structure_unavailable", False)))
-    return result
+    def score() -> tuple[dict, bool]:
+        out = []
+        resolved = None
+        loc_overrides = None
+        for name, preset, desc in _WEBSITE_PRESETS:
+            kwargs = {"preset": preset, "allow_network": True}
+            if resolved is not None:
+                kwargs["location"] = resolved
+                kwargs["overrides"] = loc_overrides
+            elif address:
+                kwargs["address"] = address
+            else:
+                kwargs["lat"], kwargs["lon"] = lat, lon
+            with _scoring_errors(cache_key):
+                cfg, r, lbl = build_label_parts(**kwargs)
+            if resolved is None:                       # capture location + its dims once
+                resolved = lbl.get("location")
+                main = {d["key"]: d.get("score") for d in lbl.get("dimensions", [])}
+                loc_overrides = {k: main.get(k)
+                                 for k in ("health", "socioeconomic", "walkability")}
+            entry = label_payload(cfg, r, lbl, include_building=False)
+            entry["name"] = name
+            entry["preset"] = preset
+            entry["description"] = desc
+            out.append(entry)
+        return ({"location": out[0].get("location"), "presets": out},
+                bool(getattr(resolved, "structure_unavailable", False)))
+
+    return _serve(cache_key, response, score)
 
 
 # Cap how many density scenarios one request can fan out into (each is a full
@@ -1782,7 +1733,6 @@ _DENSITY_MAX_SCENARIOS = 6
 
 
 @app.get("/density")
-@_times_upstreams("density")
 def density(
     response: Response,
     caller: Caller = Depends(_caller),
@@ -1845,35 +1795,21 @@ def density(
                  flood_zone, bldg_material, stories, tuple(upgrade_list),   # sorted + unique
                  water_source, sewer, lot_context,
                  tuple(unit_counts) if unit_counts is not None else None)
-    cached = _result_cache.get(cache_key)
-    if cached is not None:
-        return cached
 
-    try:
-        result = density_comparison(
-            address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
-            upgrades=upgrade_list, allow_network=True, unit_counts=unit_counts,
-            per_unit_value=per_unit_value,
-            year_built=year_built, construction=construction, foundation=foundation,
-            condition=condition, value=value, sqft=sqft, lot_acres=lot_acres,
-            bldg_material=bldg_material, stories=stories,
-            water_source=water_source, sewer=sewer, lot_context=lot_context,
-        )
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    except Exception:  # noqa: BLE001 — don't leak internals; log server-side
-        log.exception("density failed (address=%r lat=%r lon=%r)", address, lat, lon)
-        raise HTTPException(502, "density comparison failed")
-    # Same field as /label and /presets: every view the reader can switch to says
-    # for itself which datasets its own scoring pass gave up on.
-    dropped = _dropped_datasets()
-    if dropped:
-        result["slow_upstreams"] = dropped
-    # Same rule as /label and /presets: don't pin a sweep built on generic
-    # defaults (NSI unreachable, or a dataset dropped for slowness) onto this
-    # parcel for the whole TTL.
-    _remember(cache_key, result, bool(result.get("structure_unavailable")))
-    return result
+    def score() -> tuple[dict, bool]:
+        with _scoring_errors(cache_key, "density comparison failed"):
+            result = density_comparison(
+                address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
+                upgrades=upgrade_list, allow_network=True, unit_counts=unit_counts,
+                per_unit_value=per_unit_value,
+                year_built=year_built, construction=construction, foundation=foundation,
+                condition=condition, value=value, sqft=sqft, lot_acres=lot_acres,
+                bldg_material=bldg_material, stories=stories,
+                water_source=water_source, sewer=sewer, lot_context=lot_context,
+            )
+        return result, bool(result.get("structure_unavailable"))
+
+    return _serve(cache_key, response, score)
 
 
 # Re-exported, not redefined: the cap lives with timeline_comparison() so every
@@ -1884,7 +1820,6 @@ _TIMELINE_MAX_POINTS = TIMELINE_MAX_POINTS
 
 
 @app.get("/timeline")
-@_times_upstreams("timeline")
 def timeline(
     response: Response,
     caller: Caller = Depends(_caller),
@@ -1949,9 +1884,6 @@ def timeline(
                  sqft, lot_acres, flood_zone, units, bldg_material, stories,
                  tuple(upgrade_list), water_source, sewer, lot_context,
                  tuple(year_list) if year_list is not None else None)
-    cached = _result_cache.get(cache_key)
-    if cached is not None:
-        return cached
 
     fields = {k: v for k, v in (
         ("year_built", year_built), ("construction", construction),
@@ -1962,27 +1894,14 @@ def timeline(
         ("lot_context", lot_context),
     ) if v is not None}
 
-    try:
-        result = timeline_comparison(
-            address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
-            upgrades=upgrade_list, allow_network=True, years=year_list, **fields)
-    except NonResidentialProperty as exc:
-        raise HTTPException(422, str(exc))
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    except Exception:  # noqa: BLE001 — don't leak internals; log server-side
-        log.exception("timeline failed (address=%r lat=%r lon=%r)", address, lat, lon)
-        raise HTTPException(502, "timeline failed")
-    # Same field as /label and /presets: every view the reader can switch to says
-    # for itself which datasets its own scoring pass gave up on.
-    dropped = _dropped_datasets()
-    if dropped:
-        result["slow_upstreams"] = dropped
-    # Same rule as /label and /density: don't pin a sweep built on generic defaults
-    # (NSI unreachable, or a dataset dropped for slowness) onto this parcel for the
-    # whole TTL.
-    _remember(cache_key, result, bool(result.get("structure_unavailable")))
-    return result
+    def score() -> tuple[dict, bool]:
+        with _scoring_errors(cache_key, "timeline failed"):
+            result = timeline_comparison(
+                address=address, lat=lat, lon=lon, preset=preset, flood_zone=flood_zone,
+                upgrades=upgrade_list, allow_network=True, years=year_list, **fields)
+        return result, bool(result.get("structure_unavailable"))
+
+    return _serve(cache_key, response, score)
 
 
 def serve() -> None:

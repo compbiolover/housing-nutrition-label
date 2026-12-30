@@ -277,12 +277,40 @@ def test_every_scoring_endpoint_carries_a_window():
     """The one that hangs is never the one you instrumented — /badge was among
     the endpoints observed hanging. /label.svg is the exception on purpose: it
     scores through label(), which opens its own."""
-    src = (_ROOT / "src" / "housing_label" / "api.py").read_text(encoding="utf-8")
-    for name in ("badge", "presets", "density", "timeline"):
-        assert f'@_times_upstreams("{name}")' in src, f"/{name} has no timing window"
-    assert "with _upstream_timing(" in src, "/label lost its window"
-    sheet = src.split('@app.get("/label.svg")', 1)[1][:120]
-    assert "_times_upstreams" not in sheet, "/label.svg nests a second, empty window"
+    try:
+        from fastapi.testclient import TestClient
+    except ImportError:
+        print("  skip test_every_scoring_endpoint_carries_a_window (fastapi not installed)")
+        return
+    import contextlib
+    import housing_label.api as api
+
+    opened = []
+    real_window, real = api._upstream_timing, {
+        n: getattr(api, n) for n in ("build_label_parts", "density_comparison",
+                                     "timeline_comparison")}
+
+    @contextlib.contextmanager
+    def window(context):
+        opened.append(context.split()[0])
+        with real_window(context):
+            yield
+
+    api._upstream_timing = window
+    for n, fn in real.items():
+        setattr(api, n, lambda _fn=fn, **kw: _fn(**{**kw, "allow_network": False}))
+    try:
+        client = TestClient(api.app)
+        for name in ("label", "label.svg", "badge", "presets", "density", "timeline"):
+            api._result_cache.clear()
+            opened.clear()
+            assert client.get(f"/{name}", params={"lat": 35.13, "lon": -89.99}).status_code == 200
+            assert opened == [name.removesuffix(".svg")], (name, opened)
+    finally:
+        api._upstream_timing = real_window
+        for n, fn in real.items():
+            setattr(api, n, fn)
+        api._result_cache.clear()
 
 
 # ── the page's half ──────────────────────────────────────────────────────────
