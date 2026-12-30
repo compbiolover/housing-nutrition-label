@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Score a Home &middot; Housing Nutrition Label</title>
   <meta name="description" content="Enter a U.S. home address to see two grades, one for the building and one for its site, and the thirteen scores behind them.">
-  <!-- No canonical or og:url here: apps would share that in place of a link that carries an address. -->
+  <!-- One page to a search engine, whatever address the link carries. No og:url: that would tell apps to drop the address. -->
+  <link rel="canonical" href="https://housinglabel.dev/label.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Housing Nutrition Label">
   <meta property="og:title" content="Score a Home &middot; Housing Nutrition Label">
@@ -20,6 +21,7 @@
   <meta name="theme-color" content="#1d3461">
   <!-- Default scoring API for this page (override per-visit with ?api=...). -->
   <script>window.HOUSING_LABEL_API = "https://housing-nutrition-label.onrender.com"</script>
+  <link rel="preconnect" href="https://housing-nutrition-label.onrender.com" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="label-core.css">
   <style>
@@ -186,6 +188,8 @@
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
 <!-- END AUTOGEN:site-nav -->
 <main id="main">
 

@@ -18,6 +18,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
   <!-- --navy, the same as the home-screen icon tile. -->
   <meta name="theme-color" content="#1d3461">
+  <link rel="preconnect" href="https://housing-nutrition-label.onrender.com" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="label-core.css">
   <!-- Default scoring API for the address search (override per-visit with ?api=...). -->
@@ -136,6 +137,8 @@
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
 <!-- END AUTOGEN:site-nav -->
 <main id="main">
 
@@ -164,7 +167,7 @@
       <label class="lf-addr-label" for="addr">Home address</label>
       <div class="addr-primary">
         <div class="addr-ac">
-          <input type="text" id="addr" name="address" required autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="addr-list" aria-activedescendant="" placeholder="111 S Grand Ave, Los Angeles">
+          <input type="text" id="addr" name="address" required autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="addr-list" aria-activedescendant="" placeholder="111 S Grand Ave, Los Angeles">
           <ul class="addr-suggest" id="addr-list" role="listbox" aria-label="Suggested addresses" hidden></ul>
         </div>
         <button type="submit" class="go">Score it</button>

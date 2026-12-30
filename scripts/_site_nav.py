@@ -11,6 +11,8 @@ NAV = [("label.html", "Score a home"),
        ("reference.html", "Reference"),
        ("https://github.com/compbiolover/housing-nutrition-label", "GitHub")]
 
+PREFETCH = '{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}'
+
 
 def nav_html(page: str) -> str:
     """The ``<nav>`` for ``page``, with its own link marked as the current one."""
@@ -23,4 +25,6 @@ def nav_html(page: str) -> str:
   <ul>
 {links}
   </ul>
-</nav>"""
+</nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{PREFETCH}</script>"""

@@ -265,7 +265,7 @@ window.LabelForm = (function () {
       + '<label class="lf-addr-label" for="' + uid + 'addr">Home address</label><div class="addr-primary">'
       + '<div class="addr-ac">'
       + '<input type="text" class="lf-addr" id="' + uid + 'addr" autocomplete="off" '
-      + 'role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' + lb + '" aria-activedescendant="" '
+      + 'spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' + lb + '" aria-activedescendant="" '
       + 'placeholder="e.g. 111 S Grand Ave, Los Angeles">'
       + '<ul class="addr-suggest lf-suggest" id="' + lb + '" role="listbox" aria-label="Suggested addresses" hidden></ul></div>'
       + '<button type="submit" class="go" title="' + esc(stt) + '" aria-describedby="' + sh + '">Score this address</button></div>'
