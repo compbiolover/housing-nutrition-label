@@ -616,6 +616,14 @@ def resolve_location(
             loc.footprint_area_m2 = fp.get("footprint_area_m2")
             loc.footprint_perimeter_m = fp.get("footprint_perimeter_m")
             loc.occ_cls = fp.get("occ_cls")   # occupancy class → residential screen
+            # NSI had no answer: it was down, or has no building here. FEMA's
+            # footprints know fewer apartment buildings than NSI does and nothing of
+            # their units, height or material, but where they name one they are
+            # nearly always right, and "apartment, details unknown" is far closer
+            # than the detached wood-frame house the defaults describe.
+            if loc.structure_type is None and fp.get("multifamily"):
+                loc.structure_type = "multifamily"
+                loc.structure_source = "USA Structures"
         else:
             notes["footprint"] = "no USA Structures footprint (no mapped building at point, or service unavailable)"
     else:

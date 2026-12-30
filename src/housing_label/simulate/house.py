@@ -1717,7 +1717,8 @@ def print_scorecard(cfg: dict, r: dict, label: dict | None = None) -> None:
 CALIBRATED_COUNTY_FIPS = "47157"
 
 
-def _approx_caveats(location, cfg: dict | None = None) -> list[str]:
+def _approx_caveats(location, cfg: dict | None = None,
+                    label: dict | None = None) -> list[str]:
     """Caveats for dimensions that aren't locally calibrated.
 
     Seismic (USGS) and tornado (FEMA NRI) are nationwide. Infrastructure is calibrated
@@ -1735,10 +1736,31 @@ def _approx_caveats(location, cfg: dict | None = None) -> list[str]:
     caller enters them, otherwise those two stay on single-family assumptions and the
     caveat prompts for the missing inputs. ``cfg`` carries the caller's entered
     ``units``/``bldg_material``/``stories`` (merged with detection via
-    ``effective_structure``)."""
+    ``effective_structure``).
+
+    ``label`` carries the per-field provenance that lets the outage caveat name only
+    the facts that are really stand-ins, and whether this is a preset, whose facts
+    are chosen rather than missing."""
     from housing_label.data.egrid import US_AVG_LABEL
 
     caveats: list[str] = []
+    # First, because it outranks everything below it: without this a reader sees a
+    # full label, graded, for a house that is not theirs.
+    label = label or {}
+    if getattr(location, "structure_unavailable", False) and not label.get("hypothetical"):
+        building = label.get("building") or {}
+        assumed = [name for key, name in (("construction", "material"), ("sqft", "size"),
+                                          ("units", "number of units"))
+                   if (building.get(key) or {}).get("status") == "assumed"
+                   and not (key == "construction" and (cfg or {}).get("bldg_material"))]
+        if assumed:
+            names = (assumed[0] if len(assumed) == 1
+                     else ", ".join(assumed[:-1]) + " and " + assumed[-1])
+            caveats.append(
+                f"The federal building database isn't responding, so the {names} used here "
+                f"{'is a typical value' if len(assumed) == 1 else 'are typical values'}, not "
+                "facts about this building. Enter what you know for a more accurate "
+                "Building grade.")
     struct = effective_structure(cfg or {}, location)
 
     # Dense-housing caveat: fires for any multi-family building (detected or entered).
@@ -1761,7 +1783,9 @@ def _approx_caveats(location, cfg: dict | None = None) -> list[str]:
                 unit_str = (f" (~{det_n} units, estimated — enter the actual count to refine"
                             " Energy & Infrastructure)" if estimated else f" (~{det_n} units)")
             detail = (" This address was recognized as a multi-unit building" + unit_str
-                      + ", from the National Structure Inventory.")
+                      + (", from FEMA's building footprints."
+                         if getattr(location, "structure_source", None) == "USA Structures"
+                         else ", from the National Structure Inventory."))
         # The material/height-driven Resilience & Durability adjustments only run when
         # we actually have both — for a detected building NSI may give an unusable
         # material ("other") or no stories, so gate the "full" caveat on the values
@@ -1912,7 +1936,7 @@ def print_label(cfg: dict, label: dict) -> None:
                 print(row(f"    • {d['label']:<22}: {note}"))
 
     # Honest caveat: some dimensions are not yet location-generalized.
-    caveats = _approx_caveats(label.get("location"), cfg)
+    caveats = _approx_caveats(label.get("location"), cfg, label)
     if caveats:
         print(row(f"    {'─'*54}"))
         print(row("  ⚠ Approximate outside Shelby County:"))
@@ -2273,7 +2297,7 @@ def label_payload(cfg: dict, r: dict, label: dict, include_building: bool = True
                 "eal_rate": wf.get("eal_rate"),
                 "geo_level": wf.get("geo_level"),
             }
-    payload["caveats"] = _approx_caveats(loc, cfg)
+    payload["caveats"] = _approx_caveats(loc, cfg, label)
     return payload
 
 
@@ -2935,8 +2959,8 @@ def build_label_parts(*, address: str | None = None,
     # "non_residential" only when NSI classified it so AND the caller didn't declare
     # a multi-unit count (an entered units > 1 flips it to "multifamily" — an
     # explicit assertion that it's a residence, so it isn't screened). An unknown
-    # building (NSI unavailable / no match) leaves the type None and is never
-    # blocked, so a transient outage can't refuse a real home.
+    # building (NSI unavailable / no match) leaves the type None and is not blocked
+    # by it.
     #
     # Second, independent signal: the USA Structures (FEMA/ORNL) occupancy class of
     # the footprint at the point. It cuts both ways, and in neither direction does it
@@ -2947,7 +2971,10 @@ def build_label_parts(*, address: str | None = None,
     #     (Commercial/Industrial/…) screens the address out. It deliberately does NOT
     #     override a positive NSI residential detection: a mixed-use "Commercial"
     #     footprint sitting over real apartments (NSI-detected multifamily) must not
-    #     refuse the residents.
+    #     refuse the residents. For the same reason it says nothing while NSI is DOWN:
+    #     there is no reading to break a tie with, and this layer files many apartment
+    #     buildings as offices or shops (46 of 80 sampled NYC buildings of 5+ units).
+    #     The label is scored on defaults instead, and its first caveat says so.
     #   * As a VETO over an NSI non-residential call — an OCC_CLS of "Residential" on
     #     the footprint the address actually lands on means the two national datasets
     #     disagree about one building, and refusing is the costlier error. NSI's
@@ -2964,6 +2991,7 @@ def build_label_parts(*, address: str | None = None,
     # NSI misreads as the residential towers around it.)
     occ_cls = (getattr(location, "occ_cls", None) or "").strip().upper()
     occ_nonres = (occ_cls in _NON_RES_OCC_CLS
+                  and not getattr(location, "structure_unavailable", False)
                   and struct["structure_type"] in (None, "non_residential"))
     nsi_nonres = (struct["structure_type"] == "non_residential"
                   and occ_cls != _RES_OCC_CLS)
@@ -3050,6 +3078,7 @@ def build_label_parts(*, address: str | None = None,
         allow_network=allow_network, overrides=overrides,
         resilience_result=r,
     )
+    label["hypothetical"] = preset is not None
     label["building"] = building     # per-field provenance for the "Refine details" panel
 
     # How much the unknown year is actually costing this reader. Only when the year

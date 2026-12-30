@@ -100,7 +100,7 @@ def _query(geometry: str, geometry_type: str) -> list[dict]:
         "geometryType": geometry_type,
         "inSR": "4326",
         "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "SQMETERS,OCC_CLS,OUTBLDG,LONGITUDE,LATITUDE",
+        "outFields": "SQMETERS,OCC_CLS,PRIM_OCC,OUTBLDG,LONGITUDE,LATITUDE",
         "returnGeometry": "true",
         "outSR": "4326",
         "f": "json",
@@ -166,7 +166,7 @@ def _compact(feature: dict) -> dict:
     # perimeter is the outer boundary — the largest-area ring.
     outer = max(rings, key=_ring_area_deg2) if rings else None
     return {"attributes": {k: a.get(k) for k in
-                           ("SQMETERS", "OCC_CLS", "OUTBLDG", "LONGITUDE", "LATITUDE")},
+                           ("SQMETERS", "OCC_CLS", "PRIM_OCC", "OUTBLDG", "LONGITUDE", "LATITUDE")},
             "perimeter_m": _ring_perimeter_m(outer) if outer else None}
 
 
@@ -217,6 +217,7 @@ def _footprint_at(lat: float, lon: float, allow_network: bool,
     if not allow_network:
         return None
     best, nearby = _candidates_at(lat, lon)
+    contains = best is not None
     if best is None:
         best = _select_building(nearby, lat, lon, expected_m2)
     if best is None:
@@ -232,6 +233,12 @@ def _footprint_at(lat: float, lon: float, allow_network: bool,
         "footprint_area_m2": round(float(area), 1),
         "footprint_perimeter_m": round(perim, 1),
         "occ_cls": (attrs.get("OCC_CLS") or "").strip() or None,
+        # The one building type worth taking from here when NSI has no answer (see
+        # resolve_location), and only from the building the point is inside. The
+        # merely nearest one is often a neighbor: it called 17 of 50 sampled New
+        # York houses apartments, against 6 of 129 houses when the point was inside.
+        # "Multi - Family Dwelling" is the service's own spelling.
+        "multifamily": contains and (attrs.get("PRIM_OCC") or "").startswith("Multi - Family"),
         "source": "FEMA/ORNL USA Structures",
     }
 
@@ -239,7 +246,7 @@ def _footprint_at(lat: float, lon: float, allow_network: bool,
 def footprint_for_point(lat: float, lon: float, allow_network: bool = True,
                         expected_footprint_m2: float | None = None) -> dict | None:
     """Real building footprint at (lat, lon): ``{footprint_area_m2,
-    footprint_perimeter_m, occ_cls, source}``, or ``None`` when no building is found,
+    footprint_perimeter_m, occ_cls, multifamily, source}``, or ``None`` when no building is found,
     the service is unavailable, or ``allow_network`` is False.
 
     ``expected_footprint_m2`` (the home's NSI floor area ÷ stories, if known) helps

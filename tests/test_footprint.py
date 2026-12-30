@@ -81,3 +81,16 @@ def test_bad_coords_return_none():
     assert fp.footprint_for_point(None, None) is None
     assert fp.footprint_for_point(float("nan"), -77.0) is None
     assert fp.footprint_for_point(float("inf"), -77.0) is None
+
+
+def test_only_the_building_the_point_is_inside_is_called_apartments(monkeypatch):
+    """The nearest building is often a neighbor, so it says nothing about the type."""
+    apartments = fp._compact({"attributes": {**_feat(900, 0.0001)["attributes"],
+                                             "PRIM_OCC": "Multi - Family Dwelling"},
+                              "geometry": {"rings": [[[0, 0], [0, 1], [1, 1], [0, 0]]]}})
+    for inside, want in ((True, True), (False, False)):
+        monkeypatch.setattr(fp, "_candidates_at",
+                            lambda *_: (apartments, []) if inside else (None, [apartments]))
+        fp._footprint_at.cache_clear()
+        assert fp.footprint_for_point(35.0, -84.0)["multifamily"] is want
+    fp._footprint_at.cache_clear()

@@ -571,7 +571,7 @@ window.LabelCore = (function () {
     // a single-family home it just confirms the default assumption, so it's noise.
     var st = data.structure, structLine = "";
     if (st && (st.structure_type === "multifamily" || (st.num_units && st.num_units > 1))) {
-      var sbits = [(st.num_units ? st.num_units + "-unit " : "") + "building"];
+      var sbits = [(st.num_units ? st.num_units + "-unit " : "multi-unit ") + "building"];
       if (st.stories) sbits.push(st.stories + (st.stories === 1 ? " story" : " stories"));
       structLine = "Detected here: " + esc(sbits.join(" · ")) + " (" + esc(st.source || "NSI") + ")";
     }

@@ -97,6 +97,34 @@ def test_commercial_footprint_screens_unknown_structure():
     raise AssertionError("expected refusal for an unknown structure on a Commercial footprint")
 
 
+def test_a_commercial_footprint_refuses_nobody_while_nsi_is_down():
+    """The footprint layer files many apartment buildings as offices or shops. With
+    NSI answering, NSI outranks it; with NSI down, it was refusing the residents."""
+    loc = _loc(None, occ_cls="Commercial")
+    loc.structure_unavailable = True
+    assert _scores(location=loc) is not None
+
+
+def test_an_outage_says_which_facts_are_stand_ins():
+    """A full, graded label for a default house must say that is what it is, first,
+    and must stop saying it about whatever the reader has filled in."""
+    from housing_label.simulate.house import label_payload
+
+    def caveats(down=True, **kw):
+        loc = _loc(None)
+        loc.structure_unavailable = down
+        return label_payload(*build_label_parts(location=loc, allow_network=False, **kw))["caveats"]
+
+    first = caveats()[0]
+    assert "isn't responding" in first and "material, size and number of units" in first
+    assert "the size and number of units used here are" in caveats(construction="brick")[0]
+    assert "the number of units used here is a typical value" in caveats(
+        construction="brick", sqft=900)[0]
+    for quiet in (caveats(down=False), caveats(construction="brick", sqft=900, units=40),
+                  caveats(preset="baseline")):
+        assert not any("isn't responding" in c for c in quiet), quiet
+
+
 def test_commercial_footprint_does_not_override_detected_residence():
     """The footprint OCC_CLS must NOT override a positive NSI residential detection:
     a mixed-use 'Commercial' footprint over NSI-detected apartments (or a detected
@@ -171,6 +199,8 @@ if __name__ == "__main__":
     test_residential_address_scores_normally()
     test_unknown_structure_is_not_blocked()
     test_commercial_footprint_screens_unknown_structure()
+    test_a_commercial_footprint_refuses_nobody_while_nsi_is_down()
+    test_an_outage_says_which_facts_are_stand_ins()
     test_commercial_footprint_does_not_override_detected_residence()
     test_residential_footprint_class_never_blocks()
     test_residential_footprint_vetoes_nsi_non_residential()
