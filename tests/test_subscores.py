@@ -361,7 +361,7 @@ def test_the_percentile_suffix_agrees_with_its_number():
                         "construction_national_grade": "C",
                         "location_score": float(n),
                         "location_national_grade": "C"})
-        got = re.findall(r'axis-num">(\d+)<span class="axis-pct">(\w+) pct', html)
+        got = re.findall(r'axis-num">(\d+)<span class="axis-pct">(\w+) percentile', html)
         assert got and all(g == (str(n), suffix) for g in got), (n, got)
 
 
@@ -372,6 +372,67 @@ def test_an_unscorable_axis_does_not_invent_a_percentile():
                     "construction_national_grade": None,
                     "location_score": None, "location_national_grade": None})
     assert "axis-pair" not in html
+
+
+def _axes(b, s):
+    return _render({"dimensions": [], "construction_score": b, "construction_national_grade": "C",
+                    "location_score": s, "location_national_grade": "C"})
+
+
+def test_each_headline_grade_is_described_by_its_own_rank():
+    """The sentence was chosen from the gap alone, so a 59th-percentile site was
+    told its surroundings do not beat most US homes. The card and the printable
+    sheet say the same thing, so both are checked."""
+    from housing_label.label_svg import _axis_note
+    for b, s, want in (
+            (15.0, 59.0, "The building ranks below most; the site ranks above most."),
+            (99.0, 59.0, "Both rank above most, but the building ranks well above the site."),
+            (10.0, 40.0, "Both rank below most, but the site ranks well above the building."),
+            (50.0, 80.0, "The building ranks in the middle; the site ranks above most.")):
+        assert _axis_note(b, s) == want
+        assert want in _axes(b, s), (b, s)
+    assert _axis_note(50.0, 60.0) == "" and _axis_note(None, 60.0) == ""
+
+
+def test_the_headline_pair_comes_before_the_composite():
+    html = _axes(15.0, 59.0)
+    assert html.index("axis-pair") < html.index("Overall")
+
+
+def test_only_a_figure_for_this_home_claims_to_beat_us_homes():
+    """Tract, county and utility figures are not facts about the parcel. The notes
+    are the ones simulate/dimensions.py writes; rewording them there without
+    teaching rowPlace() here would quietly restore the claim."""
+    for note, want in (
+            ("", "Beats 40% of US homes"),
+            ("PVGIS-NSRDB rooftop yield, queried at this parcel rather than at the county's centroid", "Beats 40% of US homes"),
+            ("BTS transportation-noise exposure (tract 47157006600), refined to this parcel: x", "Beats 40% of US homes"),
+            ("BTS transportation-noise exposure (tract 47157006600) — TIGERweb unavailable, so this is the tract figure, not refined to the parcel", "Neighborhood figure"),
+            ("Census Tract 47157006600 (CDC PLACES)", "Neighborhood figure"),
+            ("CDC Tracking PM2.5/ozone (tract 47157006600) + EPA radon zone (county 47157)", "Neighborhood figure"),
+            ("PVGIS-NSRDB rooftop yield (county 47157) — PVGIS unavailable, so this is the county centroid's yield, not this parcel's", "County figure"),
+            ("EPA SDWIS record for MLGW (TN0000450) — no health-based violation", "Water utility figure"),
+            ("CMIP6-LOCA2 (national-average fallback)", "National average")):
+        html = _render({"dimensions": [{"key": "k", "label": "K", "score": 40.0, "national_percentile": 40,
+                                        "national_grade": "C", "kind": "location"}],
+                        "location_notes": {"k": note}})
+        assert want in html, (note, want)
+        assert ("of US homes" in html) == (want.endswith("US homes")), note
+    src = (_ROOT / "src/housing_label/simulate/dimensions.py").read_text(encoding="utf-8")
+    for phrase in ("refined to this ", "queried at this parcel", "EPA SDWIS record for",
+                   "national-average fallback", 'f"tract {location.tract}"', "(county {location.county_fips})"):
+        assert phrase in src, f"location note reworded: {phrase!r} — update rowPlace()"
+
+
+def test_assumed_building_facts_are_marked_on_the_card():
+    import re
+    p = {"dimensions": [], "house": {"construction": "frame", "year_built": 1943, "sqft": 2000},
+         "building": {"construction": {"value": "frame", "status": "assumed"},
+                      "year_built": {"value": 1943, "status": "assumed", "typical_range": [1923, 1956]},
+                      "sqft": {"value": 2000, "status": "observed"}}}
+    line = re.search(r'build-line">(.*?)</div>', _render(p)).group(1)
+    assert "(assumed)" in line and "1923–1956 (area typical)" in line and "1943" not in line
+    assert line.endswith("2,000 sqft"), line
 
 
 if __name__ == "__main__":

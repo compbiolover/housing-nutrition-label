@@ -388,6 +388,20 @@ def _caveats(out: list, payload: dict, y: float) -> float:
     return y
 
 
+def _axis_note(b: float | None, s: float | None) -> str:
+    """Explain two headline grades that sit a band or more apart, describing each
+    by its own rank. Mirrors axisNote() in docs/label-core.js."""
+    if b is None or s is None or abs(_r(b - s)) < 20:
+        return ""
+
+    def side(v: float) -> str:
+        return "above most" if _r(v) > 50 else "below most" if _r(v) < 50 else "in the middle"
+    if side(b) == side(s):
+        hi, lo = ("building", "site") if b > s else ("site", "building")
+        return f"Both rank {side(b)}, but the {hi} ranks well above the {lo}."
+    return f"The building ranks {side(b)}; the site ranks {side(s)}."
+
+
 def _axis_pair(out: list, payload: dict, y: float) -> float:
     """The two headline grades, side by side and the same size. A buyer asks two
     questions, not one, and the composite above averages them away."""
@@ -416,12 +430,9 @@ def _axis_pair(out: list, payload: dict, y: float) -> float:
     # Two grades that disagree are the point of splitting them, but a reader shown
     # "A" and "D" with no gloss assumes one of them is wrong.
     b, s = payload.get("construction_score"), payload.get("location_score")
-    if b is not None and s is not None and abs(_r(b - s)) >= 20:
-        note = ("A well-built home in a demanding place: the structure beats most US homes, "
-                "its surroundings do not." if b > s else
-                "A modest structure in a strong place: the surroundings beat most US homes, "
-                "the building does not.")
-        note += " Both are national percentiles, so they are read the same way."
+    note = _axis_note(b, s)
+    if note:
+        note = "Ranked against US homes. " + note
         lines = _wrap(note, COL, 10, max_lines=2)
         for i, line in enumerate(lines):
             out.append(_t(PAD, y + 10 + i * 12, line, 10, fill="var(--mu)"))
