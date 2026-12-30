@@ -9,6 +9,19 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.26](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.25...v0.2.26) (2026-12-30)
+
+
+### Features
+
+* **site:** redraw the site icons as a small street ([#363](https://github.com/compbiolover/housing-nutrition-label/issues/363)) ([2b4d628](https://github.com/compbiolover/housing-nutrition-label/commit/2b4d6283a3203ea72b44d88bb7d81afd903ae6f4))
+
+
+### Bug Fixes
+
+* **api:** refuse impossible inputs, share one scoring path, and consolidate duplicated code ([#360](https://github.com/compbiolover/housing-nutrition-label/issues/360)) ([a80d560](https://github.com/compbiolover/housing-nutrition-label/commit/a80d560f5c3081f73c6feb5e08e4f3dedc530ad2))
+* **site:** steady the score page, add link previews, and close accessibility gaps ([#362](https://github.com/compbiolover/housing-nutrition-label/issues/362)) ([905ef0e](https://github.com/compbiolover/housing-nutrition-label/commit/905ef0e6b2c4f0e58fd8291ba2ee2bb58c1d3507))
+
 ## [0.2.25](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.24...v0.2.25) (2026-12-30)
 
 
