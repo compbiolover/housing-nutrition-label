@@ -101,6 +101,7 @@ def _yield_at(lat: float, lon: float, allow_network: bool) -> dict | None:
                     "source": "PVGIS v5.2 (PVGIS-NSRDB), queried at this parcel"}
         except Exception as exc:  # noqa: BLE001 — transient HTTP/JSON errors
             if attempt == RETRIES:
+                utils.gave_up(PVGIS_URL, exc)
                 raise SolarDataUnavailable(
                     f"PVGIS failed after {RETRIES} attempts: {exc}") from exc
             utils.retry_wait(attempt, BACKOFF)

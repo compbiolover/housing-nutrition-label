@@ -103,6 +103,7 @@ def begin(budget: float | None = None, per_host: float | None = None) -> None:
     _timings.deadline = None if not budget else time.monotonic() + float(budget)
     _timings.host_budget = float(per_host) if per_host else None
     _timings.starved = []
+    _timings.failed = set()
     _timings.last = None
     _timings.depth = 0
 
@@ -256,6 +257,92 @@ def starved() -> list[str]:
     return list(getattr(_timings, "starved", None) or ())
 
 
+# ── A service that is down, rather than slow ────────────────────────────────────
+# A budget bounds what a struggling service costs ONE label. It does nothing about
+# the next one: when PVGIS closed for two weeks over a holiday and NSI answered 404
+# to everything, every label re-learned both facts for itself, retries, pauses and
+# all, several times over (warm-up, scoring pass, baseline pass). Most of a 20 s
+# score was spent asking two services that had already said no.
+#
+# So a fetcher that runs out of attempts says so (``gave_up``), and:
+#   * the rest of THIS label does not ask that service again;
+#   * after two give-ups with no good answer between them, no label does for
+#     _DOWN_FOR seconds. Two, because one can be about a single odd coordinate.
+# After that one call is let through, briefly, to see if it is back. A refusal is
+# the timeout every fetcher already survives, so the dimension falls back exactly
+# as it does for any outage. Only inside a request window: the CLI and batch jobs
+# keep asking.
+_DOWN_AFTER = 2
+_DOWN_FOR = 60.0
+_PROBE_TIMEOUT = 3.0
+_down: dict[str, list] = {}      # host -> [give-ups in a row, refuse until (monotonic)]
+_down_lock = threading.Lock()
+
+
+class UpstreamDown(UpstreamTooSlow):
+    """This upstream has just failed; it is not being asked again yet."""
+
+
+def gave_up(url: str, exc: BaseException | None = None) -> None:
+    """A fetcher spent its last attempt on ``url``'s host. No-op outside a window."""
+    failed = getattr(_timings, "failed", None)
+    if failed is None:
+        return
+    host = host_of(url)
+    failed.add(host)
+    if isinstance(exc, UpstreamTooSlow):
+        return                   # we refused the call; that says nothing new about it
+    with _down_lock:
+        state = _down.setdefault(host, [0, 0.0])
+        state[0] += 1
+        if state[0] >= _DOWN_AFTER:
+            state[1] = time.monotonic() + _DOWN_FOR
+
+
+def went_without() -> bool:
+    """Whether any service failed this request outright (read inside the window)."""
+    return bool(getattr(_timings, "failed", None))
+
+
+def _refuse_if_down(host: str) -> bool:
+    """Raise if ``host`` is known to be down; True if this call is the probe."""
+    if host in (getattr(_timings, "failed", None) or ()):
+        raise UpstreamDown(f"{host} already failed for this label")
+    with _down_lock:
+        state = _down.get(host)
+        if state is None or state[0] < _DOWN_AFTER:
+            return False
+        now = time.monotonic()
+        if now < state[1]:
+            raise UpstreamDown(f"{host} is down; not asking it again yet")
+        state[1] = now + _DOWN_FOR       # one caller looks; the rest keep going without
+        return True
+
+
+def _check_answer(host: str, response) -> None:
+    """Clear ``host`` on a good answer; fail one that is a web page from elsewhere.
+
+    PVGIS announces downtime by redirecting its API to a "temporarily unavailable"
+    page that answers 200, which a retry cannot improve on.
+    """
+    if getattr(response, "status_code", 500) >= 400:
+        return
+    kind = str((getattr(response, "headers", None) or {}).get("content-type", ""))
+    if "text/html" in kind and host_of(getattr(response, "url", "") or "") != host:
+        # Counted here, not by the fetcher: its retry is refused, so the last error
+        # it reports is our own refusal, which gave_up rightly does not count.
+        gave_up(f"https://{host}/")
+        raise requests.exceptions.ConnectionError(
+            f"{host} redirected to a web page instead of answering")
+    with _down_lock:
+        _down.pop(host, None)
+
+
+# A pause between attempts is for the service's sake, and two seconds of it is most
+# of a label. With a reader waiting, a blip gets one quick second try.
+_READER_WAIT = 0.3
+
+
 def retry_wait(attempt: int, backoff: float | None = None) -> None:
     """Sleep before retrying an upstream — never past what this request has left.
 
@@ -266,8 +353,12 @@ def retry_wait(attempt: int, backoff: float | None = None) -> None:
     (the CLI, batch jobs) this is exactly the sleep it replaced.
     """
     wait = float(config.BACKOFF if backoff is None else backoff) ** attempt
-    allow = allowance(getattr(_timings, "last", None) or "")
+    last = getattr(_timings, "last", None) or ""
+    if last in (getattr(_timings, "failed", None) or ()):
+        return              # the next attempt will be refused where it stands
+    allow = allowance(last)
     if allow is not None:
+        wait = min(wait, _READER_WAIT)
         if allow <= _MIN_CALL:
             return          # the next attempt is already doomed; don't pay to reach it
         wait = min(wait, max(0.0, allow - _MIN_CALL))
@@ -316,7 +407,10 @@ def install_timing() -> None:
             return original(self, request, **kwargs)
         host = host_of(getattr(request, "url", "") or "")
         _timings.last = host        # which host retry_wait is about to wait for
+        probing = _refuse_if_down(host)
         allow = allowance(host)
+        if probing:
+            allow = _PROBE_TIMEOUT if allow is None else min(allow, _PROBE_TIMEOUT)
         if allow is not None:
             if allow < _MIN_CALL:
                 # Refused, not attempted: the caller sees a timeout it already
@@ -335,7 +429,9 @@ def install_timing() -> None:
         _timings.depth = 1
         try:
             with _running(host), timed(host):
-                return original(self, request, **kwargs)
+                response = original(self, request, **kwargs)
+            _check_answer(host, response)
+            return response
         finally:
             _timings.depth = 0
 
@@ -483,6 +579,7 @@ def drain() -> list[tuple[str, float]]:
     _timings.deadline = None
     _timings.host_budget = None
     _timings.starved = None
+    _timings.failed = None
     _timings.inflight = None
     _timings.last = None
     _timings.depth = 0
@@ -539,6 +636,7 @@ def _window() -> dict | None:
     return {"calls": calls, "deadline": getattr(_timings, "deadline", None),
             "host_budget": getattr(_timings, "host_budget", None),
             "starved": getattr(_timings, "starved", None),
+            "failed": getattr(_timings, "failed", None),
             "inflight": getattr(_timings, "inflight", None)}
 
 
@@ -548,6 +646,7 @@ def _adopt(window: dict | None) -> None:
     _timings.deadline = window.get("deadline")
     _timings.host_budget = window.get("host_budget")
     _timings.starved = window.get("starved")
+    _timings.failed = window.get("failed")
     _timings.inflight = window.get("inflight")
     # Per-thread by nature: which host THIS thread is about to retry, and whether
     # it is inside a redirect. Never inherited.

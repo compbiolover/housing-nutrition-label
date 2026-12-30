@@ -495,6 +495,102 @@ def test_retrying_never_sleeps_into_a_budget_that_is_spent():
         utils.drain()
 
 
+class _Answer:
+    def __init__(self, status=200, url="https://down.example.gov/q", kind="application/json"):
+        self.status_code, self.url, self.headers = status, url, {"content-type": kind}
+
+
+def test_a_service_that_is_down_is_not_asked_by_every_label():
+    """Two services failing for days made every label spend most of its time asking
+    them again: each label tried, paused, and retried them several times over."""
+    import pytest
+    url, sent, answer = "https://down.example.gov/q", [], _Answer(status=404)
+    session = requests.sessions.Session()
+
+    def ask():
+        return session.send(_sent(url))
+
+    utils._down.clear()
+    try:
+        with _seam(lambda self, request, **kw: (sent.append(kw), answer)[1]):
+            # One label: after the first give-up, its later passes don't ask again.
+            utils.begin(budget=30, per_host=12)
+            ask()
+            utils.gave_up(url)
+            with pytest.raises(utils.UpstreamDown) as refused:
+                ask()
+            utils.gave_up(url, refused.value)       # our own refusal is not evidence
+            assert len(sent) == 1 and utils.went_without()
+
+            # One failure is not an outage: the next label still asks. Two are.
+            utils.begin(budget=30, per_host=12)
+            ask()
+            utils.gave_up(url)
+            utils.begin(budget=30, per_host=12)
+            with pytest.raises(utils.UpstreamDown):
+                ask()
+            assert len(sent) == 2
+
+            # Later, one label takes a short look while the others go on without it.
+            utils._down["down.example.gov"][1] = 0.0
+            utils.begin(budget=30, per_host=12)
+            answer = _Answer()
+            ask()
+            assert sent[-1]["timeout"] <= utils._PROBE_TIMEOUT
+            # It answered, so everyone asks again.
+            utils.begin(budget=30, per_host=12)
+            ask()
+            assert len(sent) == 4 and not utils.went_without()
+
+        # A batch job has no window and is never refused.
+        utils.drain()
+        utils.gave_up(url)
+        utils.gave_up(url)
+        assert not utils._down
+    finally:
+        utils.drain()
+        utils._down.clear()
+
+
+def test_a_redirect_to_a_downtime_page_is_a_failure():
+    """PVGIS closes by redirecting its API to a web page that answers 200."""
+    import pytest
+    page = _Answer(url="https://elsewhere.example.eu/unavailable", kind="text/html; charset=UTF-8")
+    url, asked = "https://down.example.gov/q", []
+    utils._down.clear()
+
+    def label():
+        """One label's fetcher: two attempts, then it reports its last error."""
+        utils.begin(budget=30, per_host=12)
+        for _ in range(2):
+            with pytest.raises(requests.exceptions.RequestException) as err:
+                requests.sessions.Session().send(_sent(url))
+        utils.gave_up(url, err.value)
+        assert utils.went_without()
+        utils.drain()
+
+    try:
+        with _seam(lambda self, request, **kw: asked.append(1) or page):
+            for _ in range(4):
+                label()
+        assert len(asked) == 2, "after two labels failed, the rest should not have asked"
+    finally:
+        utils.drain()
+        utils._down.clear()
+
+
+def test_a_reader_never_waits_long_between_attempts():
+    slept, real = [], utils.time.sleep
+    utils.time.sleep = slept.append
+    try:
+        utils.begin(budget=30, per_host=12)
+        utils.retry_wait(1, 2)
+        assert slept == [utils._READER_WAIT]
+    finally:
+        utils.time.sleep = real
+        utils.drain()
+
+
 def test_no_fetcher_backs_off_behind_the_budgets_back():
     """A module that sleeps on its own is a module that spends the request's
     seconds without asking, and it would be the one nobody noticed — this is the

@@ -538,18 +538,18 @@ class _TTLCache:
             hit = self._store.get(key)
             if hit is None:
                 return None
-            ts, value = hit
-            if now - ts > self._ttl:
+            expires, value = hit
+            if now > expires:
                 del self._store[key]
                 return None
             self._store.move_to_end(key)
             return value
 
-    def put(self, key, value) -> None:
+    def put(self, key, value, ttl: float | None = None) -> None:
         if not self.enabled:
             return
         with self._lock:
-            self._store[key] = (time.monotonic(), value)
+            self._store[key] = (time.monotonic() + min(self._ttl, ttl or self._ttl), value)
             self._store.move_to_end(key)
             while len(self._store) > self._maxsize:
                 self._store.popitem(last=False)   # evict least-recently-used
@@ -1127,6 +1127,18 @@ def _dropped_datasets() -> list[dict]:
     return [{"host": h, "dataset": utils.dataset_name(h)} for h in utils.starved()]
 
 
+# How long an incomplete label is remembered. Long enough that reloading, going back
+# or switching views is instant while a service is down; short enough that the
+# missing piece turns up soon after it recovers.
+_INCOMPLETE_TTL = 60.0
+
+
+def _remember(key, value, structure_unavailable: bool) -> None:
+    """Cache a scored result: for the full TTL if complete, else for a minute."""
+    _result_cache.put(key, value,
+                      None if _may_cache(structure_unavailable) else _INCOMPLETE_TTL)
+
+
 def _may_cache(structure_unavailable: bool) -> bool:
     """Whether a scored result is complete enough to pin to its coordinate.
 
@@ -1135,7 +1147,7 @@ def _may_cache(structure_unavailable: bool) -> bool:
     this minute and fine the next. Caching either pins a degraded answer to the
     URL for the whole TTL — and these URLs get bookmarked and shared.
     """
-    return not structure_unavailable and not utils.starved()
+    return not (structure_unavailable or utils.starved() or utils.went_without())
 
 
 def _timing_context(name: str, address, lat, lon) -> str:
@@ -1301,14 +1313,16 @@ def label(
             dropped = _dropped_datasets()
             if dropped:
                 payload["slow_upstreams"] = dropped
-            # Don't cache a degraded label. When NSI structure detection was unavailable
+            # Don't pin a degraded label. When NSI structure detection was unavailable
             # (a transient upstream outage), the building falls back to generic defaults —
             # caching that would pin a wrong "single-family / defaults" label onto this
             # exact coordinate for the whole TTL, poisoning a bookmarked or shared URL.
-            # Skip the cache so the next request re-detects the real building. A dataset
-            # dropped for slowness is the same bargain with a shorter fuse.
-            if _may_cache(bool(getattr(lbl.get("location"), "structure_unavailable", False))):
-                _result_cache.put(cache_key, payload)
+            # So it is kept for a minute only (_INCOMPLETE_TTL), then re-detected. A
+            # dataset dropped for slowness, or found to be down, is the same bargain.
+            missing = bool(getattr(lbl.get("location"), "structure_unavailable", False))
+            _remember(cache_key, payload, missing)
+            if not _may_cache(missing):      # the browser should not keep it longer than we do
+                response.headers["Cache-Control"] = f"private, max-age={_INCOMPLETE_TTL:.0f}"
             return payload
 
     return _single_flight(cache_key, compute)
@@ -1529,8 +1543,7 @@ def badge(
         # unreachable rests on generic defaults (or a dataset was dropped for being
         # too slow), and a badge is the worst place to pin that for six hours — it
         # is the copy a third party leaves up.
-        if _may_cache(bool(getattr(lbl.get("location"), "structure_unavailable", False))):
-            _result_cache.put(cache_key, payload)
+        _remember(cache_key, payload, bool(getattr(lbl.get("location"), "structure_unavailable", False)))
 
     try:
         svg = badge_svg.render_badge(payload, style=style, theme=theme,
@@ -1759,8 +1772,7 @@ def presets(
     # generic defaults — as is one missing a dataset that was too slow to wait for
     # — and caching it would pin that degraded answer to this location for the
     # whole TTL.
-    if _may_cache(bool(getattr(resolved, "structure_unavailable", False))):
-        _result_cache.put(cache_key, result)
+    _remember(cache_key, result, bool(getattr(resolved, "structure_unavailable", False)))
     return result
 
 
@@ -1860,8 +1872,7 @@ def density(
     # Same rule as /label and /presets: don't pin a sweep built on generic
     # defaults (NSI unreachable, or a dataset dropped for slowness) onto this
     # parcel for the whole TTL.
-    if _may_cache(bool(result.get("structure_unavailable"))):
-        _result_cache.put(cache_key, result)
+    _remember(cache_key, result, bool(result.get("structure_unavailable")))
     return result
 
 
@@ -1970,8 +1981,7 @@ def timeline(
     # Same rule as /label and /density: don't pin a sweep built on generic defaults
     # (NSI unreachable, or a dataset dropped for slowness) onto this parcel for the
     # whole TTL.
-    if _may_cache(bool(result.get("structure_unavailable"))):
-        _result_cache.put(cache_key, result)
+    _remember(cache_key, result, bool(result.get("structure_unavailable")))
     return result
 
 
