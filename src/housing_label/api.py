@@ -155,16 +155,36 @@ def _validate(name: str, value: str | None) -> None:
             400, f"invalid {name}={value!r}; choose one of: {', '.join(sorted(allowed))}")
 
 
+# Far above any real home, far below where float arithmetic overflows into a 500.
+_MAX_AMOUNT = 1_000_000_000_000
+
+
+def _validate_point(lat, lon) -> None:
+    """400 on coordinates that are not a place on Earth (NaN fails both ranges)."""
+    if lat is not None and not -90 <= lat <= 90:
+        raise HTTPException(400, "lat must be from -90 to 90")
+    if lon is not None and not -180 <= lon <= 180:
+        raise HTTPException(400, "lon must be from -180 to 180")
+
+
 def _validate_request(*, address, lat, lon, preset, construction, foundation,
                       condition, flood_zone, bldg_material, stories, upgrades,
-                      water_source=None, sewer=None, lot_context=None, year_built=None):
-    """Shared input validation for /label and /density (identical rules).
+                      water_source=None, sewer=None, lot_context=None, year_built=None,
+                      **amounts):
+    """Shared input validation for /label, /density and /timeline (identical rules).
+
+    ``amounts`` are the numeric house fields (value, sqft, …), which must be finite
+    and above zero when given.
 
     Returns ``(bldg_material, upgrade_list)`` — the normalized material and the
     deduped+sorted upgrade flags — or raises HTTPException(400) on any bad field.
     """
     if not address and (lat is None or lon is None):
         raise HTTPException(400, "Provide ?address= or both ?lat= and ?lon=")
+    _validate_point(lat, lon)
+    for name, amount in amounts.items():
+        if amount is not None and not 0 < amount <= _MAX_AMOUNT:
+            raise HTTPException(400, f"{name} must be above 0 and at most {_MAX_AMOUNT}")
     for name, val in (("preset", preset), ("construction", construction),
                       ("foundation", foundation), ("condition", condition),
                       ("flood_zone", flood_zone), ("water_source", water_source),
@@ -1260,7 +1280,8 @@ def label(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built)
+        year_built=year_built, value=value, units=units, sqft=sqft,
+        lot_acres=lot_acres)
 
     # Geocoder-sourced non-residential screen: the picked suggestion was a
     # positively non-residential POI (stadium, office, store — classified from OSM
@@ -1500,6 +1521,7 @@ def badge(
     _validate("preset", preset)
     if not address and (lat is None or lon is None):
         raise HTTPException(400, "Provide ?address= or both ?lat= and ?lon=")
+    _validate_point(lat, lon)
 
     _meter(caller, response, 1)
 
@@ -1691,6 +1713,7 @@ def presets(
             lat, lon = _PRESETS_DEFAULT_LAT, _PRESETS_DEFAULT_LON   # Label-page default
         elif lat is None or lon is None:
             raise HTTPException(400, "Provide both ?lat= and ?lon= (or ?address=, or neither)")
+    _validate_point(lat, lon)
 
     _meter(caller, response, len(_WEBSITE_PRESETS))
 
@@ -1770,7 +1793,8 @@ def density(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built)
+        year_built=year_built, value=value, per_unit_value=per_unit_value,
+        sqft=sqft, lot_acres=lot_acres)
 
     unit_counts = None
     if units:
@@ -1859,7 +1883,8 @@ def timeline(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built)
+        year_built=year_built, value=value, units=units, sqft=sqft,
+        lot_acres=lot_acres)
 
     year_list = None
     if years:

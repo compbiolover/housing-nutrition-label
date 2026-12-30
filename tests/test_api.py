@@ -26,6 +26,25 @@ def test_api_healthz_and_validation():
             assert r.status_code == 400 and "year_built" in r.text, (path, year, r.text)
 
 
+def test_impossible_numbers_are_refused_on_every_scoring_endpoint(monkeypatch):
+    """They used to crash the scorer, or come back as a confident label."""
+    from fastapi.testclient import TestClient
+    from housing_label import api
+    monkeypatch.setattr(api.app.state.limiter, "enabled", False)   # ~100 requests
+    client = TestClient(api.app)
+    place = {"lat": 35.1, "lon": -89.9}
+    for path in ("/label", "/label.svg", "/timeline", "/density"):
+        for field in ("value", "sqft", "lot_acres",
+                      "per_unit_value" if path == "/density" else "units"):
+            for bad in (("0", "-1") if field == "units" else ("nan", "inf", "1e308", "0", "-1")):
+                r = client.get(path, params={**place, field: bad})
+                assert r.status_code == 400 and field in r.text, (path, field, bad, r.text)
+    for path in ("/label", "/label.svg", "/timeline", "/density", "/badge", "/presets"):
+        for point in ({"lat": "nan"}, {"lat": 90.1}, {"lon": "inf"}, {"lon": -180.1}):
+            r = client.get(path, params={**place, **point})
+            assert r.status_code == 400 and "must be from" in r.text, (path, point, r.text)
+
+
 def test_cors_default_allowlist():
     """CORS must echo Access-Control-Allow-Origin for the configured origin and
     omit it for others — guards against regressing back to a wildcard."""
