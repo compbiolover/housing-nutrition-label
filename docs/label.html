@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nutrition Label &middot; Housing Nutrition Label</title>
+  <title>Score a Home &middot; Housing Nutrition Label</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
@@ -17,6 +17,9 @@
   <style>
     /* The scoring widget's styles (form, privacy line, scored-location caption,
        density) are shared via label-core.css; only this page-specific rule stays. */
+    /* The intro lines up with the form and the label below it. */
+    #main > section > h1, #main > section > p { max-width: 640px; margin-inline: auto; text-wrap: balance; }
+    #main > section { padding-top: 2.5rem; }
     .disclaimer { max-width: 640px; margin: 1.5rem auto 0; }
     .disclaimer p:last-child { margin-bottom: 0; }
   </style>
@@ -40,7 +43,7 @@
 <main id="main">
 
 <section>
-  <h1>Interactive Nutrition Label</h1>
+  <h1>Score a Home</h1>
   <p>Enter a U.S. home address to see two grades, one for the building and one for its site, and the thirteen scores behind them.</p>
 
   <!-- Unified scoring widget (label-form.js) generates the form, refine panel,
@@ -52,7 +55,7 @@
     <p><strong>Two headline grades.</strong> The building grade covers how the home is built and the site grade covers what surrounds it. They stay separate because a well-built house on a hard site and a poor one on an easy site average to the same middling number, and the overall score alone can&rsquo;t tell you which you are looking at. Both are national percentiles, so an A on either means the top fifth of US homes.</p>
     <p><strong>Views.</strong> <strong>This home</strong> fills in building details from public records where they exist (USACE structure inventory and Census) and fills the rest with estimates or typical defaults, each marked as such. Correct any of them in <em>Refine building details</em>, then press <em>Update label</em>. <strong>What-if build</strong> and <strong>Compare builds</strong> score five hypothetical construction profiles at the same location.</p>
     <p><strong>Links.</strong> The page link keeps the address, your corrections and the view, so you can bookmark or share a label.</p>
-    <p><strong>About this data:</strong> Every profile here is scored live by the project's HTTP API (the CLI simulator behind HTTP) at the location you enter above. The label covers thirteen dimensions. Three describe the building: Energy Efficiency, Durability, and Environmental Footprint. Eight describe the site. One of those, Disaster Resilience, counts toward both grades, because it depends on the hazards here and on how the home is built to meet them. The last two, <strong>Health</strong> and <strong>Socioeconomic</strong>, describe the people nearby rather than the home, so they count in the overall score but in neither the building nor the site grade. Among the location-driven dimensions, <strong>Health</strong> (CDC PLACES), <strong>Socioeconomic</strong> (Census ACS), and <strong>Walkability</strong> (EPA National Walkability Index) are each scored against the <em>national</em> distribution of US census tracts. These sources are bundled, keyless, and comparable across locations. Where a location's tract can't be resolved they show <em>N/A</em>: excluded from the composite rather than filled with a placeholder, so a strong build isn't unfairly penalized for a missing input.</p>
+    <p><strong>About this data:</strong> Every label is scored live for the location you enter above. The label covers thirteen dimensions. Three describe the building: Energy Efficiency, Durability, and Environmental Footprint. Eight describe the site. One of those, Disaster Resilience, counts toward both grades, because it depends on the hazards here and on how the home is built to meet them. The last two, <strong>Health</strong> and <strong>Socioeconomic</strong>, describe the people nearby rather than the home, so they count in the overall score but in neither the building nor the site grade. Among the location-driven dimensions, <strong>Health</strong> (CDC PLACES), <strong>Socioeconomic</strong> (Census ACS), and <strong>Walkability</strong> (EPA National Walkability Index) are each scored against the <em>national</em> distribution of US census tracts. These sources are bundled, keyless, and comparable across locations. Where a location's tract can't be resolved they show <em>N/A</em>: excluded from the composite rather than filled with a placeholder, so a strong build isn't unfairly penalized for a missing input.</p>
     <p><strong>Climate Projections</strong> is a sub-county downscaled climate-hazard score (USGS CMIP6-LOCA2 ensemble mean for heat, precipitation &amp; drought, SSP2-4.5 to SSP5-8.5, mid-century, plus an Argonne ClimRR 12&nbsp;km Fire Weather Index fire leg) sampled at this location's census tract, identical across profiles. The composite is the mean of the scored dimensions. National grades use the absolute thresholds A&nbsp;&ge;&nbsp;80, B&nbsp;&ge;&nbsp;60, C&nbsp;&ge;&nbsp;40, D&nbsp;&ge;&nbsp;20, F&nbsp;&lt;&nbsp;20, and each dimension also shows a national percentile (&ldquo;vs US homes&rdquo;).</p>
     <p>The <strong>&ldquo;cost over a mortgage&rdquo;</strong> figure is a comparative present value of only the two dollar-defensible flows (modeled <strong>energy cost</strong> and <strong>expected annual disaster loss</strong>) discounted in constant (real) dollars at ~4% real (homeowner mortgage opportunity cost; ~2% OMB social rate shown as the band), with no real cost escalation. It deliberately excludes purchase price, property tax, maintenance, and the qualitative dimensions, so it answers &ldquo;which home is cheaper to <em>run and insure</em>,&rdquo; not &ldquo;which is cheaper all-in.&rdquo; Full methodology and citations: <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/research/lifetime-cost-research.md">research/lifetime-cost-research.md</a>.</p>
     <p>The small <strong>confidence dot</strong> on each row (&#9679;&nbsp;High, &#9680;&nbsp;Moderate, &#9675;&nbsp;Low) and the <em>&ldquo;Data quality&rdquo;</em> line under the overall score report <strong>data quality</strong> (source, geographic resolution, completeness) on a channel kept deliberately <em>separate</em> from the grade, so &ldquo;high confidence&rdquo; never reads as &ldquo;good score&rdquo; (a parcel can be confidently an F). It is a provenance judgment, <em>not</em> a statistical margin; the only true numeric interval drawn is the faint <strong>whisker</strong> on Climate Projections, spanning the SSP2-4.5&nbsp;&rarr;&nbsp;SSP5-8.5 emissions-scenario range. Full methodology and citations: <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/research/uncertainty-confidence-research.md">research/uncertainty-confidence-research.md</a>.</p>
@@ -62,7 +65,6 @@
 
 <footer>
   <p>Housing Nutrition Label&trade; &middot; <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/LICENSE">PolyForm Shield 1.0.0</a> &middot; <a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a><span class="tm-notice">Housing Nutrition Label&trade; and HousingLabel.dev are trademarks of Andrew Willems &middot; <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/TRADEMARKS.md">trademark policy</a></span></p>
-  <p style="margin-top:0.5rem;font-size:0.85rem;">Rendered by the shared <code>label-core.js</code>, scored live by the project API, with no build step.</p>
   <p class="legal-notice"><strong>Disclaimer:</strong> Informational purposes only. This label is a modeled estimate built from public data. It is not an inspection, appraisal, survey, or insurance quote, and it is not legal, financial, insurance, engineering, or real estate advice. It describes what the model expects of a home like this one at this location; it cannot tell you the condition, safety, value, or insurability of any particular property. Verify anything you would act on with a qualified professional. Provided as is, without warranty.</p>
 </footer>
 

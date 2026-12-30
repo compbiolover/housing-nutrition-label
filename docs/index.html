@@ -45,22 +45,13 @@
        and are fine; the status note beside them is muted gray tuned for the warm
        page. */
     .hero .lf-actions-note { color: #cbd5e1; }
-    /* The scored-location caption and grade legend default to navy/muted text;
-       re-light them so they're legible on the dark hero. */
+    /* The scored-location caption defaults to navy/muted text;
+       re-light it so it's legible on the dark hero. */
     .hero .label-loc, .hero .label-loc strong { color: #cbd5e1; }
-    .hero .legend { color: #e2e8f0; }
     /* The label card renders inside the dark hero; theme the whole subtree so card
        text and cream caveat boxes aren't white-on-light in light mode. */
     .hero .lf-app { max-width: 640px; margin: 0 auto; text-align: left; color: var(--text); }
     .hero .lf-app:not(:empty) { margin-top: 1.5rem; }
-    .hero .lf-app .label-card { background: var(--card); border: 2px solid var(--navy);
-      border-radius: var(--radius); padding: 1.25rem 1.5rem; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
-    .hero .lf-app .label-head { display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 2px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.6rem; gap: 1rem; }
-    .hero .lf-app .build-line { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
-    .hero .lf-app .build-line strong { color: var(--navy); }
-    .hero .lf-app .na { color: var(--muted); font-style: italic; }
-    .hero .lf-app .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.75rem; }
     .hero .lf-density-wrap { text-align: left; color: var(--text); }
     /* The density comparison is body ink by design (a data table, plus insight and
        caveat boxes), but on the hero it painted straight onto the navy gradient —
@@ -70,10 +61,6 @@
     .hero .lf-density-result:not(:empty) { background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 0.1rem 1rem 1rem; }
     .hero .lf-density-result .comparison { margin: 1rem 0 0; }
-    @media (prefers-color-scheme: dark) {
-      .hero .lf-app .label-card { border-color: #475569; }
-      .hero .lf-app .build-line strong { color: #e2e8f0; }
-    }
 
     /* Section rhythm, page-local. The shared 4rem block padding puts 8rem between
        sections, which reads right on the long documentation pages. This page's

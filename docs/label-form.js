@@ -164,7 +164,7 @@ window.LabelForm = (function () {
     } else {
       control = '<input type="number" data-field="' + f.key + '" ' + (f.attrs || "") + '>';
     }
-    return '<label>' + esc(f.label) + ' ' + tag + control
+    return '<label><span class="field-lab">' + esc(f.label) + ' ' + tag + '</span>' + control
       + '<span class="field-err" role="alert" hidden></span></label>';
   }
 
@@ -248,6 +248,11 @@ window.LabelForm = (function () {
     // makes them inert, and says why. (The form's own buttons keep the real
     // attribute: a submit that is mid-request must be genuinely uninvokable, and
     // it was already discoverable.)
+    if (opts.persist) {
+      var kh = uid + "share-h", kt = "Shares a link to this label. It includes the address and your edits.";
+      secondary += '<button type="button" class="reset lf-share" aria-disabled="true" title="' + esc(kt) + '" aria-describedby="' + kh + '">Share label</button>';
+      hints += hint(kh, kt);
+    }
     var ph = uid + "print-h", pt = "Prints the label below. The controls drop out, and the printed sheet carries its source and date.";
     secondary += '<button type="button" class="reset lf-print" aria-disabled="true" title="' + esc(pt) + '" aria-describedby="' + ph + '">Print label</button>';
     hints += hint(ph, pt);
@@ -257,11 +262,11 @@ window.LabelForm = (function () {
     secondary += '<span class="lf-actions-note" role="status" aria-live="polite"></span>';
     var sh = uid + "go-h", stt = "Looks up the address in the box and scores it across all thirteen dimensions.";
     return '<form class="label-addr-form lf-form">'
-      + '<div class="addr-primary">'
+      + '<label class="lf-addr-label" for="' + uid + 'addr">Home address</label><div class="addr-primary">'
       + '<div class="addr-ac" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-owns="' + lb + '">'
-      + '<input type="text" class="lf-addr" aria-label="US address or place name to score" autocomplete="off" '
+      + '<input type="text" class="lf-addr" id="' + uid + 'addr" autocomplete="off" '
       + 'role="textbox" aria-autocomplete="list" aria-controls="' + lb + '" aria-activedescendant="" '
-      + 'placeholder="Enter a U.S. address or place name &mdash; e.g. 111 S Grand Ave, Los Angeles">'
+      + 'placeholder="e.g. 111 S Grand Ave, Los Angeles">'
       + '<ul class="addr-suggest lf-suggest" id="' + lb + '" role="listbox" hidden></ul></div>'
       + '<button type="submit" class="go" title="' + esc(stt) + '" aria-describedby="' + sh + '">Score this address</button></div>'
       + (secondary ? '<div class="addr-actions">' + secondary + '</div>' : '')
@@ -391,7 +396,7 @@ window.LabelForm = (function () {
     var densResult = wantDensity ? q(".lf-density-result") : null;
     var locateBtn = wantGeo ? q(".lf-locate") : null;
     var resetBtn = persist ? q(".lf-reset") : null;
-    var printBtn = q(".lf-print"), svgBtn = q(".lf-svg");
+    var shareBtn = q(".lf-share"), printBtn = q(".lf-print"), svgBtn = q(".lf-svg");
 
     // Privacy disclosure: no API → hint; ?api= link → loud warning; default → quiet note.
     if (!API_BASE) {
@@ -647,15 +652,6 @@ window.LabelForm = (function () {
     }
 
     // ── render ──────────────────────────────────────────────────────────────────
-    // The thresholds travel with the swatches: a reader who sees "C" can't learn
-    // what C means from a legend that only names the colors.
-    var GRADE_RANGE = { A: "80+", B: "60–79", C: "40–59", D: "20–39", F: "under 20" };
-    function gradeLegend() {
-      return '<div class="legend">' + ["A", "B", "C", "D", "F"].map(function (g) {
-        return '<span><span class="swatch" style="background:' + LC.GRADE_COLORS[g] + '"></span>'
-          + g + ' <span class="range">' + GRADE_RANGE[g] + '</span></span>';
-      }).join("") + '</div>';
-    }
     // The density sweep varies a parcel from 1 to a few units on a fixed lot, so
     // it's only meaningful for a home that isn't already a multi-unit building —
     // you can't add hypothetical density to a tower. Drop that button once we've
@@ -769,37 +765,6 @@ window.LabelForm = (function () {
       return LC.renderCard(data, cardOpts);
     }
 
-    // The "Over time" view. The legend leads because it is the claim every number
-    // below it depends on: without "scored on today's scale" a reader can't tell
-    // a place that improved from a national average that moved underneath it.
-    function timelinePanel() {
-      var data = state.timeline;
-      if (!data) return "";
-      var html = '<p class="conf-legend traj-legend">' + esc(data.legend || "") + '</p>';
-      html += LC.trajTable(data);
-      var rows = (data.as_of || []).map(function (a) {
-        return '<tr><td>' + esc(String(a.year)) + '</td><td>'
-          + (a.durability == null ? "—" : a.durability.toFixed(1)) + '</td><td>'
-          + (a.building_score == null ? "—"
-             : a.building_score.toFixed(0) + " " + gradeSpan(a.building_national_grade))
-          + '</td></tr>';
-      }).join("");
-      if (rows) {
-        html += '<table class="delta-table traj-table"><thead><tr>'
-          + '<th>Building grade as it ages</th><th>Durability</th><th>Building</th>'
-          + '</tr></thead><tbody>' + rows + '</tbody></table>'
-          + '<p class="conf-legend traj-caveat">Only Durability moves with the '
-          + 'calendar here — Energy Efficiency is keyed to the construction era and '
-          + 'the Environmental Footprint’s embodied carbon was fixed when the home '
-          + 'was built — so this is what aging alone does to the Building grade.</p>';
-      }
-      html += LC.trajPointInTime(data);
-      // The card renderer carries the notice on every other view; this one draws
-      // tables instead of cards, so it has to ask for it.
-      html += LC.legalNote(data);
-      return html;
-    }
-
     // ── Take it with you: print, or save the sheet ──────────────────────────────
     // Two ways out of the browser, because they are two different artifacts and a
     // reader wants different things from them:
@@ -860,7 +825,7 @@ window.LabelForm = (function () {
       var have = !busy && !state.idle && !state.error
         && (!!app.querySelector(".label-card, table")   // a card, or Over time's tables
             || sweep);
-      setAvailable(printBtn, have);
+      setAvailable(printBtn, have); setAvailable(shareBtn, have);
       // A sheet already being drawn owns its button until it lands. Availability
       // is otherwise recomputed from scratch here, so any re-render during the
       // fetch — a mode switch, a re-score finishing — would hand the button back
@@ -1038,7 +1003,13 @@ window.LabelForm = (function () {
       } else if (ae && ae !== document.body) {
         refocus = null;                 // the reader has moved on
       }
+      // Rows the reader opened stay open, or every update closes what they were reading.
+      var open = Array.prototype.map.call(app.querySelectorAll(".dim-row[open]"),
+        function (r) { return r.getAttribute("data-dim"); });
       app.innerHTML = html;
+      Array.prototype.forEach.call(app.querySelectorAll(".dim-row"), function (r) {
+        if (open.indexOf(r.getAttribute("data-dim")) >= 0) r.open = true;
+      });
       var t = refocus && app.querySelector(refocus);
       if (t) { t.focus({ preventScroll: true }); refocus = null; }
     }
@@ -1052,14 +1023,13 @@ window.LabelForm = (function () {
       var ae = document.activeElement;
       if (addrInput.value !== a.text) return;
       if (ae && ae !== document.body && !form.contains(ae) && !app.contains(ae)) return;
-      var el = ((state.mode === "detected" || state.mode === "single") && app.querySelector(".label-title"))
-        || app.querySelector(".label-loc");
+      var el = app.querySelector(".label-title") || app.querySelector(".label-loc");
       if (!el) return;
       var still = false;
       try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
       el.setAttribute("tabindex", "-1");
       el.focus({ preventScroll: true });
-      el.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      (el.closest(".label-card") || el).scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
     }
     var RETRY = '<button type="button" class="reset lf-retry">Try again</button>';
     // [what happened, what to do], without the transport's own words for it.
@@ -1166,28 +1136,23 @@ window.LabelForm = (function () {
         html += '<div class="picker"><label for="' + uid + 'd-sel">Construction profile: </label>'
           + sweepPickerSel("lf-d-sel", uid + "d-sel") + '</div>';
       } else if (state.mode === "detected") {
-        html += detectedCard() + gradeLegend();
+        html += detectedCard();
       } else if (state.mode === "timeline") {
-        html += timelinePanel();
+        html += LC.timelineCard(state.timeline, locName);
       } else if (state.mode === "single") {
         html += '<div class="picker"><label for="' + uid + 'p-sel">Construction profile: </label>'
           + pickerSel("lf-p-sel", uid + "p-sel", state.idx) + '</div>';
-        html += cardFor(state.idx, baselineCost()) + gradeLegend();
+        html += cardFor(state.idx, baselineCost());
       } else {
         var A = state.presets[state.idxA], B = state.presets[state.idxB];
-        A._name = A.name; B._name = B.name;   // deltaTable() headers use _name (else "A"/"B")
         html += '<div class="compare-pickers">'
           + '<div class="picker"><label for="' + uid + 'a-sel">Compare A (baseline): </label>'
           + pickerSel("lf-a-sel", uid + "a-sel", state.idxA) + '</div>'
           + '<div class="picker"><label for="' + uid + 'b-sel">against B: </label>'
           + pickerSel("lf-b-sel", uid + "b-sel", state.idxB) + '</div></div>';
-        var aCost = A.cost ? (function () { var c = clone(A.cost); c.label = A.name; return c; })() : null;
-        html += '<div style="max-width:640px;margin:0 auto 1.25rem;">' + LC.costStrip(B.cost, aCost) + '</div>';
-        html += '<div class="compare-grid">' + cardFor(state.idxA, null) + cardFor(state.idxB, null) + '</div>';
-        html += LC.deltaTable(A, B);
-        html += '<p class="conf-legend" style="max-width:640px;margin:0.5rem auto 0;text-align:center;">'
-          + '&Delta; is B minus A; green favors B, red favors A. Location-driven dimensions are identical across profiles here, so they show &Delta;&nbsp;0.</p>';
-        html += gradeLegend();
+        html += LC.compareCard(A, B) + '<details class="fold both-labels"><summary>' + LC.CHEVRON
+          + 'See both full labels</summary><div class="compare-grid">'
+          + cardFor(state.idxA, null) + cardFor(state.idxB, null) + '</div></details>';
       }
       paintApp(html);
       if (densWrap) densWrap.hidden = !isSweep(state.mode);
@@ -1261,7 +1226,7 @@ window.LabelForm = (function () {
             + '. The home that’s there now is ignored.</p>' + html;
         }
       }
-      html += LC.legalNote(data);               // tables, not cards — see timelinePanel()
+      html += LC.legalNote(data);               // tables, not cards — which carry it themselves
       densResult.innerHTML = html;
       setSweepBusy(false);                      // fresh numbers — undim
     }
@@ -1880,6 +1845,21 @@ window.LabelForm = (function () {
     // why rather than doing nothing — a dead click is the one thing worse than a
     // control you cannot reach. (Enter and Space on a focused button both arrive
     // here as a click, so this is the only place that needs to check.)
+    if (shareBtn) shareBtn.addEventListener("click", function () {
+      if (unavailable(shareBtn)) { actionsNote(whyUnavailable("shares the label"), "guard"); return; }
+      var addr = enteredAddress(), url = location.href, touch = false;
+      try { touch = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
+      function byHand() { actionsNote("Couldn\u2019t copy the link. Copy it from the address bar."); }
+      // The phone's own share sheet; a copied link everywhere else.
+      if (touch && navigator.share) {
+        navigator.share({ title: "Housing Nutrition Label" + (addr ? ": " + addr : ""), url: url })
+          .catch(function (e) { if (!e || e.name !== "AbortError") byHand(); });
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(function () {
+          actionsNote("Link copied. It includes the address and your edits.");
+        }, byHand);
+      } else byHand();
+    });
     if (printBtn) printBtn.addEventListener("click", function () {
       if (unavailable(printBtn)) {
         actionsNote(whyUnavailable("prints the label"), "guard");

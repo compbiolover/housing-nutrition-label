@@ -102,9 +102,12 @@ def test_the_card_renderer_draws_it():
     src = _LABEL_CORE.read_text(encoding="utf-8")
     assert "legalNote(data)" in src, "renderCard() no longer draws the notice"
     assert "legalNote: legalNote" in src, "the note must stay exported (label-form.js)"
-    # The views that draw tables instead of cards have to ask for it themselves.
+    # Compare and Over time are cards of their own.
+    for card in ("compareCard", "timelineCard"):
+        assert "legalNote(" in src.split(f"function {card}(")[1].split("\n  }\n")[0], card
+    # The density view draws a table instead of a card, so it has to ask for it.
     form = (_DOCS / "label-form.js").read_text(encoding="utf-8")
-    assert form.count("LC.legalNote(") >= 2, "the timeline / density panels dropped it"
+    assert "LC.legalNote(" in form, "the density panel dropped it"
 
 
 def test_every_page_on_the_site_carries_it():
