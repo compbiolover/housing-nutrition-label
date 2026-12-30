@@ -100,8 +100,8 @@
 <script src="label-core.js"></script>
 <script src="addr-suggest.js"></script>
 <script>
-  // The street above the form follows the label: label-form.js fires "labelscored" with
-  // the /label response, or null when the label is cleared.
+  // The street above the form follows the label on screen: label-form.js fires "labelscored"
+  // with its payload, or null when there isn't one. A what-if build's payload has a name.
   var paints = [];   // houses still waiting to light up
   document.addEventListener("labelscored", function (e) {
     paints.splice(0).forEach(clearTimeout);   // or an old label's grades land on this one
@@ -112,7 +112,7 @@
     place.hidden = !name;
     place.style.setProperty("--fit", 118 / Math.max(name.length, 9) + "vw");
     head.classList.toggle("scored", !!name);
-    document.getElementById("verdict").innerHTML = [["The building", "construction"], ["The site", "location"]].map(function (x) {
+    document.getElementById("verdict").innerHTML = [[data && data.name ? LabelCore.esc(data.name) + " build" : "The building", "construction"], ["The site", "location"]].map(function (x) {
       var g = String((data || {})[x[1] + "_national_grade"] || ""), n = (data || {})[x[1] + "_score"];
       if (!/^[ABCDF]$/.test(g) || n == null) return "";
       return '<span><i class="grade grade-' + g.toLowerCase() + '" style="font-style:normal">' + g + '</i><span style="display:block">' + x[0]

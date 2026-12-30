@@ -1053,6 +1053,7 @@ window.LabelForm = (function () {
     }
 
     function render() {
+      announceShown();
       if (!API_BASE) { app.innerHTML = ""; return; }
       if (state.idle) {
         // Nothing scored yet — say so rather than auto-scoring a default.
@@ -1632,7 +1633,6 @@ window.LabelForm = (function () {
           state.detected = data; state.building = data.building || null;
           state.detectedCtx = built.ctx;
           state.scored = { query: built.query, edits: edits };
-          announce(data);
           // Refine edits change the parcel both sweeps run on. The timeline is
           // hit hardest: its aging series keys off the build year, so a corrected
           // year_built invalidates every point, not just the level.
@@ -1710,12 +1710,20 @@ window.LabelForm = (function () {
         else loadPresets();                          // roster failed → scored list
       });
     }
+    // Pages can follow the label on screen (label.html's street does): its payload, or
+    // null when there isn't exactly one, as when two builds are compared.
+    var announced = null;
+    function announceShown() {
+      var shown = state.idle ? null
+        : state.mode === "detected" || state.mode === "timeline" ? state.detected
+        : state.mode === "single" ? (state.presets || [])[state.idx] : null;
+      if ((shown || null) === announced) return;
+      announced = shown || null;
+      root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: announced }));
+    }
     // Everything scored for the last location. One list, used by both ways of
     // leaving it: a cache missed here shows one home's data under another's address.
-    // Pages can follow the label (label.html's street does): the /label response, or null.
-    function announce(data) { root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: data })); }
     function clearScored() {
-      announce(null);
       state.presets = null; state.presetsSlow = null; state.detected = null; state.building = null;
       state.detectedCtx = null; state.density = null; state.densityBuilds = {};
       state.timeline = null; state.scored = null;
