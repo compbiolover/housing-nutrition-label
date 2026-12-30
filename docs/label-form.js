@@ -71,11 +71,11 @@ window.LabelForm = (function () {
       ["", "(unknown)"], ["excellent", "Excellent"], ["good", "Good"], ["average", "Average"],
       ["fair", "Fair"], ["poor", "Poor"], ["unsound", "Unsound"]] },
     { key: "sqft", label: "Living area (sqft, per unit)", type: "number",
-      attrs: 'min="200" max="20000" step="50" placeholder="one unit, not the whole building"' },
+      attrs: 'min="200" max="20000" step="1" placeholder="one unit, not the whole building"' },
     { key: "value", label: "Home value ($)", type: "number",
-      attrs: 'min="1000" max="100000000" step="1000" placeholder="market value"' },
+      attrs: 'min="1000" max="100000000" step="1" placeholder="market value"' },
     { key: "lot_acres", label: "Lot size (acres)", type: "number",
-      attrs: 'min="0.01" max="10000" step="0.01" placeholder="e.g. 0.18 — or 40 for a farm"' },
+      attrs: 'min="0.01" max="10000" step="any" placeholder="e.g. 0.18 — or 40 for a farm"' },
     { key: "lot_context", label: "Lot context", type: "select", options: [
       ["", "(detected)"], ["rural", "Rural / unincorporated"],
       ["suburban", "Suburban"], ["urban", "Urban"]] },
@@ -121,9 +121,9 @@ window.LabelForm = (function () {
     timeline: "Over time"
   };
   var MODE_HELP = {
-    detected: "Scores the real home at this address, using building details "
-      + "pulled from public records. Edit any detail under “Refine building "
-      + "details” to correct it and the label updates.",
+    detected: "Scores the real home at this address. Building details come from "
+      + "public records where they exist; the rest are estimates or typical "
+      + "defaults. Correct any of them under “Refine building details”.",
     single: "Scores one hypothetical construction profile at this location — "
       + "pick a build type to see how construction choices alone move each "
       + "dimension. The home’s real details are ignored here.",
@@ -164,7 +164,8 @@ window.LabelForm = (function () {
     } else {
       control = '<input type="number" data-field="' + f.key + '" ' + (f.attrs || "") + '>';
     }
-    return '<label>' + esc(f.label) + ' ' + tag + control + '</label>';
+    return '<label>' + esc(f.label) + ' ' + tag + control
+      + '<span class="field-err" role="alert" hidden></span></label>';
   }
 
   // The panel used to assert one sourcing story for every label. Which one is true
@@ -173,23 +174,30 @@ window.LabelForm = (function () {
   // counties and two states — so promising a "county parcel record" to every reader
   // describes something most of them are not getting. The line is chosen per label
   // instead.
-  var HINT_ESTIMATED = "We estimate these from public data (USACE structure records "
-    + "+ Census) and score with them.";
-  var HINT_OBSERVED = "Some of these are your county's own parcel record; the rest we "
-    + "estimate from public data (USACE structure records + Census). We score with both.";
+  var HINT_ESTIMATED = "We estimate what we can from public data (USACE structure records "
+    + "+ Census) and fill the rest with typical defaults.";
+  var HINT_OBSERVED = "Some of these are your county's own parcel record. We estimate what "
+    + "we can of the rest from public data (USACE structure records + Census) and fill in "
+    + "typical defaults after that.";
 
   function refineHtml() {
-    return '<details class="addr-details lf-refine" style="max-width:640px;margin:0 auto 1rem;display:none;">'
+    return '<form class="lf-refine-form" novalidate>'
+      + '<details class="addr-details lf-refine" style="max-width:640px;margin:0 auto 1rem;display:none;">'
       + '<summary><span>Refine building details</span> <span class="refine-count lf-refine-count"></span></summary>'
       + '<p class="addr-hint lf-refine-hint" style="margin:0 0 0.5rem;font-size:0.82rem;opacity:0.85;">'
-      + HINT_ESTIMATED + ' '
-      + 'Anything looks off? Edit it and the label updates. Living area is <strong>per unit</strong>.</p>'
+      + '<span class="lf-refine-src">' + HINT_ESTIMATED + '</span> '
+      + 'Correct anything that looks off, then press <strong>Update label</strong>. '
+      + 'Living area is <strong>per unit</strong>.</p>'
       + '<div class="addr-fields">' + FIELDS.map(fieldHtml).join("") + '</div>'
       + '<fieldset class="addr-upgrades"><legend>Resilience upgrades</legend>'
       + UPGRADES.map(function (u) {
           return '<label><input type="checkbox" value="' + u[0] + '"> ' + esc(u[1]) + '</label>';
         }).join("")
       + '</fieldset></details>'
+      // Also outside: edits waiting to be scored must not vanish with the panel.
+      + '<div class="lf-pending" hidden><span class="lf-pending-n" role="status"></span>'
+      + '<button type="submit" class="lf-apply">Update label</button>'
+      + '<button type="button" class="reset lf-undo">Discard changes</button></div></form>'
       // Outside the <details> on purpose. The panel deliberately stays collapsed
       // after a score (see applyBuilding), so anything inside it is invisible to a
       // reader who never opens it — and this note is the one thing that tells them
@@ -376,6 +384,7 @@ window.LabelForm = (function () {
     var form = q(".lf-form"), addrInput = q(".lf-addr"), goBtn = q(".lf-form .go");
     var geoEl = q(".lf-geo"), privEl = q(".lf-privacy"), warnEl = q(".lf-warn"), noteEl = q(".lf-note");
     var poiHintEl = q(".lf-poi-hint");
+    var pendingEl = q(".lf-pending"), applyBtn = q(".lf-apply");
     var refineEl = q(".lf-refine"), refineCount = q(".lf-refine-count");
     var ybNote = q(".lf-yb-note");
     var densWrap = wantDensity ? q(".lf-density-wrap") : null;
@@ -484,7 +493,6 @@ window.LabelForm = (function () {
                   desc: null, error: null, initialized: false, idle: true,
                   scored: null };   // the query and edits behind the card on screen
     var touched = {};                 // field key -> true once the user edits it
-    var editFailed = false;           // the last refine edit didn't score; the card predates it
     var arriving = null;              // a new label is on its way: hand the reader to it
     var refocus = null;               // control to give focus back to after a re-render
     var reqSeq = 0;                   // drop out-of-order responses from rapid submits
@@ -556,15 +564,19 @@ window.LabelForm = (function () {
     // request now opens with a spinner and a moving bar, and closes with a green
     // confirmation that fades out on its own. The banner is a single aria-live
     // region, so screen readers get the same start/finish beats.
-    var SLOW_MS = 6000;    // how long before the banner admits it's taking a while
+    // What the banner says as the wait drags on, and when.
+    var WAITS = [
+      [6000, "Still working — pulling federal datasets for this location."],
+      [15000, "Still working. A new address often takes 15 to 30 seconds."],
+      [30000, "This one is slower than usual. We stop at 45 seconds and let you try again."]];
     var DONE_MS = 7000;    // how long the confirmation stays before fading out
-    var SLOW_TEXT = "Still working — pulling federal datasets for this location.";
+    var CANCEL = '<button type="button" class="reset lf-cancel">Cancel</button>';
     function makeStatus(el) {
-      var slowT = null, doneT = null, fadeT = null;
+      var slowT = [], doneT = null, fadeT = null;
       var base = el.className;   // the element's own classes survive every repaint
       function stopTimers() {
-        clearTimeout(slowT); clearTimeout(doneT); clearTimeout(fadeT);
-        slowT = doneT = fadeT = null;
+        slowT.forEach(clearTimeout); clearTimeout(doneT); clearTimeout(fadeT);
+        slowT = []; doneT = fadeT = null;
       }
       function paint(kind, icon, msg, sub, actions) {
         el.className = base + " " + kind;
@@ -578,8 +590,10 @@ window.LabelForm = (function () {
       return {
         busy: function (msg, sub) {
           stopTimers();
-          paint("busy", '<span class="lf-spinner" aria-hidden="true"></span>', msg, sub);
-          slowT = setTimeout(function () { el.querySelector(".lf-status-sub").textContent = SLOW_TEXT; }, SLOW_MS);
+          paint("busy", '<span class="lf-spinner" aria-hidden="true"></span>', msg, sub, CANCEL);
+          slowT = WAITS.map(function (w) {
+            return setTimeout(function () { el.querySelector(".lf-status-sub").textContent = w[1]; }, w[0]);
+          });
         },
         done: function (msg, sub) {
           stopTimers();
@@ -805,10 +819,7 @@ window.LabelForm = (function () {
     // including refine-panel edits — so a saved sheet cannot quietly disagree with
     // the label it was saved from.
     function sheetQuery() {
-      if (state.mode === "detected") {
-        // After a failed edit the panel is ahead of the card; save what is on screen.
-        return editFailed && state.scored ? state.scored.query : buildDetectedParams().query;
-      }
+      if (state.mode === "detected") return scoredQuery();
       if (state.mode === "single") {
         var pr = state.presets && state.presets[state.idx];
         if (!pr || !pr.preset) return null;
@@ -838,6 +849,7 @@ window.LabelForm = (function () {
     // needs a view that maps to a single /label.svg query, which Compare and the
     // density sweeps do not.
     function syncActions() {
+      syncPending();
       // A sweep that is re-scoring dims its table rather than emptying it (see
       // loadDensity), which means the table on screen is the *previous* answer.
       // Superseded is not printable — the same rule `busy` applies to a card
@@ -1083,7 +1095,7 @@ window.LabelForm = (function () {
         // this address" does. What survives is what the controls don't say — that
         // the result lands here, and that a business name resolves too.
         paintApp('<div class="insight label-prompt">Your label will appear here. '
-          + 'You can search by street address, or by the name of a place or business.</div>');
+          + 'Residential addresses only. You can also search for an apartment building by name.</div>');
         if (densWrap) densWrap.hidden = true;
         return;
       }
@@ -1271,7 +1283,7 @@ window.LabelForm = (function () {
     // refine-panel edits describe the existing home, so they don't travel with a
     // build that isn't there; only the location and the profile do.
     function densityQuery() {
-      if (state.mode !== "buildDensity") return buildDetectedParams().query;
+      if (state.mode !== "buildDensity") return scoredQuery();
       var qs = descQuery(state.desc).replace(/^\?/, "");
       if (!qs) qs = "lat=" + DEFAULT_LAT + "&lon=" + DEFAULT_LON;   // same fallback as /label
       var slug = sweepSlug(sweepPreset());
@@ -1367,7 +1379,7 @@ window.LabelForm = (function () {
       else if (ybNote.textContent) ybNote.style.display = "";
     }
     function applyBuilding(building) {
-      var estimated = 0, observed = 0, total = 0;
+      var n = { observed: 0, estimated: 0, assumed: 0, confirmed: 0 }, total = 0, waiting = pendingEdits();
       FIELDS.forEach(function (f) {
         var el = fieldEl(f.key), tag = q('[data-tag="' + f.key + '"]'), info = building && building[f.key];
         if (!el || !tag) return;
@@ -1375,32 +1387,30 @@ window.LabelForm = (function () {
           // An edit the API doesn't echo back is still in force; blanking it here
           // would silently drop it from the next score.
           if (!touched[f.key] && document.activeElement !== el) el.value = "";
+          fieldOk(f.key);
           return; }
         total++;
         var status = touched[f.key] ? "confirmed" : info.status;
-        if (status === "estimated") estimated++;
-        if (status === "observed") observed++;
-        if (document.activeElement !== el) el.value = info.value == null ? "" : info.value;
+        n[status]++;
+        if (document.activeElement !== el && !waiting[f.key]) el.value = info.value == null ? "" : info.value;
         tag.className = "field-tag " + status;
         tag.textContent = TAG_LABEL[status] || status;
         tag.title = (info.source || "") + (info.confidence ? " · " + info.confidence + " confidence" : "");
+        fieldOk(f.key);
       });
       // Lead with what the county measured when there is any, because it is the
       // one part of this panel a reader has no reason to second-guess.
-      refineCount.textContent = !total ? ""
-        : (observed ? "— " + observed + " of " + total + " from county records, "
-                      + estimated + " estimated (edit any to refine)"
-                    : "— " + estimated + " of " + total + " estimated from public data (edit any to refine)");
-      var hintEl = q(".lf-refine-hint");
-      if (hintEl && total) {
-        hintEl.firstChild.nodeValue = (observed ? HINT_OBSERVED : HINT_ESTIMATED) + " ";
-      }
+      var parts = [[n.confirmed, "from you"], [n.observed, "from county records"],
+                   [n.estimated, "estimated"], [n.assumed, n.assumed === 1 ? "typical default" : "typical defaults"]]
+        .filter(function (p) { return p[0]; }).map(function (p) { return p[0] + " " + p[1]; });
+      refineCount.textContent = !total ? "" : "— " + parts.join(", ") + ". Add what you know.";
+      if (total) q(".lf-refine-src").textContent = n.observed ? HINT_OBSERVED : HINT_ESTIMATED;
       renderYearBuiltNote(building);
       // Deliberately does NOT open the panel. It used to force itself open on
       // every score, which pushed the label — the thing that was just asked for —
       // a full phone screen below the fold behind ten fields and eight
-      // checkboxes. The collapsed summary still reports what matters ("5 of 9
-      // estimated from public data — edit any to refine"), so the provenance and
+      // checkboxes. The collapsed summary still reports what matters ("2 estimated,
+      // 8 typical defaults. Add what you know."), so the provenance and
       // the invitation to correct it survive; only the form itself waits to be
       // asked for. A panel the reader opened stays open across re-scores, since
       // nothing here closes it either.
@@ -1459,6 +1469,41 @@ window.LabelForm = (function () {
       });
       return { fields: fields, upgrades: qa(".addr-upgrades input:checked").map(function (c) { return c.value; }) };
     }
+    // Fields and upgrades that differ from the ones behind the card on screen.
+    function pendingEdits() {
+      var out = {}, was = state.scored && state.scored.edits, now = getEdits();
+      if (!was) return out;
+      FIELDS.forEach(function (f) { if (was.fields[f.key] !== now.fields[f.key]) out[f.key] = true; });
+      UPGRADES.forEach(function (u) {
+        if ((was.upgrades.indexOf(u[0]) < 0) !== (now.upgrades.indexOf(u[0]) < 0)) out[u[0]] = true;
+      });
+      return out;
+    }
+    function syncPending() {
+      var n = Object.keys(pendingEdits()).length, on = !!n && state.mode === "detected" && !state.idle;
+      // The button that was just pressed is about to go; keep the keyboard nearby.
+      if (!on && pendingEl.contains(document.activeElement)) refineEl.querySelector("summary").focus();
+      pendingEl.hidden = !on;
+      q(".lf-pending-n").textContent = on ? n + (n === 1 ? " change" : " changes") + " not in the label yet" : "";
+      applyBtn.setAttribute("aria-disabled", String(busy));
+    }
+    // Checks one field the reader filled in, and says what is wrong right under it.
+    function fieldOk(key) {
+      var el = fieldEl(key), err = el.parentNode.querySelector(".field-err"), v = el.validity;
+      var bad = (touched[key] || v.badInput) && !v.valid;
+      err.hidden = !bad;
+      err.textContent = !bad ? ""
+        : (v.stepMismatch ? "Enter a whole number from " : "Enter a number from ")
+          // A year takes no thousands separator.
+          + [el.min, el.max].map(function (x) { return key === "year_built" ? x : Number(x).toLocaleString("en-US"); }).join(" to ") + ".";
+      if (bad) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+      return !bad;
+    }
+    function fieldsOk() {
+      var bad = FIELDS.filter(function (f) { return !fieldOk(f.key); });
+      if (bad.length) { refineEl.open = true; fieldEl(bad[0].key).focus(); }
+      return !bad.length;
+    }
     function setEdits(edits) {
       touched = {};
       FIELDS.forEach(function (f) {
@@ -1493,6 +1538,10 @@ window.LabelForm = (function () {
                       upgradeLabels: ups.map(function (v) { return LC.UPGRADE_LABELS[v] || v; }) } };
     }
 
+    // The home as last scored. The refine panel can be ahead of it, and edits not yet
+    // applied must not reach a saved sheet or another view.
+    function scoredQuery() { return state.scored ? state.scored.query : buildDetectedParams().query; }
+
     // ── data loading ────────────────────────────────────────────────────────────
     // A failure ends the busy state too — the error panel takes over from the
     // banner, so leaving a spinner running underneath it would contradict it.
@@ -1507,7 +1556,7 @@ window.LabelForm = (function () {
         if (state.mode === "detected" && state.detected && state.scored) {
           var et = errorText();
           state.error = null; state.errorStatus = 0; state.timedOut = false;
-          editFailed = true; arriving = null;
+          arriving = null;
           render();
           mainStatus.error("Your edit wasn\u2019t applied", "", RETRY
             + '<button type="button" class="reset lf-undo">Undo edit</button>');
@@ -1555,6 +1604,17 @@ window.LabelForm = (function () {
 
     // Showing a cached view abandons whatever was still loading for the last one.
     function settle() { reqSeq++; mainStatus.hide(); setFormBusy(false); }
+    // Stop waiting: back to the last label if there is one, else to the prompt. The
+    // answer to the abandoned request is dropped when it lands.
+    function cancelLoad() {
+      arriving = null;
+      if (densStatus) { densStatus.hide(); setSweepBusy(false); }
+      if (!state.detected) { resetToIdle(); goBtn.focus(); return; }
+      state.mode = "detected"; state.error = null;
+      if (persist) syncUrl(state.desc);
+      syncRefineVisibility(); loadDetected(false);
+      (pendingEl.hidden ? goBtn : applyBtn).focus();
+    }
     function loadPresets() {
       if (state.presets) { settle(); render(); return; }
       if (!API_BASE) { return; }
@@ -1588,7 +1648,7 @@ window.LabelForm = (function () {
     }
     function loadDetected(force) {
       if (state.detected && !force) { settle(); render(); applyBuilding(state.building); return; }
-      if (!API_BASE) { return; }
+      if (!API_BASE || !fieldsOk()) { return; }
       var seq = ++reqSeq; state.error = null;
       if (!state.detected) render();
       // A refine-panel edit re-scores with the previous card still on screen, so
@@ -1596,7 +1656,8 @@ window.LabelForm = (function () {
       var rescore = !!state.detected;
       mainStatus.busy(rescore ? "Re-scoring with your details…" : "Scoring this address…",
         rescore ? "Applying your edits to " + placeText() + "."
-                : "Reading flood, climate, energy, and neighborhood data for " + placeText() + ".");
+                : "Reading flood, climate, energy, and neighborhood data for " + placeText()
+                  + ". This often takes 15 to 30 seconds.");
       setFormBusy(true);
       var built = buildDetectedParams(), edits = getEdits();
       var url = API_BASE + "/label" + built.qs;
@@ -1605,7 +1666,7 @@ window.LabelForm = (function () {
           if (seq !== reqSeq) return;
           state.detected = data; state.building = data.building || null;
           state.detectedCtx = built.ctx;
-          state.scored = { query: built.query, edits: edits }; editFailed = false;
+          state.scored = { query: built.query, edits: edits };
           // Refine edits change the parcel both sweeps run on. The timeline is
           // hit hardest: its aging series keys off the build year, so a corrected
           // year_built invalidates every point, not just the level.
@@ -1636,7 +1697,7 @@ window.LabelForm = (function () {
       mainStatus.busy("Scoring this address over time…",
         "Reading the climate record and aging the building for " + placeText() + ".");
       setFormBusy(true);
-      fetchScoring(API_BASE + "/timeline?" + buildDetectedParams().query)
+      fetchScoring(API_BASE + "/timeline?" + scoredQuery())
         .then(okJson)
         .then(function (data) {
           if (seq !== reqSeq) return;
@@ -1656,7 +1717,7 @@ window.LabelForm = (function () {
     // forcing past the caches, since what is cached is nothing.
     function retryLoad() {
       state.error = null; state.errorStatus = 0; state.timedOut = false;
-      if (!editFailed) expectLabel();
+      if (!(state.mode === "detected" && state.scored)) expectLabel();
       if (state.mode === "detected") { loadDetected(true); return; }
       state.timeline = null; state.density = null; state.presets = null;
       ensureData();
@@ -1687,7 +1748,7 @@ window.LabelForm = (function () {
     function clearScored() {
       state.presets = null; state.presetsSlow = null; state.detected = null; state.building = null;
       state.detectedCtx = null; state.density = null; state.densityBuilds = {};
-      state.timeline = null; state.scored = null; editFailed = false;
+      state.timeline = null; state.scored = null;
       state.error = null; state.errorStatus = 0; state.timedOut = false;
       touched = {}; applyBuilding(null);
       qa(".addr-upgrades input").forEach(function (cb) { cb.checked = false; });
@@ -1766,8 +1827,8 @@ window.LabelForm = (function () {
         if (desc.label) params.set("address", desc.label);
       } else if (desc && desc.address) { params.set("address", desc.address); }
       if (desc) {
-        // What the card on screen was scored with, not an edit that failed.
-        var ed = editFailed && state.scored ? state.scored.edits : getEdits();
+        // What the card on screen was scored with, not edits still waiting.
+        var ed = state.scored ? state.scored.edits : getEdits();
         for (var k in ed.fields) params.set(k, ed.fields[k]);
         if (ed.upgrades.length) params.set("upgrades", ed.upgrades.join(","));
         if (state.mode !== modes[0]) params.set("view", state.mode);
@@ -1804,13 +1865,13 @@ window.LabelForm = (function () {
       if (!e.target.closest) return;
       if (e.target.closest(".lf-main-status .lf-retry, .lf-app .lf-retry")) retryLoad();
       else if (e.target.closest(".lf-undo")) {
-        editFailed = false;
         // Focus first: applyBuilding leaves the focused field alone, and that is
         // the very field being undone.
         var s = refineEl.querySelector("summary"); if (s) s.focus();
         setEdits(state.scored.edits); applyBuilding(state.building);
-        mainStatus.hide(); syncActions();
-      }
+        if (!busy) mainStatus.hide();
+        syncActions();
+      } else if (e.target.closest(".lf-cancel")) cancelLoad();
     });
     // Bound directly, not delegated: these two are built once with the form and
     // survive every re-render of .lf-app, which is the whole point of moving them.
@@ -1887,11 +1948,14 @@ window.LabelForm = (function () {
         var v = (el.value || "").trim();
         var noop = (v === "") || (f.key === "units" && Number(v) <= 1);
         if (noop) delete touched[f.key]; else touched[f.key] = true;
-        if (state.mode === "detected") loadDetected(true);
+        fieldOk(f.key); syncPending();
       });
     });
-    qa(".addr-upgrades input").forEach(function (cb) {
-      cb.addEventListener("change", function () { if (state.mode === "detected") loadDetected(true); });
+    qa(".addr-upgrades input").forEach(function (cb) { cb.addEventListener("change", syncPending); });
+    // One score for all the edits, not one per field: each takes many seconds.
+    q(".lf-refine-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!busy && !pendingEl.hidden) loadDetected(true);
     });
 
     function geoStatus(msg, isError) {
@@ -1912,7 +1976,9 @@ window.LabelForm = (function () {
         paintApp(loadingHtml());
         mainStatus.busy("Looking up this address…", p.label);
         setFormBusy(true);
+        var seq = ++reqSeq;
         ac.resolvePicked().then(function (rp) {
+          if (seq !== reqSeq) return;      // canceled while looking it up
           // Forward the geocoder's non-residential verdict on BOTH paths — a
           // failed /place lookup must not let a flagged business slip through by
           // geocoding its name (the API screens `nonresidential` on ?address= too).
@@ -1943,14 +2009,17 @@ window.LabelForm = (function () {
       // The permission prompt + fix can take a while, so it gets the same banner
       // as a score rather than a one-line "Locating…" that reads as nothing.
       mainStatus.busy("Getting your location…", "Waiting for your browser to share it.");
+      var seq = ++reqSeq;
       navigator.geolocation.getCurrentPosition(
         function (pos) {
+          if (seq !== reqSeq) return;
           locateBtn.disabled = false; geoStatus(""); ac.close(); addrInput.value = "";
           // No label here: "your location" isn't a re-typable address, so it must
           // not be persisted as pre-fill text for the next visit.
           load({ lat: pos.coords.latitude, lon: pos.coords.longitude });
         },
         function (err) {
+          if (seq !== reqSeq) return;
           locateBtn.disabled = false;
           mainStatus.hide();
           geoStatus(err && err.code === 1

@@ -77,8 +77,11 @@ window.LabelCore = (function () {
 
   // Coverage-penalized composite confidence: average the scored tiers, cap one
   // tier above the weakest, drop a tier when ≥2 dimensions are missing (≤⅓ → Low).
-  function compositeConfidence(data) {
-    var conf = data.confidence || {}, dims = data.dimensions || [];
+  // `kind` limits it to what one headline grade is built from; resilience feeds both.
+  function compositeConfidence(data, kind) {
+    var conf = data.confidence || {}, dims = (data.dimensions || []).filter(function (d) {
+      return !kind || d.kind === kind || d.key === "resilience";
+    });
     var nTotal = dims.length, nScored = 0, ranks = [];
     dims.forEach(function (d) {
       if (typeof d.score === "number") {
@@ -264,6 +267,7 @@ window.LabelCore = (function () {
       }
       var rank = rankText(d, data);
       if (rank) notes.push(esc(rank));
+      if (d.key === "resilience") notes.push("Counts toward both Building and Site");
       var g = gradeOf(d);
       // Score and grade, not "48.5 / C" — a slash between them reads as a
       // fraction ("48.5 out of C"). The chip is the same badge the composite
@@ -295,7 +299,7 @@ window.LabelCore = (function () {
   var GROUP_LABEL = {
     construction: "The building itself",
     location: "The site &amp; environment",
-    context: "Neighborhood context (not graded)"
+    context: "Neighborhood context <span>Not counted in Building or Site; included in Overall</span>"
   };
   var GROUP_ORDER = ["construction", "location", "context"];
   function dimRows(dims, data) {
@@ -311,7 +315,7 @@ window.LabelCore = (function () {
     var grouped = groups.length > 1 && groups.every(function (k) { return !!GROUP_LABEL[k]; });
     return groups.map(function (k) {
       var rows = byKind[k].map(function (d) { return dimRow(d, data); }).join("");
-      return (grouped ? '<div class="dim-group">' + GROUP_LABEL[k] + '</div>' : "") + rows;
+      return (grouped ? '<h3 class="dim-group">' + GROUP_LABEL[k] + '</h3>' : "") + rows;
     }).join("");
   }
 
@@ -322,18 +326,26 @@ window.LabelCore = (function () {
   function compositeConfLine(data) {
     var cc = compositeConfidence(data);
     if (!cc) return { html: "", cc: null };
-    var ci = confInfo(cc.tier);
+    // Per grade, not one overall tier: well-sourced site data was vouching for a
+    // building made of typical defaults.
+    var tiers = [["Building", "construction"], ["Site", "location"]].map(function (g) {
+      var c = compositeConfidence(data, g[1]);
+      return c && { name: g[0], tier: c.tier, info: confInfo(c.tier) };
+    }).filter(Boolean);
     var missing = (data.dimensions || []).filter(function (d) { return d.score == null; })
       .map(function (d) { return d.label; });
-    var ccLbl = ci.label + " data quality overall. " + (data.confidence_legend || "");
+    var ccLbl = "Data quality: " + tiers.map(function (t) { return t.name + " " + t.info.label; }).join(", ")
+      + ". " + (data.confidence_legend || "");
     var html = '<div class="composite-conf">'
       + '<div class="cc-avg">The average of the ' + cc.nScored + ' dimension'
       + (cc.nScored === 1 ? "" : "s") + ' we could score'
       + (cc.nTotal !== cc.nScored ? ' here, out of ' + cc.nTotal : "") + '.'
       + (missing.length ? ' Not scored: ' + esc(missing.join(", ")) + '.' : "") + '</div>'
       + '<div class="cc-conf tip" tabindex="0" aria-label="' + esc(ccLbl) + '" data-tip="' + esc(data.confidence_legend || "") + '">'
-      + '<span class="conf-dot conf-' + cc.tier + '" aria-hidden="true">' + ci.glyph + '</span> '
-      + esc(ci.label) + ' data quality overall</div></div>';
+      + 'Data quality: ' + tiers.map(function (t) {
+          return '<span class="cc-tier">' + t.name + ' <span class="conf-dot conf-' + t.tier + '" aria-hidden="true">' + t.info.glyph + '</span> '
+            + esc(t.info.label) + '</span>';
+        }).join(" &middot; ") + '</div></div>';
     return { html: html, cc: cc };
   }
 
@@ -541,7 +553,7 @@ window.LabelCore = (function () {
     }
 
     var html = '<div class="label-card"><div class="label-head"><div>'
-      + '<div class="label-title">' + esc(heading) + '</div>'
+      + '<h2 class="label-title">' + esc(heading) + '</h2>'
       + (metaParts.length ? '<div class="meta">' + metaParts.join(" &middot; ") + '</div>' : "")
       + (subline ? '<div class="build-line">' + subline + '</div>' : '')
       + (structLine ? '<div class="build-line">' + structLine + '</div>' : '')

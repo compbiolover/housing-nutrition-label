@@ -33,7 +33,9 @@ a:hover { text-decoration: underline; }
 /* A visible keyboard focus ring for every interactive element. Several custom
    controls (nav links, buttons, the hamburger) otherwise showed no focus state. */
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
-nav ul a:focus-visible, .hamburger:focus-visible, nav .logo:focus-visible { outline-color: #fff; }
+nav ul a:focus-visible, .hamburger:focus-visible, nav .logo:focus-visible,
+footer a:focus-visible { outline-color: #fff; }
+::placeholder { color: var(--muted); opacity: 1; }
 /* Skip-to-content link: off-screen until focused, so keyboard/screen-reader users
    can jump past the nav on every page. */
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 200;

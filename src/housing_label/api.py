@@ -123,6 +123,7 @@ from housing_label.config import (
     HEADERS, PHOTON_URL, GEOAPIFY_URL, GEOAPIFY_API_KEY,
     GOOGLE_PLACES_AUTOCOMPLETE_URL, GOOGLE_PLACES_DETAILS_URL, GOOGLE_PLACES_API_KEY,
 )
+from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR, REFERENCE_YEAR
 from housing_label.legal import DISCLAIMER
 from housing_label.simulate.house import (
     build_label_parts, label_payload, density_comparison, timeline_comparison,
@@ -156,7 +157,7 @@ def _validate(name: str, value: str | None) -> None:
 
 def _validate_request(*, address, lat, lon, preset, construction, foundation,
                       condition, flood_zone, bldg_material, stories, upgrades,
-                      water_source=None, sewer=None, lot_context=None):
+                      water_source=None, sewer=None, lot_context=None, year_built=None):
     """Shared input validation for /label and /density (identical rules).
 
     Returns ``(bldg_material, upgrade_list)`` — the normalized material and the
@@ -175,6 +176,11 @@ def _validate_request(*, address, lat, lon, preset, construction, foundation,
             raise HTTPException(400, "bldg_material must be one of: wood, masonry, concrete, steel")
     if stories is not None and stories < 1:
         raise HTTPException(400, "stories must be a positive integer")
+    # Out of range, durability would drop the year and score on condition alone:
+    # year 3000 turned an F into an A.
+    if year_built is not None and not EARLIEST_PLAUSIBLE_YEAR <= year_built <= REFERENCE_YEAR:
+        raise HTTPException(
+            400, f"year_built must be from {EARLIEST_PLAUSIBLE_YEAR} to {REFERENCE_YEAR}")
 
     # Deduplicate + sort once: a repeated flag (e.g. upgrades=solar,solar) must not
     # double-count in the elevation check below, nor split the cache into distinct
@@ -1223,7 +1229,8 @@ def label(
         address=address, lat=lat, lon=lon, preset=preset, construction=construction,
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
-        water_source=water_source, sewer=sewer, lot_context=lot_context)
+        water_source=water_source, sewer=sewer, lot_context=lot_context,
+        year_built=year_built)
 
     # Geocoder-sourced non-residential screen: the picked suggestion was a
     # positively non-residential POI (stadium, office, store — classified from OSM
@@ -1800,7 +1807,8 @@ def density(
         address=address, lat=lat, lon=lon, preset=preset, construction=construction,
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
-        water_source=water_source, sewer=sewer, lot_context=lot_context)
+        water_source=water_source, sewer=sewer, lot_context=lot_context,
+        year_built=year_built)
 
     unit_counts = None
     if units:
@@ -1904,7 +1912,8 @@ def timeline(
         address=address, lat=lat, lon=lon, preset=preset, construction=construction,
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
-        water_source=water_source, sewer=sewer, lot_context=lot_context)
+        water_source=water_source, sewer=sewer, lot_context=lot_context,
+        year_built=year_built)
 
     year_list = None
     if years:

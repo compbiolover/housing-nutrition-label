@@ -280,6 +280,20 @@ def test_composite_confidence_follows_the_web_renderers_rules():
     assert cc([], []) is None
 
 
+def test_data_quality_is_reported_per_headline_grade():
+    """One overall tier let well-sourced site data vouch for a building made of
+    typical defaults."""
+    payload = {"dimensions": [{"key": "energy", "kind": "construction", "score": 1},
+                              {"key": "resilience", "kind": "location", "score": 1},
+                              {"key": "noise", "kind": "location", "score": 1},
+                              {"key": "health", "kind": "context", "score": 1}],
+               "confidence": {"energy": "low", "resilience": "high", "noise": "high",
+                              "health": "low"}}
+    out = []
+    label_svg._confidence_line(out, payload, 0)
+    assert "Data quality: Building Moderate, Site High." in out[0]
+
+
 def test_wrapping_never_overflows_and_never_drops_text_silently():
     """There is no font to measure against (see the module docstring), so the
     estimate has to be the conservative side of every real system font — and text
@@ -346,11 +360,13 @@ def test_the_download_name_survives_every_filesystem():
 def test_the_frontend_asks_for_the_sheet_the_way_the_label_was_scored():
     """A saved sheet that dropped the reader's refinements would disagree with
     the label on screen — same address, different numbers, and no way to tell
-    which is which once it is on paper. The button reuses the label's own query
-    builder; this fails if that wiring is cut."""
+    which is which once it is on paper. The button reuses the query the label was
+    scored with, not edits still waiting in the panel; this fails if that wiring
+    is cut."""
     form = (_ROOT / "docs" / "label-form.js").read_text(encoding="utf-8")
     assert "/label.svg?" in form
-    assert "buildDetectedParams().query" in form.split("function sheetQuery")[1][:400]
+    assert "return scoredQuery()" in form.split("function sheetQuery")[1][:400]
+    assert "state.scored ? state.scored.query" in form.split("function scoredQuery")[1][:200]
 
 
 def test_the_export_buttons_wait_for_a_label_before_offering_one():

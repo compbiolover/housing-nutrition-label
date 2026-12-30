@@ -16,7 +16,7 @@
 .label-card .composite-cap { font-size: 0.95rem; color: var(--navy); font-weight: 700; }
 .label-card .composite-num { font-size: 1.15rem; font-weight: 800; color: var(--navy); line-height: 1.2; }
 .label-card .of100 { font-size: 0.9rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.label-card .label-title { font-weight: 700; color: var(--navy); }
+.label-card .label-title { font-size: inherit; line-height: inherit; margin: 0; font-weight: 700; color: var(--navy); }
 .label-card .grade-lg { flex: 0 0 auto; width: 36px; height: 36px; line-height: 36px; text-align: center;
   border-radius: var(--radius); color: #fff; font-weight: 800; font-size: 1.15rem; }
 .label-card .build-line { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
@@ -31,10 +31,10 @@
    is part of the thing that gets screenshotted rather than page furniture the
    screenshot crops off. A rule separates it from the numbers: it is a statement
    about the label, not another line of it. Not italic — the confidence legend
-   above it already owns that voice, and fine print set in italic at 0.72rem is
+   above it already owns that voice, and fine print set in italic at this size is
    the shape readers have learned to skip. */
 .label-legal { margin: 1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--border);
-  font-size: 0.72rem; line-height: 1.5; color: var(--muted); }
+  font-size: 0.75rem; line-height: 1.5; color: var(--muted); }
 
 
 /* ── The two headline axes ───────────────────────────────────────────────────*/
@@ -79,14 +79,15 @@
 /* ●/◐/○ differ by a few pixels of ink at this size, so the tier is carried by
    its word (rendered beside the glyph) plus weight/value here — never by the
    glyph alone, and never by hue, which belongs to the grade. */
-.conf-dot { font-size: 0.95em; }
+.conf-dot { font-size: 1em; }
+.cc-tier { white-space: nowrap; }
 .conf-dot.conf-high { color: var(--text); }
 .conf-dot.conf-moderate { color: var(--muted); }
 .conf-dot.conf-low { color: var(--muted); opacity: 0.65; }
 .composite-conf { font-size: 0.8rem; color: var(--muted); margin: 0.15rem 0 0; }
 .composite-conf .cc-avg { margin-bottom: 0.15rem; }
 .composite-conf .cc-conf { display: inline-block; cursor: help; }
-.conf-legend { font-size: 0.72rem; color: var(--muted); margin-top: 0.75rem; font-style: italic; }
+.conf-legend { font-size: 0.75rem; color: var(--muted); margin-top: 0.75rem; font-style: italic; }
 
 /* Accessible tooltip. Native `title` only appears on mouse hover; this bubble also
    shows on keyboard focus (the trigger carries tabindex + aria-label). Touch users
@@ -148,10 +149,10 @@
   margin-top: 0.3rem; font-size: 0.75rem; color: var(--muted); }
 .dim-notes { min-width: 0; }
 /* Section headings over the rows: is the problem the house, or the block? */
-.dim-group { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.07em;
+.dim-group { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em;
   font-weight: 700; color: var(--navy); margin: 1.1rem 0 0.2rem;
   padding-top: 0.6rem; border-top: 1px solid var(--border); }
-.dim-group:first-of-type { margin-top: 0.6rem; }
+.dim-group span { display: block; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .scale-note { font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0; max-width: 54ch; }
 .scale-note strong { color: var(--navy); }
 .dim-hint { font-size: 0.8rem; color: var(--muted); margin: 0.75rem 0 0; }
@@ -176,10 +177,10 @@
 /* ── Lifetime "cost over a mortgage" strip ──────────────────────────────────*/
 .cost-strip { border-top: 2px solid var(--border); border-bottom: 2px solid var(--border);
   padding: 0.7rem 0; margin: 0.75rem 0; }
-.cost-cap { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.cost-cap { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .cost-delta { font-size: 1.3rem; font-weight: 800; color: var(--navy); line-height: 1.15; }
-.cost-delta .cheaper { color: #16a34a; }
-.cost-delta .pricier { color: #dc2626; }
+.cost-delta .cheaper { color: #166534; }
+.cost-delta .pricier { color: #b91c1c; }
 .cost-band, .cost-vs, .cost-note { font-size: 0.78rem; color: var(--muted); }
 /* The referent sits with the number, not three lines under it. */
 .cost-vs { margin-top: 0.1rem; color: var(--text); font-size: 0.85rem; }
@@ -188,8 +189,8 @@
 .cost-energy strong { color: var(--navy); }
 /* Density-dividend line for multi-unit buildings (vs. a detached house). */
 .cost-secondary { font-size: 0.92rem; font-weight: 700; color: var(--navy); margin-top: 0.35rem; }
-.cost-secondary .cheaper { color: #16a34a; }
-.cost-secondary .pricier { color: #dc2626; }
+.cost-secondary .cheaper { color: #166534; }
+.cost-secondary .pricier { color: #b91c1c; }
 
 /* ── Mode toggle + compare (A/B) + profile picker (Label page) ──────────────*/
 /* A heading over the group, so the buttons read as the answer to one question
@@ -244,7 +245,7 @@
   color: var(--muted); flex: 1 1 140px; }
 .addr-fields input, .addr-fields select { font: inherit; padding: 0.45rem 0.6rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); }
-.field-tag { font-size: 0.68rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 999px;
+.field-tag { font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 999px;
   vertical-align: middle; white-space: nowrap; }
 .field-tag.confirmed { background: #dcfce7; color: #166534; }
 /* Observed sits between "you edited" and "estimated": teal reads as its own kind
@@ -254,6 +255,18 @@
 .field-tag.estimated { background: #e0e7ff; color: #3730a3; }
 .field-tag.assumed   { background: #f1f5f9; color: #475569; }
 .refine-count { font-weight: 500; font-size: 0.82rem; color: var(--muted); }
+.field-err { color: #b91c1c; }
+.field-err[hidden], .lf-pending[hidden] { display: none; }
+/* Sticks to the bottom of the screen while the panel is open, so the button that
+   applies an edit is in view next to any field. */
+.lf-pending { position: sticky; bottom: 0; z-index: 10; max-width: 640px; margin: 0 auto 1rem;
+  padding: 0.7rem 0.9rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
+  font-size: 0.85rem; color: var(--text); background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.lf-pending-n { flex: 1 1 14rem; text-align: left; }
+.lf-apply { font: inherit; font-weight: 600; padding: 0.6rem 1.2rem; border: none;
+  border-radius: var(--radius); background: var(--cta); color: #fff; cursor: pointer; }
+.lf-apply[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 .addr-upgrades { border: 1px solid var(--border); border-radius: var(--radius);
   padding: 0.6rem 0.9rem; margin: 0.4rem 0; display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.35rem; }
@@ -265,9 +278,9 @@
 .delta-table { max-width: 640px; margin: 1.25rem auto 0; border-collapse: collapse; width: 100%; font-size: 0.85rem; }
 .delta-table th, .delta-table td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border); text-align: right; }
 .delta-table th:first-child, .delta-table td:first-child { text-align: left; }
-.delta-table thead th { color: var(--navy); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
-.delta-table .up { color: #16a34a; font-weight: 700; }
-.delta-table .down { color: #dc2626; font-weight: 700; }
+.delta-table thead th { color: var(--navy); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.delta-table .up { color: #166534; font-weight: 700; }
+.delta-table .down { color: #b91c1c; font-weight: 700; }
 .delta-table .flat { color: var(--muted); }
 
 /* ── Trajectory tables (the "Over time" view) ───────────────────────────────*/
@@ -276,7 +289,7 @@
    "this option wins", and that difference is carried by the words beside them
    (LabelCore.trajDir), not by the palette. */
 .traj-table { margin-top: 1.5rem; }
-.traj-table thead th small { display: block; font-weight: 400; text-transform: none;
+.traj-table thead th small { display: block; font-size: 0.75rem; font-weight: 400; text-transform: none;
   letter-spacing: 0; color: var(--muted); }
 .traj-table tbody tr:last-child td { border-bottom: none; }
 .traj-caveat, .traj-src { max-width: 640px; margin: 0.4rem auto 0; text-align: left;
@@ -316,16 +329,18 @@
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 /* The loading state is now the .lf-loading panel below (spinner + skeleton);
    .error stays the shared failure state for every page. */
-.error { text-align: center; color: var(--red); padding: 2rem; }
+.error { text-align: center; color: #b91c1c; padding: 2rem; }
 
 @media (prefers-color-scheme: dark) {
   .label-card { border-color: #475569; }
   .label-card .composite-num, .label-card .label-title, .label-card .build-line strong,
-  .cost-delta, .cost-secondary, .cost-energy strong, .dim-group, .dim-hint strong,
+  .cost-delta, .cost-secondary, .cost-energy strong, .dim-group, .dim-hint strong, .scale-note strong,
   .delta-table thead th, .picker label { color: #e2e8f0; }
   .cost-delta .cheaper, .cost-secondary .cheaper, .delta-table .up { color: #4ade80; }
   .cost-delta .pricier, .cost-secondary .pricier, .delta-table .down { color: #f87171; }
   .addr-suggest li.active, .addr-suggest li:hover { background: #334155; }
+  .error { color: #f87171; }
+  .field-err { color: #f87171; }
   .conf-dot.conf-high { color: #e2e8f0; }
   .field-tag.confirmed { background: #14532d; color: #bbf7d0; }
   .field-tag.observed  { background: #134e4a; color: #99f6e4; }
@@ -368,9 +383,9 @@
    button in the middle of styled prose, which reads as broken rather than as an
    offer. Same quiet outline as the form's secondary actions, because it is the
    same kind of action. */
-.label-notice .reset, .lf-status-actions .reset { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--border);
+.label-notice .reset, .lf-status-actions .reset, .lf-pending .reset { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--border);
   border-radius: var(--radius); background: var(--card); color: var(--text); cursor: pointer; }
-.label-notice .reset:hover, .lf-status-actions .reset:hover { border-color: var(--navy); }
+.label-notice .reset:hover, .lf-status-actions .reset:hover, .lf-pending .reset:hover { border-color: var(--navy); }
 
 .label-privacy { max-width: 640px; margin: -0.5rem auto 1rem; color: var(--muted); font-size: 0.8rem; text-align: center; text-wrap: balance; }
 .label-privacy.err { color: #b91c1c; }
