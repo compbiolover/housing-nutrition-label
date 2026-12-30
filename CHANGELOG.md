@@ -9,6 +9,13 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.21](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.20...v0.2.21) (2026-12-30)
+
+
+### Bug Fixes
+
+* refuse impossible values, score edits together, and clarify data quality ([#346](https://github.com/compbiolover/housing-nutrition-label/issues/346)) ([c0a750f](https://github.com/compbiolover/housing-nutrition-label/commit/c0a750f4755b212163b57192164508fb8a186e16))
+
 ## [0.2.20](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.19...v0.2.20) (2026-12-30)
 
 
