@@ -38,6 +38,7 @@ dist/
 # Auth / credential files
 *.txt
 !requirements-api.txt
+!docs/robots.txt
 *.pdf
 Your Walk Score API Key.pdf
 

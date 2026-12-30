@@ -22,7 +22,10 @@
 window.AddrSuggest = (function () {
   "use strict";
 
-  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
+  // Quotes too: callers also put the result inside attributes.
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
+  }
 
   function attach(opts) {
     var input = opts.input;
@@ -31,8 +34,7 @@ window.AddrSuggest = (function () {
     var onPick = typeof opts.onPick === "function" ? opts.onPick : function () {};
     var minChars = opts.minChars || 3;
     var idPrefix = opts.idPrefix || ((box.id || "addr") + "-opt-");
-    // The element carrying aria-expanded (the combobox wrapper), if present.
-    var wrap = (input.closest && input.closest('[aria-haspopup="listbox"], .addr-ac')) || null;
+    var wrap = input.closest(".addr-ac");   // shows the busy spinner
 
     var picked = null;   // chosen suggestion; cleared on edit. Google results carry a
                          // {label, place_id} (coords resolved on pick via /place);
@@ -44,7 +46,7 @@ window.AddrSuggest = (function () {
     var session = null;  // Google session token: bundles a typeahead's autocomplete
                          // calls + its one /place lookup into one billed session.
 
-    function setExpanded(v) { if (wrap) wrap.setAttribute("aria-expanded", v ? "true" : "false"); }
+    function setExpanded(v) { input.setAttribute("aria-expanded", v ? "true" : "false"); }
     // Typing is the first half of a search, and it hits the network too. A small
     // spinner in the field (styled in label-core.css) says the suggestions are on
     // their way instead of leaving the box looking inert.

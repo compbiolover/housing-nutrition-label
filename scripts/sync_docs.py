@@ -22,6 +22,8 @@ Single sources of truth
   ``BONUS_*`` upgrade multipliers, ``BONUS_FLAGS``, and ``PRESETS``.
 * ``score.resilience`` — the continuous year-built code-era / fire-age anchors.
 
+It also writes the site menu (``scripts/_site_nav.py``) into every hand-written page.
+
 The *qualitative* prose (a dimension's "Measures" blurb, a wall type's notes,
 etc.) is curated here alongside the constant it annotates, keyed so that adding
 a new dimension / wall / upgrade / preset to the code raises a ``KeyError`` until
@@ -44,6 +46,7 @@ With neither flag it prints every generated block to stdout (a dry run).
 from __future__ import annotations
 
 import argparse
+import functools
 import pathlib
 import re
 import sys
@@ -75,6 +78,7 @@ from housing_label.score.resilience import (  # noqa: E402
     CODE_ERA_ANCHOR_YEARS, CODE_ERA_ANCHOR_FACTORS,
     FIRE_AGE_ANCHOR_YEARS, FIRE_AGE_ANCHOR_FACTORS,
 )
+from scripts._site_nav import nav_html  # noqa: E402
 
 REFERENCE = _ROOT / "docs" / "reference.html"
 SETUP = _ROOT / "docs" / "setup.html"
@@ -697,6 +701,10 @@ REGIONS = [
     ("setup-presets", SETUP, gen_setup_presets),
     ("setup-feature-flags", SETUP, gen_setup_feature_flags),
 ]
+# The menu on every page but the two whose own generators write the whole file.
+REGIONS += [("site-nav", path, functools.partial(nav_html, path.name))
+            for path in sorted((_ROOT / "docs").glob("*.html"))
+            if path.name not in ("accuracy.html", "coverage.html")]
 
 
 def _begin(rid: str) -> str:

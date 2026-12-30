@@ -5,11 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Housing Nutrition Label: see what&rsquo;s inside a home before you buy</title>
   <meta name="description" content="A free nutrition label for any US home. Separate grades for the building and the site, from public data.">
+  <link rel="canonical" href="https://housinglabel.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Housing Nutrition Label">
+  <meta property="og:title" content="Housing Nutrition Label: see what&rsquo;s inside a home before you buy">
+  <meta property="og:description" content="A free nutrition label for any US home. Separate grades for the building and the site, from public data.">
+  <meta property="og:image" content="https://housinglabel.dev/img/share.png">
+  <meta property="og:image:alt" content="A row of colorful houses under the words Housing Nutrition Label.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
   <!-- --navy, the same as the home-screen icon tile. -->
   <meta name="theme-color" content="#1d3461">
+  <link rel="preconnect" href="https://housing-nutrition-label.onrender.com" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="label-core.css">
   <!-- Default scoring API for the address search (override per-visit with ?api=...). -->
@@ -113,6 +122,7 @@
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to content</a>
+<!-- BEGIN AUTOGEN:site-nav (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
 <nav aria-label="Main">
   <a href="index.html" class="logo">HousingLabel.dev</a>
   <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
@@ -127,6 +137,9 @@
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
+<!-- END AUTOGEN:site-nav -->
 <main id="main">
 
 <!-- The sample is a real /label response for Midtown Memphis rendered by label-core.js and
@@ -153,9 +166,9 @@
     <form class="label-addr-form" id="find" action="label.html" method="get">
       <label class="lf-addr-label" for="addr">Home address</label>
       <div class="addr-primary">
-        <div class="addr-ac" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-owns="addr-list">
-          <input type="text" id="addr" name="address" required autocomplete="off" role="textbox" aria-autocomplete="list" aria-controls="addr-list" aria-activedescendant="" placeholder="111 S Grand Ave, Los Angeles">
-          <ul class="addr-suggest" id="addr-list" role="listbox" hidden></ul>
+        <div class="addr-ac">
+          <input type="text" id="addr" name="address" required autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="addr-list" aria-activedescendant="" placeholder="111 S Grand Ave, Los Angeles">
+          <ul class="addr-suggest" id="addr-list" role="listbox" aria-label="Suggested addresses" hidden></ul>
         </div>
         <button type="submit" class="go">Score it</button>
       </div>

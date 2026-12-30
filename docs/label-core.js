@@ -45,7 +45,10 @@ window.LabelCore = (function () {
     flood_vents: "flood vents", radon_mitigation: "radon mitigation"
   };
 
-  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
+  // Quotes too: callers also put the result inside attributes.
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
+  }
 
   // ── Plain-language "what this row measures" (one sentence per dimension) ────
   // Static editorial copy (the numbers behind each score come from the API's

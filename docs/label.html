@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Score a Home &middot; Housing Nutrition Label</title>
+  <meta name="description" content="Enter a U.S. home address to see two grades, one for the building and one for its site, and the thirteen scores behind them.">
+  <!-- One page to a search engine, whatever address the link carries. No og:url: that would tell apps to drop the address. -->
+  <link rel="canonical" href="https://housinglabel.dev/label.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Housing Nutrition Label">
+  <meta property="og:title" content="Score a Home &middot; Housing Nutrition Label">
+  <meta property="og:description" content="Enter a U.S. home address to see two grades, one for the building and one for its site, and the thirteen scores behind them.">
+  <meta property="og:image" content="https://housinglabel.dev/img/share.png">
+  <meta property="og:image:alt" content="A row of colorful houses under the words Housing Nutrition Label.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
@@ -11,6 +21,7 @@
   <meta name="theme-color" content="#1d3461">
   <!-- Default scoring API for this page (override per-visit with ?api=...). -->
   <script>window.HOUSING_LABEL_API = "https://housing-nutrition-label.onrender.com"</script>
+  <link rel="preconnect" href="https://housing-nutrition-label.onrender.com" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="label-core.css">
   <style>
@@ -26,6 +37,8 @@
     #main { --label: 33rem; display: grid; background: var(--map);
       grid-template: auto auto repeat(20, auto) 1fr / minmax(0, 1fr) var(--label); }
     #score-widget, .lf-app { display: contents; }
+    /* Until label-form.js fills it, hold a screen's height so nothing below is seen to jump. */
+    #score-widget:empty { display: block; min-height: 100vh; }
     #main > *, #score-widget > *, .lf-app > * { grid-column: 1; margin-inline: 1.5rem 2rem !important; max-width: none !important; min-width: 0; }
     #main > .sky, #score-widget > .lf-form { grid-column: 1 / -1; margin-inline: 0 !important; padding-right: calc(var(--label) + 5px); }
     #main > .sky { grid-row: 1; scroll-margin-top: 3.75rem; }
@@ -149,6 +162,7 @@
       .river { height: 4rem; }
     }
     @media (max-width: 480px) { .lf-form .addr-primary { gap: 0.6rem; } }
+    @media (max-width: 400px) { .context > div { grid-template-columns: minmax(0, 1fr); } .context .street { width: 10rem; } }
     @media (prefers-color-scheme: dark) { .lf-app > :is(.label-card, .label-blank) { outline-color: #0c1634; } }
     @media print {
       #main { display: block; background: none; }
@@ -159,6 +173,7 @@
 </head>
 <body class="predawn">
 <a href="#main" class="skip-link">Skip to content</a>
+<!-- BEGIN AUTOGEN:site-nav (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
 <nav aria-label="Main">
   <a href="index.html" class="logo">HousingLabel.dev</a>
   <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
@@ -173,6 +188,9 @@
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
+<!-- END AUTOGEN:site-nav -->
 <main id="main">
 
 <header class="sky"><div class="sky-in">

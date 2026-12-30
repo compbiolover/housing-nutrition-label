@@ -2,6 +2,15 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accuracy &mdash; Housing Nutrition Label</title>
+<meta name="description" content="How close the label’s modeled building details come to what county assessors recorded, measured on real homes.">
+<link rel="canonical" href="https://housinglabel.dev/accuracy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Housing Nutrition Label">
+<meta property="og:title" content="Accuracy &mdash; Housing Nutrition Label">
+<meta property="og:description" content="How close the label’s modeled building details come to what county assessors recorded, measured on real homes.">
+<meta property="og:image" content="https://housinglabel.dev/img/share.png">
+<meta property="og:image:alt" content="A row of colorful houses under the words Housing Nutrition Label.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
@@ -24,6 +33,8 @@
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
+<!-- Fetches a page when its link is hovered or pressed, so it opens at once. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
 <main id="main">
 <header class="sky masthead"><h1>How accurate is the label?</h1></header>
 <div class="report">
@@ -78,7 +89,7 @@ record-keeping, different sample.</p>
 <tr><td><a href="#ut">Utah</a></td><td>164 of 200</td><td>75.3%</td><td>0</td><td>3.7% &rarr; 86.0%</td><td>47.0% &rarr; 8.5%</td><td>adapter&rsquo;s own read</td></tr>
 <tr><td><a href="#va">Virginia — Chesterfield County and the City of Richmond</a></td><td>190 of 200</td><td>82.3%</td><td>0</td><td>1.6% &rarr; 85.8%</td><td>48.4% &rarr; 8.9%</td><td>adapter&rsquo;s own read</td></tr>
 </tbody></table></div>
-<p style="color:var(--muted);font-size:0.85rem;"><em>Building grade differs</em> is the
+<p class="footnote"><em>Building grade differs</em> is the
 share of homes whose building letter, as a reader would see it, is not the letter
 the reference record gives &mdash; lower is better. A home drawn but not scored
 (no address, no year built, or not readable even at its own parcel) is outside
@@ -128,7 +139,7 @@ than collapsing into one median: within &plusmn;5 years 23.9% of the time at bas
 <tr><td>building_axis</td><td>27.9%</td><td>7.1%</td><td>297</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 76.7% of the sample. 95% confidence interval 71.6&ndash;81.1% for the draw, and 75.3&ndash;79.0% observed across 3 scorings of these same rows. The second range is not sampling error: it is the same addresses scored again. Every upstream failure here fails open, so a portal having a bad minute is indistinguishable from a county with no record, and it removes rows from the numerator silently.
 Drawn uniform random offsets without replacement, seed 20260827 &middot; Benchmark digest
 7499209a5504c300.</p>
@@ -171,7 +182,7 @@ than collapsing into one median: within &plusmn;5 years 16.9% of the time at bas
 <tr><td>building_axis</td><td>56.4%</td><td>8.2%</td><td>195</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 83.8% of the sample. 95% confidence interval 78.1&ndash;88.3% for the draw, and 73.2&ndash;84.8% observed across 3 scorings of these same rows. The second range is not sampling error: it is the same addresses scored again. Every upstream failure here fails open, so a portal having a bad minute is indistinguishable from a county with no record, and it removes rows from the numerator silently.
 Drawn uniform random offsets without replacement, seed 20260827 &middot; Benchmark digest
 8a8d008b3dffaa70.</p>
@@ -214,7 +225,7 @@ than collapsing into one median: within &plusmn;5 years 12.8% of the time at bas
 <tr><td>building_axis</td><td>65.8%</td><td>19.8%</td><td>187</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 97.4% of the sample. 95% confidence interval 94.0&ndash;98.9% for the draw, and 95.8&ndash;97.9% observed across 3 scorings of these same rows. The second range is not sampling error: it is the same addresses scored again. Every upstream failure here fails open, so a portal having a bad minute is indistinguishable from a county with no record, and it removes rows from the numerator silently.
 Drawn uniform random offsets without replacement, seed 20260827 &middot; Benchmark digest
 d00857703ef166cb.</p>
@@ -257,7 +268,7 @@ than collapsing into one median: within &plusmn;5 years 24.3% of the time at bas
 <tr><td>building_axis</td><td>40.7%</td><td>9.5%</td><td>189</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 81.2% of the sample. 95% confidence interval 75.0&ndash;86.1% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 6f3447cdb24a07b2.</p>
@@ -300,7 +311,7 @@ than collapsing into one median: within &plusmn;5 years 41.2% of the time at bas
 <tr><td>building_axis</td><td>36.3%</td><td>3.3%</td><td>182</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 89.7% of the sample. 95% confidence interval 84.5&ndash;93.3% for the draw, and 83.8&ndash;90.8% observed across 3 scorings of these same rows. The second range is not sampling error: it is the same addresses scored again. Every upstream failure here fails open, so a portal having a bad minute is indistinguishable from a county with no record, and it removes rows from the numerator silently.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 a2d67083da00a94e.</p>
@@ -343,7 +354,7 @@ than collapsing into one median: within &plusmn;5 years 38.9% of the time at bas
 <tr><td>building_axis</td><td>38.9%</td><td>3.2%</td><td>190</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 87.2% of the sample. 95% confidence interval 81.8&ndash;91.2% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 0a5020fe2746aa04.</p>
@@ -386,7 +397,7 @@ than collapsing into one median: within &plusmn;5 years 22.0% of the time at bas
 <tr><td>building_axis</td><td>55.4%</td><td>17.9%</td><td>168</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 70.2% of the sample. 95% confidence interval 62.9&ndash;76.5% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 d468b944d878dc8d.</p>
@@ -429,7 +440,7 @@ than collapsing into one median: within &plusmn;5 years 37.9% of the time at bas
 <tr><td>building_axis</td><td>32.5%</td><td>8.9%</td><td>169</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 64.0% of the sample. 95% confidence interval 56.8&ndash;70.7% for the draw, and 63.5&ndash;67.4% observed across 3 scorings of these same rows. The second range is not sampling error: it is the same addresses scored again. Every upstream failure here fails open, so a portal having a bad minute is indistinguishable from a county with no record, and it removes rows from the numerator silently.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 5dfa68716babe58d.</p>
@@ -472,7 +483,7 @@ than collapsing into one median: within &plusmn;5 years 39.2% of the time at bas
 <tr><td>building_axis</td><td>43.0%</td><td>10.1%</td><td>158</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 77.0% of the sample. 95% confidence interval 70.0&ndash;82.7% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 5bdcf0e953aa4094.</p>
@@ -515,7 +526,7 @@ than collapsing into one median: within &plusmn;5 years 20.3% of the time at bas
 <tr><td>building_axis</td><td>39.6%</td><td>4.6%</td><td>197</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 88.5% of the sample. 95% confidence interval 83.3&ndash;92.2% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 74155c508179c40f.</p>
@@ -558,7 +569,7 @@ than collapsing into one median: within &plusmn;5 years 31.2% of the time at bas
 <tr><td>building_axis</td><td>39.3%</td><td>3.5%</td><td>173</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 89.3% of the sample. 95% confidence interval 83.9&ndash;93.1% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 d84e909022ec0162.</p>
@@ -601,7 +612,7 @@ than collapsing into one median: within &plusmn;5 years 34.9% of the time at bas
 <tr><td>building_axis</td><td>53.1%</td><td>12.0%</td><td>192</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 78.4% of the sample. 95% confidence interval 72.2&ndash;83.5% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 56262715d4ffdbcb.</p>
@@ -644,7 +655,7 @@ than collapsing into one median: within &plusmn;5 years 17.3% of the time at bas
 <tr><td>building_axis</td><td>38.9%</td><td>8.1%</td><td>185</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 81.1% of the sample. 95% confidence interval 74.9&ndash;86.0% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 f5451867e57d7d62.</p>
@@ -687,7 +698,7 @@ than collapsing into one median: within &plusmn;5 years 35.8% of the time at bas
 <tr><td>building_axis</td><td>30.0%</td><td>5.3%</td><td>190</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 81.7% of the sample. 95% confidence interval 75.7&ndash;86.5% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 1c15796fa177c61c.</p>
@@ -730,7 +741,7 @@ than collapsing into one median: within &plusmn;5 years 32.1% of the time at bas
 <tr><td>building_axis</td><td>28.1%</td><td>5.1%</td><td>196</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 78.8% of the sample. 95% confidence interval 72.6&ndash;83.9% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 0dbff6323683458b.</p>
@@ -773,7 +784,7 @@ than collapsing into one median: within &plusmn;5 years 23.2% of the time at bas
 <tr><td>building_axis</td><td>43.1%</td><td>15.5%</td><td>181</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 75.1% of the sample. 95% confidence interval 68.4&ndash;80.8% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 db48887a520f76a2.</p>
@@ -816,7 +827,7 @@ than collapsing into one median: within &plusmn;5 years 16.7% of the time at bas
 <tr><td>building_axis</td><td>30.3%</td><td>0.5%</td><td>198</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 96.0% of the sample. 95% confidence interval 92.3&ndash;98.0% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 4d51eab983da5247.</p>
@@ -859,7 +870,7 @@ than collapsing into one median: within &plusmn;5 years 25.2% of the time at bas
 <tr><td>building_axis</td><td>44.3%</td><td>16.8%</td><td>131</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 66.7% of the sample. 95% confidence interval 58.4&ndash;74.0% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 bbefba603570d38b.</p>
@@ -902,7 +913,7 @@ than collapsing into one median: within &plusmn;5 years 29.7% of the time at bas
 <tr><td>building_axis</td><td>50.8%</td><td>13.5%</td><td>185</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 71.9% of the sample. 95% confidence interval 65.1&ndash;77.8% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 9a228b28d6c8750d.</p>
@@ -945,7 +956,7 @@ than collapsing into one median: within &plusmn;5 years 30.3% of the time at bas
 <tr><td>building_axis</td><td>36.2%</td><td>5.3%</td><td>188</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 83.5% of the sample. 95% confidence interval 77.6&ndash;88.1% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 4c21e8efc4ea296e.</p>
@@ -988,7 +999,7 @@ than collapsing into one median: within &plusmn;5 years 24.0% of the time at bas
 <tr><td>building_axis</td><td>54.7%</td><td>8.9%</td><td>192</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 76.5% of the sample. 95% confidence interval 70.2&ndash;81.8% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 cb84ec898190d71d.</p>
@@ -1031,7 +1042,7 @@ than collapsing into one median: within &plusmn;5 years 25.9% of the time at bas
 <tr><td>building_axis</td><td>35.0%</td><td>8.1%</td><td>197</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 84.9% of the sample. 95% confidence interval 79.3&ndash;89.2% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 6ea589ba92d5927e.</p>
@@ -1074,7 +1085,7 @@ than collapsing into one median: within &plusmn;5 years 26.3% of the time at bas
 <tr><td>building_axis</td><td>53.1%</td><td>4.5%</td><td>179</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 84.9% of the sample. 95% confidence interval 79.1&ndash;89.3% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 4aca9ee1ade9b26a.</p>
@@ -1117,7 +1128,7 @@ than collapsing into one median: within &plusmn;5 years 20.1% of the time at bas
 <tr><td>building_axis</td><td>22.8%</td><td>0.5%</td><td>184</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 97.8% of the sample. 95% confidence interval 94.5&ndash;99.2% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 38e0e2eccf21bdc5.</p>
@@ -1160,7 +1171,7 @@ than collapsing into one median: within &plusmn;5 years 35.3% of the time at bas
 <tr><td>building_axis</td><td>27.4%</td><td>1.6%</td><td>190</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 96.3% of the sample. 95% confidence interval 92.6&ndash;98.2% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 af02a75f72e38d5b.</p>
@@ -1203,7 +1214,7 @@ than collapsing into one median: within &plusmn;5 years 41.6% of the time at bas
 <tr><td>building_axis</td><td>29.5%</td><td>2.6%</td><td>190</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 82.7% of the sample. 95% confidence interval 76.9&ndash;87.4% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 6ae3b403b15f6be2.</p>
@@ -1246,7 +1257,7 @@ than collapsing into one median: within &plusmn;5 years 34.8% of the time at bas
 <tr><td>building_axis</td><td>47.0%</td><td>8.5%</td><td>164</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 75.3% of the sample. 95% confidence interval 68.6&ndash;80.9% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 8b522f5c6868a8d0.</p>
@@ -1289,7 +1300,7 @@ than collapsing into one median: within &plusmn;5 years 32.1% of the time at bas
 <tr><td>building_axis</td><td>48.4%</td><td>8.9%</td><td>190</td></tr>
 </tbody></table></div>
 
-<p style="color:var(--muted);font-size:0.85rem;">Assessor lookups resolved for
+<p class="footnote">Assessor lookups resolved for
 82.3% of the sample. 95% confidence interval 76.4&ndash;87.0% for the draw.
 Drawn uniform random offsets without replacement, seed 20261004 &middot; Benchmark digest
 0ed594fd7c535280.</p>
@@ -1360,10 +1371,10 @@ available reference, and on the rows with an incomplete record it understates th
 distance between the arms rather than overstating it.</li>
 </ul>
 
-<p style="color:var(--muted);font-size:0.85rem;margin-top:2rem;border-top:1px solid #cbd5e1;
+<p class="footnote" style="margin-top:2rem;border-top:1px solid #cbd5e1;
 padding-top:0.9rem;">Informational purposes only. This label is a modeled estimate built from public data. It is not an inspection, appraisal, survey, or insurance quote, and it is not legal, financial, insurance, engineering, or real estate advice. It describes what the model expects of a home like this one at this location; it cannot tell you the condition, safety, value, or insurability of any particular property. Verify anything you would act on with a qualified professional. Provided as is, without warranty.</p>
 
-<p style="color:var(--muted);font-size:0.85rem;">Generated
+<p class="footnote">Generated
 2026-10-05. Regenerate with
 <code>python scripts/measure_accuracy.py --jurisdiction &lt;name&gt;</code>; each
 run replaces only its own section.</p>

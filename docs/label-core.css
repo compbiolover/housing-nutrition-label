@@ -99,7 +99,7 @@
   content: attr(data-tip);
   position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
   width: max-content; max-width: 240px; white-space: normal; text-align: left;
-  background: var(--navy); color: #fff; font: 400 0.75rem/1.4 inherit;
+  background: var(--navy); color: #fff; font-weight: 400; font-size: 0.75rem; line-height: 1.4;
   padding: 0.45rem 0.6rem; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.22);
   z-index: 60; pointer-events: none; }
 .tip[data-tip]:hover::before, .tip[data-tip]:focus-visible::before {
@@ -596,7 +596,7 @@
   /* 1. Nothing that only exists to be operated. */
   .lf-form, .lf-refine, .lf-status, .lf-privacy, .lf-note, .lf-warn,
   .lf-poi-hint, .lf-geo, .lf-loading, .mode-toggle, .mode-help, .picker,
-  .compare-pickers, .addr-ac-list, .dim-hint, .dim-chevron, .lf-spinner,
+  .compare-pickers, .dim-hint, .dim-chevron, .lf-spinner,
   .lf-yb-note, .lf-pending, .lf-retry, .label-loc, .mode-cap, .both-labels:not([open]), .fold:not([open]),
   /* With a label on the page, the label is the printout: everything beside the
      widget and beside its ancestors goes. */

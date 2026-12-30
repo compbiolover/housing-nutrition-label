@@ -20,25 +20,40 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Make each horizontally-scrollable table a keyboard-reachable region and fade
-  // the clipped edge as a cue. Only tables that actually overflow become focusable,
+  // The heading an element sits under, to tell one scrolling box from another.
+  function headingFor(el) {
+    for (; el && el !== document.body; el = el.parentElement) {
+      for (var s = el.previousElementSibling; s; s = s.previousElementSibling) {
+        if (s.matches('h1, h2, h3, h4')) return s.textContent.trim();
+        var inner = s.querySelectorAll('h1, h2, h3, h4');
+        if (inner.length) return inner[inner.length - 1].textContent.trim();
+      }
+    }
+    return '';
+  }
+
+  // Make each sideways-scrolling table or code block keyboard-reachable, and fade a
+  // table's clipped edge as a cue. Only boxes that actually overflow become focusable,
   // so we don't add empty tab stops on desktop where everything fits.
-  var scrollers = document.querySelectorAll('.table-scroll');
-  Array.prototype.forEach.call(scrollers, function(el) {
+  document.querySelectorAll('.table-scroll, pre, .formula').forEach(function(el) {
+    var kind = el.matches('.table-scroll') ? 'Table' : el.matches('pre') ? 'Code' : 'Formula';
     function update() {
       var overflow = el.scrollWidth - el.clientWidth > 1;
       if (overflow && !el.hasAttribute('tabindex')) {
+        var heading = headingFor(el);
         el.setAttribute('tabindex', '0');
-        el.setAttribute('role', 'region');
-        if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', 'Table, scroll sideways to see more');
+        el.setAttribute('role', 'group');
+        if (!el.hasAttribute('aria-label')) {
+          el.setAttribute('aria-label', kind + (heading ? ' under \u201c' + heading + '\u201d' : '') + ', scroll sideways to see more');
+        }
       } else if (!overflow && el.getAttribute('tabindex') === '0') {
-        el.removeAttribute('tabindex'); el.removeAttribute('role');
+        el.removeAttribute('tabindex'); el.removeAttribute('role'); el.removeAttribute('aria-label');
       }
       el.classList.toggle('can-scroll-left', overflow && el.scrollLeft > 1);
       el.classList.toggle('can-scroll-right', overflow && el.scrollLeft < el.scrollWidth - el.clientWidth - 1);
     }
     el.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
+    // Also fires when a closed section or tab holding the box is opened.
+    new ResizeObserver(update).observe(el);
   });
 });
