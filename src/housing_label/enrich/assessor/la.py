@@ -193,19 +193,16 @@ from this source is written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SEARCH_RADIUS_M, address_key, cache_bucket, deadline_from, num, same_address,
+    SEARCH_RADIUS_M, address_key, deadline_from, guarded_lookup, num, same_address,
     select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 COUNTY_FIPS = frozenset({"06037"})          # Los Angeles County, CA
 NAME = "Los Angeles County Office of the Assessor"
@@ -572,21 +569,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
                           parcel_id=None, year_built=year)
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What the Los Angeles County roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, carrying the reader's unit where
-    they gave one (``location.assessor_address``). It confirms the parcel and,
-    for a condominium, picks the unit; the lookup still works without one wherever
-    the coordinate lands inside a single boundary.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    roll has no record for. The caller then keeps whatever it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Los Angeles assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
-
+lookup = guarded_lookup("Los Angeles", _lookup_cached)

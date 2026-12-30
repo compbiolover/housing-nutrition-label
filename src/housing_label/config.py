@@ -10,13 +10,6 @@ two or more stages belong here.
 from __future__ import annotations
 
 import os
-import pathlib
-
-# ── Project layout ──────────────────────────────────────────────────────────────
-# Repo root, derived from this file's location (src/housing_label/config.py).
-# Generated data CSVs live at the repo root.
-PROJECT_ROOT: pathlib.Path = pathlib.Path(__file__).resolve().parents[2]
-DATA_DIR: pathlib.Path = PROJECT_ROOT
 
 # ── HTTP defaults ───────────────────────────────────────────────────────────────
 # Tuned for batch enrichment, where a slow upstream is worth waiting out: one
@@ -85,9 +78,6 @@ USER_AGENT: str = (
 HEADERS: dict[str, str] = {"User-Agent": USER_AGENT}
 
 # ── Data-source URLs ────────────────────────────────────────────────────────────
-SHELBY_BASEMAP_URL = "https://gis.shelbycountytn.gov/public/rest/services/BaseMap/Assessor/MapServer"
-SHELBY_CAMA_URL = "https://gis.shelbycountytn.gov/public/rest/services/Parcel/CertParcel_NOAttrib/MapServer"
-FEMA_NFHL_URL = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query"
 # Photon (keyless, OpenStreetMap-based) powers the address-autocomplete proxy by
 # default. Override to self-host a Photon instance.
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io/api")

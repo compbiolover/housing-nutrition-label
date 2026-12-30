@@ -284,17 +284,6 @@ def _fuel_split() -> tuple[float, float]:
 
 
 # ── Per-parcel energy model ────────────────────────────────────────────────────
-ENERGY_COLS = [
-    "energy_vintage_bin",
-    "energy_size_bin",
-    "energy_archetype",
-    "eui_kbtu_sqft_yr",
-    "est_annual_kbtu",
-    "est_annual_kwh",
-    "est_annual_therms",
-    "est_monthly_energy_cost",
-    "energy_data_source",
-]
 
 
 def model_parcel_energy(

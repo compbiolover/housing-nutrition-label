@@ -323,7 +323,6 @@ repository.
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 import time
@@ -331,13 +330,11 @@ from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SEARCH_RADIUS_M, address_key, cache_bucket, deadline_from, num, same_address,
-    select_parcel, unit_of,
+    MAX_RANGE_SPAN, SEARCH_RADIUS_M, address_key, cache_bucket, deadline_from,
+    guarded_lookup, num, same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # A consolidated city and county: one county code, and the City's Assessor-Recorder
 # is its only assessor.
@@ -414,7 +411,6 @@ _COUNTED_CLASSES = frozenset({"D", "DBM", "PD"})
 # Classes whose story count is the unit's own floors, not the building's.
 _CONDO_CLASSES = frozenset({"Z", "ZBM", "LZ", "LZBM"})
 
-_MAX_RANGE_SPAN = 200
 
 # The search disk as a polygon; see _search_area.
 _CIRCLE_SIDES = 32
@@ -718,7 +714,7 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     # holds a home. A vacant lot's or a park's range is frontage, not doors:
     # "0198 0100 BRADFORD" (vacant) otherwise claims 160 Bradford St beside the
     # house actually filed there and makes it ambiguous.
-    if key and key[0].isdigit() and not letter and low < top <= low + _MAX_RANGE_SPAN \
+    if key and key[0].isdigit() and not letter and low < top <= low + MAX_RANGE_SPAN \
             and _says_a_home_is_here(row):
         n = int(key[0])
         if low <= n <= top and (n - low) % 2 == 0:
@@ -897,22 +893,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
                           parcel_id=None, year_built=year)
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What San Francisco's secured roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address with the reader's unit carried
-    over (``location.assessor_address``). It confirms the record and, for a
-    condominium, picks the unit; without one the lookup still answers wherever
-    the point lands in a parcel holding exactly one record.
-
-    Fails open on everything — a timeout, a Socrata error, a renamed column. The
-    caller keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("San Francisco assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("San Francisco", _lookup_cached)

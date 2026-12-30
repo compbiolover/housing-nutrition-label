@@ -382,11 +382,11 @@ def test_a_plain_street_address_yields_no_unit():
 def test_unit_designators_compare_past_punctuation_but_not_past_zeros():
     """"#3-B" and "3B" are the same home written two ways. "01" and "1" are not:
     both can exist in one building, so the leading zero stays significant."""
-    assert dc._same_unit("#3-B", "3B")
-    assert dc._same_unit("d7", "D7")
-    assert not dc._same_unit("01", "1")
-    assert not dc._same_unit("", "")
-    assert not dc._same_unit(None, "3B")
+    assert dc.same_unit("#3-B", "3B")
+    assert dc.same_unit("d7", "D7")
+    assert not dc.same_unit("01", "1")
+    assert not dc.same_unit("", "")
+    assert not dc.same_unit(None, "3B")
 
 
 def test_a_street_type_before_a_quadrant_is_still_a_street_type():

@@ -252,20 +252,17 @@ never fetch owner data.
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, same_address, select_parcel,
-    unit_of,
+    address_key, bare_unit, deadline_from, guarded_lookup, num, same_address,
+    select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Wisconsin city assessors"
 ATTRIBUTION = ("City of Milwaukee Assessor (MPROP) and City of Madison Assessor "
@@ -278,8 +275,7 @@ MADISON_URL = ("https://maps.cityofmadison.com/arcgis/rest/services"
                "/Public/OPEN_DATA2/FeatureServer/0/query")
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (a direct call). The registry always says.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-              "/TIGERweb/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── reading a Milwaukee MPROP row ──────────────────────────────────────────────
@@ -609,10 +605,6 @@ def _area(cfg: City, row: dict) -> float | None:
     return area
 
 
-def _norm_unit(unit: str | None) -> str:
-    return str(unit or "").strip().lstrip("#").strip().casefold()
-
-
 def _candidates(cfg: City, rows: list[dict], unit: str | None) -> list[dict]:
     """The parcels that could be the answer, from raw rows.
 
@@ -637,7 +629,7 @@ def _candidates(cfg: City, rows: list[dict], unit: str | None) -> list[dict]:
             continue
         if cfg.is_condo(row):
             row_unit = cfg.unit(row)
-            if unit and row_unit and _norm_unit(row_unit) != _norm_unit(unit):
+            if unit and row_unit and bare_unit(row_unit) != bare_unit(unit):
                 continue
             key = address_key(streets[0])
             group = str(row.get(cfg.complex_id) or "").strip() if cfg.complex_id else ""
@@ -683,23 +675,6 @@ def _address_for(query: str | None):
 # ── which county ───────────────────────────────────────────────────────────────
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the registered county this point is in, from TIGERweb.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on, so in the product this request is never made.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, _shared._READ_SLICE_S) or {}
-    found = {str((f or {}).get("attributes", {}).get("GEOID") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _parcel_at(lat: float, lon: float, address: str | None = None,
                county_fips: str | None = None,
                *, deadline: float | None = None) -> tuple[City, dict] | None:
@@ -716,7 +691,7 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
         deadline = deadline_from(deadline, CITIES[fips].timeout)
     else:
         deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
         if fips is None:
             return None
     cfg = CITIES[fips]
@@ -771,21 +746,4 @@ def url_for(county_fips: str) -> str | None:
     return city.url if city else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the city assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (with the reader's typed unit,
-    via ``_shared.with_unit``), used only to confirm the parcel. ``county_fips``
-    is the county the registry routed on.
-
-    Fails open on everything — a timeout, a 500, a truncated page
-    (``_shared.TruncatedResponse``), a renamed column. The caller then keeps
-    whatever it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Wisconsin assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Wisconsin", _lookup_cached, takes_county=True)

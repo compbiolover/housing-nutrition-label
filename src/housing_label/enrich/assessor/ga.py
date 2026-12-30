@@ -278,7 +278,6 @@ written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -286,12 +285,10 @@ from typing import Callable, NamedTuple
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    cache_bucket, deadline_from, num, select_parcel, unit_of,
+    deadline_from, guarded_lookup, num, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Georgia county assessors"
 ATTRIBUTION = ("Georgia county assessor records — Fulton, Clayton, Chatham (via SAGIS) "
@@ -318,8 +315,7 @@ RICHMOND_URL = ("https://gismap.augustaga.gov/arcgis/rest/services/Map_LayersTS"
 #: Census TIGERweb county polygons, asked only when the caller did not say which
 #: county the point is in (a direct call). The registry passes the county it
 #: routed on, so the product never makes this request. See ``_county_at``.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb"
-              "/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: How long a county service may go quiet before the silence is a stall, and the
 #: budget for a whole Georgia lookup. Both are the SHARED defaults, kept on
@@ -771,19 +767,6 @@ def _same_unit_or_none(own: str | None, typed: str) -> bool:
     return own is None or _unit_key(own) == _unit_key(typed)
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the Georgia county this point is in, from Census TIGERweb."""
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, READ_SLICE_S) or {}
-    found = {_text((f or {}).get("attributes", {}).get("GEOID"))
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _parcel_at(county: _County, lat: float, lon: float, address: str | None,
                *, deadline: float) -> dict | None:
     """The parcel this point belongs to, or None. The choice is
@@ -823,7 +806,7 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
                    county_fips: str | None = None,
                    _bucket: int = 0) -> AssessorRecord | None:
     deadline = deadline_from(None, LOOKUP_TIMEOUT)
-    fips = county_fips if county_fips else _county_at(lat, lon, deadline=deadline)
+    fips = county_fips if county_fips else _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
     if fips not in COUNTY_FIPS:
         return None
     county = _COUNTIES[fips]
@@ -854,22 +837,5 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What a Georgia county's roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on; without it the
-    county is looked up from the point (one extra request). A county passed
-    explicitly but not in ``COUNTY_FIPS`` is answered with None, not re-routed.
-
-    Fails open on everything, a truncated page (``_shared.TruncatedResponse``)
-    included. The caller then keeps whatever it had.
-    """
-    try:
-        fips = str(county_fips).strip().zfill(5) if county_fips else None
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Georgia assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+# A county passed explicitly but not in COUNTY_FIPS is answered with None, not re-routed.
+lookup = guarded_lookup("Georgia", _lookup_cached, takes_county=True)

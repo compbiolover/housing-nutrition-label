@@ -39,9 +39,10 @@ its rental-cap-rate value). This is a relative-scoring estimate, not an appraisa
 
 from __future__ import annotations
 
-import csv
 import pathlib
 from functools import lru_cache
+
+from housing_label.data._util import geoid_rows, num as _num
 
 DATA_VINTAGE = "Census ACS 2024 5-yr median gross rent (B25064)"
 RENT_SOURCE_LABEL = "value-per-door (income method, ACS rent)"
@@ -61,22 +62,10 @@ _CSV = _DIR / "rent_county.csv"
 _NATIONAL_GEOID = "00000"
 
 
-from housing_label.data._util import num as _num  # shared CSV-cell float coercion
-
-
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit, zero-padded) → raw rent-crosswalk row."""
-    table: dict[str, dict] = {}
-    if not _CSV.exists():
-        return table
-    with _CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            raw = str(row.get("geoid", "")).strip()
-            if not raw:
-                continue
-            table[raw.zfill(5)] = row
-    return table
+    return geoid_rows(_CSV)
 
 
 def _clamp_rent(v: float | None) -> float | None:

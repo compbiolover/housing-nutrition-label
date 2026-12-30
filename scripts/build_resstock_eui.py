@@ -52,7 +52,12 @@ import csv
 import importlib.util
 import pathlib
 import sys
-import time
+
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import download  # noqa: E402
 
 _DATA = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 OUT_EUI = _DATA / "resstock_eui.csv"
@@ -125,36 +130,10 @@ def _hvac_label(heating_type: str, heating_fuel: str) -> str | None:
         return "electric_resistance" if heating_fuel == "Electricity" else "gas_furnace"
     return None  # "None" heating type — excluded from the factor
 
-
 COLS = ["in.geometry_building_type_recs", "in.ashrae_iecc_climate_zone_2004",
         "in.vintage", "in.sqft", "out.site_energy.total.energy_consumption.kwh",
         "in.geometry_foundation_type", "in.hvac_heating_type", "in.heating_fuel",
         "weight"]
-
-
-def _download(url: str, dest: pathlib.Path) -> pathlib.Path:
-    if dest.exists() and dest.stat().st_size > (1 << 24):
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.0f} MB)", file=sys.stderr)
-        return dest
-    import requests
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(4):
-        try:
-            with requests.get(url, timeout=600, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            print(f"  downloaded {dest.name} ({dest.stat().st_size/1e6:.0f} MB)", file=sys.stderr)
-            return dest
-        except requests.RequestException as exc:
-            print(f"  attempt {attempt+1} failed: {exc}", file=sys.stderr)
-            if attempt == 3:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
 
 
 def _weighted_median(values, weights) -> float:
@@ -189,7 +168,8 @@ def main() -> int:
     else:
         cache = pathlib.Path(args.cache_dir
                              or (pathlib.Path(__file__).resolve().parents[1] / ".resstock_cache"))
-        path = _download(BASELINE_URL, cache / "resstock_baseline.parquet")
+        path = download(BASELINE_URL, cache / "resstock_baseline.parquet",
+                        min_size=1 << 24, timeout=600)
 
     df = pq.read_table(path, columns=COLS).to_pandas()
     df = df[(df["in.sqft"] > 0) & df["out.site_energy.total.energy_consumption.kwh"].notna()]

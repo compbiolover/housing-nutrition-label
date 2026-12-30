@@ -294,7 +294,6 @@ written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -302,13 +301,11 @@ from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, address_key, cache_bucket, deadline_from, num, same_address,
-    select_parcel, unit_of,
+    SUFFIXES, address_key, deadline_from, guarded_lookup, num, same_address,
+    same_unit, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "MetroGIS / Metropolitan Council"
 ATTRIBUTION = ("Twin Cities metro county assessors via the MetroGIS Regional Parcel "
@@ -321,8 +318,7 @@ SERVICE_URL = ("https://arcgis.metc.state.mn.us/data1/rest/services/parcels"
 PARCEL_URL = SERVICE_URL + "/{layer}/query"
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (a direct call). The registry always says.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-              "/TIGERweb/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: The shared budget and read slice, restated so the budget test has something to
 #: pin; see "Why the shared clock is enough" in the module docstring.
@@ -598,16 +594,6 @@ def _row_unit(row: dict) -> str | None:
     return _clean(row.get("SUB_ID1")) or None
 
 
-def _norm_unit(v) -> str:
-    return "".join(ch for ch in str(v or "").upper() if ch.isalnum())
-
-
-def _same_unit(a, b) -> bool:
-    """Case and punctuation aside, the same unit. Leading zeros stay significant —
-    unit 01 and unit 1 can both exist — the District's rule."""
-    return bool(_norm_unit(a)) and _norm_unit(a) == _norm_unit(b)
-
-
 # --- fetching and grouping -------------------------------------------------------
 
 
@@ -662,7 +648,7 @@ def _parcels(cfg: County, lat: float, lon: float, distance_m: float = 0,
             # refused. It can only turn "ambiguous" into "one"; the address check
             # that follows is untouched (the shape select_parcel sanctions).
             members = [r for r in members
-                       if not _row_unit(r) or _same_unit(unit, _row_unit(r))]
+                       if not _row_unit(r) or same_unit(unit, _row_unit(r))]
             if not members:
                 continue
         if len(rows) > 1 and address:
@@ -692,24 +678,6 @@ def _address_for(query: str | None):
     return address_of
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the metro county this point is in, from TIGERweb.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on to an adapter whose ``lookup`` accepts it, so in the product this request
-    is never made.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, READ_SLICE_S) or {}
-    found = {str(((f or {}).get("attributes") or {}).get("GEOID") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _candidate_at(lat: float, lon: float, address: str | None = None,
                   county_fips: str | None = None,
                   *, deadline: float | None = None) -> tuple[County, dict] | None:
@@ -719,7 +687,7 @@ def _candidate_at(lat: float, lon: float, address: str | None = None,
     deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
     fips = str(county_fips).strip().zfill(5) if county_fips else None
     if fips not in COUNTY_FIPS:
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
         if fips is None:
             return None
     cfg = COUNTIES[fips]
@@ -868,9 +836,9 @@ def _resolve(cfg: County, candidate: dict, address: str | None) -> AssessorRecor
     if len(members) == 1:
         row = members[0]
         return _row_record(cfg, row,
-                           unit_matched=bool(unit) and _same_unit(unit, _row_unit(row)))
+                           unit_matched=bool(unit) and same_unit(unit, _row_unit(row)))
     if unit:
-        hits = [r for r in members if _same_unit(unit, _row_unit(r))]
+        hits = [r for r in members if same_unit(unit, _row_unit(r))]
         if len(hits) == 1:
             return _row_record(cfg, hits[0], unit_matched=True)
     return _building_record(cfg, candidate)
@@ -894,22 +862,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the metro county assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, carrying the reader's unit
-    where they typed one (``_shared.with_unit``). It confirms the parcel, and the
-    unit picks the record on a stacked condominium polygon. ``county_fips`` is the
-    county the registry routed on; without it the county is looked up from the
-    point (one extra request).
-
-    Fails open on everything — a timeout, a 500, a truncated response, a renamed
-    column, a parcel with no record.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Minnesota assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Minnesota", _lookup_cached, takes_county=True)

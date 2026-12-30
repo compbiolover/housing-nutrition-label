@@ -83,8 +83,6 @@ import math
 from housing_label.data.assessment import classification_multiplier, classified_assess_ratio
 from housing_label.utils import haversine_miles, isna
 
-REQUIRED_COLUMNS = ["latitude", "longitude", "CALC_ACRE"]
-
 # ── Memphis city center (Main St & Beale St intersection, downtown core) ───────
 # Used as proxy for proximity to high-density urban services & fire stations.
 # Source: Google Maps, Memphis, TN 38103
@@ -675,17 +673,6 @@ def enrich_row(row: dict, *,
 # ══════════════════════════════════════════════════════════════════════════════
 # Main
 # ══════════════════════════════════════════════════════════════════════════════
-
-ADDED_COLUMNS = [
-    "lot_density_du_acre", "distance_to_core_mi",
-    "infra_cost_roads", "infra_cost_water_sewer",
-    "infra_cost_fire", "infra_cost_police",
-    "infra_cost_sanitation", "infra_cost_parks",
-    "est_annual_infra_cost", "est_property_tax",
-    "est_fee_revenue", "est_total_revenue", "assess_ratio_applied",
-    "classification_multiplier_applied",
-    "fiscal_balance", "fiscal_ratio", "infra_burden_rating",
-]
 
 
 def _as_bool(v) -> bool:

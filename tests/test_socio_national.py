@@ -12,6 +12,7 @@ import pandas as pd
 
 import scripts.build_socio_ref as B
 from housing_label.data import socioeconomic as sref
+from scripts._common import TRACT_PREFIX
 
 
 # ── Build math: household-weighted percentile ─────────────────────────────────
@@ -62,7 +63,7 @@ def test_score_tracts_education_and_jobs_move_the_score():
 def test_derive_metrics_formulas():
     """The ACS table cells map to the five headline metrics via the documented
     ratios — covers education (B15003) and unemployment (B23025) without a rebuild."""
-    g = B.TRACT_PREFIX + "47157000100"
+    g = TRACT_PREFIX + "47157000100"
     b17001 = {g: {"B17001_E001": 1000.0, "B17001_E002": 100.0}}          # 10.0% poverty
     b19013 = {g: {"B19013_E001": 65000.0}}
     b25106 = {g: {"B25106_E001": 500.0, "B25106_E023": 0.0,
@@ -86,7 +87,7 @@ def test_derive_metrics_formulas():
 def test_derive_metrics_suppressed_education_cell_unscored():
     """A suppressed bachelor's+ cell leaves education unscored (not understated to 0)."""
     import numpy as np
-    g = B.TRACT_PREFIX + "47157000200"
+    g = TRACT_PREFIX + "47157000200"
     b15003 = {g: {"B15003_E001": 200.0, "B15003_E022": None, "B15003_E023": 10.0,
                   "B15003_E024": 0.0, "B15003_E025": 0.0}}
     r = B.derive_metrics({}, {}, {}, b15003, {}).loc["47157000200"]

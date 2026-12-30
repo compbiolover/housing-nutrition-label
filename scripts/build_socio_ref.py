@@ -45,11 +45,15 @@ import argparse
 import logging
 import pathlib
 import sys
-import time
 
 import numpy as np
 import pandas as pd
-import requests
+
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import NATIONAL_OUT, acs_columns, download, norm_geoid  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s  %(message)s")
 log = logging.getLogger("build_socio_ref")
@@ -60,11 +64,6 @@ HEADERS = {"User-Agent": "housing-nutrition-label/0.1 (socio crosswalk build)"}
 ACS_YEAR = 2024
 _SF = (f"https://www2.census.gov/programs-surveys/acs/summary_file/{ACS_YEAR}"
        "/table-based-SF/data/5YRData")
-
-TRACT_PREFIX = "1400000US"
-COUNTY_PREFIX = "0500000US"
-NATION_GEOID = "0100000US"
-NATIONAL_OUT = "00000"
 
 MIN_METRICS = 3           # a tract needs >= this many of the 5 metrics for an index
 METRIC_COLS = ["poverty_rate_pct", "median_household_income", "housing_cost_burden_pct",
@@ -85,72 +84,6 @@ NEEDED = {
 OWNER_30 = ["B25106_E006", "B25106_E010", "B25106_E014", "B25106_E018", "B25106_E022"]
 RENTER_30 = ["B25106_E028", "B25106_E032", "B25106_E036", "B25106_E040", "B25106_E044"]
 BACHELORS_PLUS = ["B15003_E022", "B15003_E023", "B15003_E024", "B15003_E025"]
-
-TIMEOUT = 240
-MAX_RETRIES = 4
-
-
-def _download(url: str, dest: pathlib.Path, min_size: int = 1 << 20) -> pathlib.Path:
-    if dest.exists() and dest.stat().st_size >= min_size:
-        log.info("  cached %s (%.0f MB)", dest.name, dest.stat().st_size / 1e6)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(MAX_RETRIES):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            log.info("  downloaded %s (%.0f MB)", dest.name, dest.stat().st_size / 1e6)
-            return dest
-        except requests.RequestException as exc:
-            log.warning("  download attempt %d failed: %s", attempt + 1, exc)
-            if attempt == MAX_RETRIES - 1:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
-
-
-def _parse_table(path: pathlib.Path, cols: list[str]) -> dict[str, dict]:
-    """geoid(GEO_ID) -> {col: float} for the wanted cols, tract/county/national rows only.
-
-    ACS suppression jam values (large negatives) become None.
-    """
-    keep_prefix = (TRACT_PREFIX, COUNTY_PREFIX)
-    out: dict[str, dict] = {}
-    with path.open(encoding="latin-1") as f:
-        header = f.readline().rstrip("\n").split("|")
-        idx = {c: header.index(c) for c in cols if c in header}
-        missing = [c for c in cols if c not in idx]
-        if missing:
-            raise SystemExit(f"{path.name}: missing columns {missing}")
-        for line in f:
-            parts = line.rstrip("\n").split("|")
-            geoid = parts[0]
-            if not (geoid == NATION_GEOID or geoid.startswith(keep_prefix)):
-                continue
-            row = {}
-            for c, i in idx.items():
-                try:
-                    v = float(parts[i])
-                except (ValueError, IndexError):
-                    v = None
-                row[c] = v if (v is not None and v > -1e8) else None
-            out[geoid] = row
-    return out
-
-
-def _norm_geoid(geo_id: str) -> str:
-    if geo_id == NATION_GEOID:
-        return NATIONAL_OUT
-    if geo_id.startswith(TRACT_PREFIX):
-        return geo_id[len(TRACT_PREFIX):]
-    if geo_id.startswith(COUNTY_PREFIX):
-        return geo_id[len(COUNTY_PREFIX):]
-    return geo_id
 
 
 def derive_metrics(b17001: dict, b19013: dict, b25106: dict,
@@ -198,7 +131,7 @@ def derive_metrics(b17001: dict, b19013: dict, b25106: dict,
                         else None)
 
         rows.append({
-            "geoid": _norm_geoid(g),
+            "geoid": norm_geoid(g),
             "poverty_rate_pct": round(poverty, 1) if poverty is not None else np.nan,
             "median_household_income": round(income) if income is not None else np.nan,
             "housing_cost_burden_pct": round(burden, 1) if burden is not None else np.nan,
@@ -298,9 +231,10 @@ def main() -> int:
 
     parsed = {}
     for table, cols in NEEDED.items():
-        path = _download(f"{_SF}/acsdt5y{ACS_YEAR}-{table}.dat",
-                         cache / f"acsdt5y{ACS_YEAR}-{table}.dat")
-        parsed[table] = _parse_table(path, cols)
+        path = download(f"{_SF}/acsdt5y{ACS_YEAR}-{table}.dat",
+                        cache / f"acsdt5y{ACS_YEAR}-{table}.dat",
+                        min_size=1 << 20, headers=HEADERS, timeout=240)
+        parsed[table] = acs_columns(path, cols)
         log.info("Parsed %s: %d geographies.", table, len(parsed[table]))
 
     metrics = derive_metrics(parsed["b17001"], parsed["b19013"], parsed["b25106"],

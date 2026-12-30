@@ -48,11 +48,10 @@ build script documents the evidence.
 
 from __future__ import annotations
 
-import csv
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import num as _num  # shared CSV-cell float coercion
+from housing_label.data._util import geoid_rows, num as _num
 
 DATA_VINTAGE = "Texas Comptroller ISD Rates and Levies 2024"
 
@@ -63,16 +62,7 @@ _CSV = _DIR / "school_millage_county.csv"
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit, zero-padded) → raw crosswalk row."""
-    table: dict[str, dict] = {}
-    if not _CSV.exists():
-        return table
-    with _CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            raw = str(row.get("geoid", "")).strip()
-            if not raw:
-                continue
-            table[raw.zfill(5)] = row
-    return table
+    return geoid_rows(_CSV)
 
 
 def millage_for_county(county_fips: str | None) -> dict | None:

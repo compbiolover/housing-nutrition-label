@@ -80,6 +80,11 @@ from __future__ import annotations
 import pathlib
 from functools import lru_cache
 
+from housing_label.data._tractstore import load_first
+from housing_label.data._util import (
+    interp as _interp, num as _num, place_name, resolve_county, resolve_tract,
+)
+
 DATA_VINTAGE = "CMIP6-LOCA2 (SSP2-4.5–5-8.5, mid-century 2040–2069)"
 US_AVG_LABEL = f"US average ({DATA_VINTAGE})"
 
@@ -139,7 +144,6 @@ _LEGS: dict[str, list[str]] = {
     "drought": ["drought_consecdd"],
     "fire": ["fire_fwi"],
 }
-
 
 
 def _metric_score(metric: str, value: float | None) -> float | None:
@@ -228,28 +232,16 @@ def band_trajectory(row: dict, from_band: str, to_band: str) -> tuple | None:
     return mean(a), mean(b), tuple(common)
 
 
-from housing_label.data._util import interp as _interp, num as _num  # shared CSV-cell float coercion
-
-
-def _load_rows(path: pathlib.Path, width: int):
-    """geoid (zero-padded to ``width``) → CMRA row, as a compact columnar store
-    (memory-efficient drop-in for the old ``{geoid: raw-row}`` dict)."""
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, width)
-
-
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit) → raw CMRA row."""
-    return _load_rows(_CSV, 5) if _CSV.exists() else {}
+    return load_first(5, _CSV)
 
 
 @lru_cache(maxsize=1)
 def _tract_table() -> dict[str, dict]:
-    """tract GEOID (11-digit) → raw CMRA row. Empty unless a tract crosswalk
-    is bundled (none is today — see module docstring)."""
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    return _load_rows(path, 11) if path.exists() else {}
+    """tract GEOID (11-digit) → raw CMRA row (empty if no tract crosswalk)."""
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 @lru_cache(maxsize=1)
@@ -313,11 +305,6 @@ def _resolved_result(row: dict, geo_level: str, geoid: str) -> dict | None:
         m: {b: _num(row.get(f"{m}_{b}")) for b in ("hist", "low", "high")}
         for m in _BREAKPOINTS
     }
-    name = (row.get("county_name") or "").strip()
-    state = (row.get("state") or "").strip()
-    place = f"{name}, {state}".strip(", ") or geoid
-    if geo_level == "tract":
-        place = f"Census Tract {geoid} ({place})"
     # The recent-past composite, scored on the SAME breakpoints as the projected
     # one — the fixed yardstick (see data/vintages.py). Both come from
     # band_trajectory so they are built from the same legs and their difference is
@@ -336,7 +323,7 @@ def _resolved_result(row: dict, geo_level: str, geoid: str) -> dict | None:
     # this axis and not on the band whisker.
     pair = band_trajectory(row, "hist", "low")
     return {
-        "label": f"{place} ({DATA_VINTAGE})",
+        "label": f"{place_name(row, geo_level, geoid)} ({DATA_VINTAGE})",
         "score": score_low,
         "score_low": score_low,
         "score_high": _band_score(row, "high"),
@@ -361,34 +348,18 @@ def climate_projection_for_county(county_fips: str | None) -> dict:
     ``score_high``, ``hazards`` (per-leg low/high), ``drivers`` (raw hist/low/high
     per metric), ``resolved``, ``geo_level``.
     """
-    fips = str(county_fips).strip().zfill(5) if county_fips else None
-    row = _table().get(fips) if fips else None
-    # Unmapped county, or a row missing a hazard leg (so the low band can't be
-    # computed): fall back to the national average so callers always get a
-    # concrete float, never None.
-    result = _resolved_result(row, "county", fips) if row is not None else None
-    return result or _us_result()
+    return resolve_county(county_fips, _table, _resolved_result, _us_result)
 
 
 def climate_projection_for_tract(tract_geoid: str | None) -> dict:
     """Return the climate-projection sub-score + bands for an 11-digit tract GEOID.
 
-    Resolution-aware: a tract in the (optional) tract crosswalk resolves at
-    ``geo_level="tract"``; otherwise it falls back to its parent county (the first
-    5 digits of the GEOID), then to the national average. Same dict shape as
-    ``climate_projection_for_county``. No tract crosswalk is bundled today (see
-    module docstring), so this resolves at the parent county — but the plumbing is
-    ready for a genuinely finer tract dataset to drop in.
+    Resolution-aware: a tract in the crosswalk resolves at ``geo_level="tract"``;
+    otherwise it falls back to its parent county (the first 5 digits of the GEOID),
+    then to the national average. Same dict shape as ``climate_projection_for_county``.
     """
-    geoid = str(tract_geoid).strip().zfill(11) if tract_geoid else None
-    if geoid:
-        row = _tract_table().get(geoid)
-        if row is not None:
-            result = _resolved_result(row, "tract", geoid)
-            if result is not None:
-                return result
-        return climate_projection_for_county(geoid[:5])
-    return climate_projection_for_county(None)
+    return resolve_tract(tract_geoid, _tract_table, _resolved_result,
+                         climate_projection_for_county)
 
 
 def _leg_score(row: dict, metrics: list[str], band: str) -> float | None:

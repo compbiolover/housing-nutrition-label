@@ -26,6 +26,25 @@ def test_api_healthz_and_validation():
             assert r.status_code == 400 and "year_built" in r.text, (path, year, r.text)
 
 
+def test_impossible_numbers_are_refused_on_every_scoring_endpoint(monkeypatch):
+    """They used to crash the scorer, or come back as a confident label."""
+    from fastapi.testclient import TestClient
+    from housing_label import api
+    monkeypatch.setattr(api.app.state.limiter, "enabled", False)   # ~100 requests
+    client = TestClient(api.app)
+    place = {"lat": 35.1, "lon": -89.9}
+    for path in ("/label", "/label.svg", "/timeline", "/density"):
+        for field in ("value", "sqft", "lot_acres",
+                      "per_unit_value" if path == "/density" else "units"):
+            for bad in (("0", "-1") if field == "units" else ("nan", "inf", "1e308", "0", "-1")):
+                r = client.get(path, params={**place, field: bad})
+                assert r.status_code == 400 and field in r.text, (path, field, bad, r.text)
+    for path in ("/label", "/label.svg", "/timeline", "/density", "/badge", "/presets"):
+        for point in ({"lat": "nan"}, {"lat": 90.1}, {"lon": "inf"}, {"lon": -180.1}):
+            r = client.get(path, params={**place, **point})
+            assert r.status_code == 400 and "must be from" in r.text, (path, point, r.text)
+
+
 def test_cors_default_allowlist():
     """CORS must echo Access-Control-Allow-Origin for the configured origin and
     omit it for others — guards against regressing back to a wildcard."""
@@ -1385,3 +1404,79 @@ def test_label_sheet_is_an_svg_scored_like_the_label():
     finally:
         api.build_label_parts = real
         api._result_cache.clear()
+
+
+_SCORING_PATHS = ("/label", "/label.svg", "/badge", "/presets", "/density", "/timeline")
+
+
+def test_an_incomplete_score_is_never_cached_long_downstream():
+    """Every scoring endpoint, on the first answer and on the cached repeat: a
+    result built while a source was down must not sit in a browser (or, for a
+    badge, a shared cache) after the server has dropped it. And ?key= still wins."""
+    try:
+        from fastapi.testclient import TestClient
+    except ImportError:
+        print("  skip test_an_incomplete_score_is_never_cached_long_downstream (fastapi not installed)")
+        return
+    import os
+    with _offline() as api:
+        real = api._may_cache
+        api._may_cache = lambda _missing: False
+        try:
+            client = TestClient(api.app)
+            for path in _SCORING_PATHS:
+                api._result_cache.clear()
+                for _ in range(2):
+                    r = client.get(path, params=_OFFLINE_PARAMS if path != "/presets"
+                                   else {"lat": 35.13, "lon": -89.99})
+                    assert r.status_code == 200, (path, r.text[:200])
+                    assert r.headers["cache-control"] == "private, max-age=60", path
+            from housing_label import entitlements
+            os_env, key = os.environ, "k" * 20
+            before = os_env.get(entitlements.KEYS_ENV)
+            os_env[entitlements.KEYS_ENV] = f"partner:{key}"
+            entitlements.reload()
+            try:
+                r = client.get("/label", params={**_OFFLINE_PARAMS, "key": key})
+                assert r.headers["cache-control"] == "no-store"
+            finally:
+                os_env.pop(entitlements.KEYS_ENV)
+                if before is not None:
+                    os_env[entitlements.KEYS_ENV] = before
+                entitlements.reload()
+        finally:
+            api._may_cache = real
+
+
+def test_identical_requests_in_flight_share_one_pass_on_every_endpoint():
+    try:
+        from fastapi.testclient import TestClient
+    except ImportError:
+        print("  skip test_identical_requests_in_flight_share_one_pass_on_every_endpoint "
+              "(fastapi not installed)")
+        return
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    with _offline() as api:
+        client = TestClient(api.app)
+        real = api._upstream_timing
+        passes = []
+
+        @_contextlib.contextmanager
+        def slow_window(context):          # one per scoring pass
+            passes.append(context)
+            time.sleep(0.3)
+            with real(context):
+                yield
+
+        api._upstream_timing = slow_window
+        try:
+            for path in _SCORING_PATHS:
+                api._result_cache.clear()
+                passes.clear()
+                with ThreadPoolExecutor(4) as pool:
+                    codes = list(pool.map(lambda _: client.get(
+                        path, params={"lat": 35.13, "lon": -89.99}).status_code, range(4)))
+                assert codes == [200] * 4 and len(passes) == 1, (path, codes, passes)
+        finally:
+            api._upstream_timing = real

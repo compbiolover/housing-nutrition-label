@@ -357,11 +357,11 @@ def code_era_factor(yrblt) -> float:
 #   seismic lateral resistance than wood frame (HAZUS-MH RM1/URM classes).
 # Stone (8): Solid masonry; highest lateral resistance but heavier — performs
 #   best in wind, slightly elevated seismic mass concern offset by rigidity.
-# ICF (not a CAMA code; used by simulate_house.py):
+# ICF (not a CAMA code; used by simulate/house.py):
 #   Tornado/seismic factor 0.25 — PCA racking test data: 5-10× wood frame
 #   resistance; FEMA MAT Joplin/Moore reports; U.S. Resiliency Council data
 #   showing 170-270% higher losses for wood vs ICF in seismic events.
-# SIP (not a CAMA code; used by simulate_house.py):
+# SIP (not a CAMA code; used by simulate/house.py):
 #   Tornado/seismic factor 0.35 — engineered wood composite; superior racking
 #   resistance vs. wood frame; below ICF but well above traditional frame.
 # Unknown codes (3, 5, 10, 11, etc.): default to 1.0 (neutral baseline).
@@ -374,18 +374,10 @@ EXTWALL_FACTOR = {
     2:  0.90,  # Block/masonry: reinforced CMU, strong lateral resistance
     8:  0.85,  # Stone: solid masonry, highest lateral resistance
     # ICF and SIP are not CAMA codes but are documented here for reference;
-    # see simulate_house.py CONSTRUCTION_FACTOR for their applied values.
+    # see simulate/house.py CONSTRUCTION_FACTOR for their applied values.
     # "icf": 0.25  # Tornado/seismic (PCA racking; FEMA MAT Joplin/Moore)
     # "sip": 0.35  # Tornado/seismic (engineered composite; above frame)
 }
-
-# ICF-specific flood construction factor (used by simulate_house.py):
-# NFIP Class 5 flood-resistant material — monolithic concrete structure survives
-# inundation with 80-95% structural loss reduction; finishes remain vulnerable.
-# Source: NFIP Class 5 classification; FEMA P-259 depth-damage curves for
-# concrete construction; "ICF flood: structural 80-95% reduction; finishes
-# still vulnerable."
-ICF_FLOOD_CONSTRUCTION_FACTOR = 0.45
 
 
 def construction_type_factor(extwall) -> float:
@@ -482,7 +474,7 @@ EXTWALL_BRM_FLOOR = {
     7: 0.40,  # Brick veneer
     2: 0.40,  # Block/masonry
     8: 0.40,  # Stone
-    # ICF/SIP floors applied in simulate_house.py (not CAMA codes):
+    # ICF/SIP floors applied in simulate/house.py (not CAMA codes):
     # "icf": 0.15, "sip": 0.25
 }
 DEFAULT_BRM_FLOOR = 0.50  # fallback for unknown/unlisted EXTWALL codes

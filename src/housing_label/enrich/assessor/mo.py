@@ -193,17 +193,14 @@ Nothing from this source is written into the repository.
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    cache_bucket, deadline_from, num, select_parcel, unit_of,
+    bare_unit, deadline_from, guarded_lookup, num, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 #: Jackson County only. St. Louis County (29189) and St. Louis City (29510) are
 #: held for their terms — see the module docstring — and are deliberately absent.
@@ -401,10 +398,6 @@ def _candidates(records: list[dict]) -> list[dict]:
     return out
 
 
-def _norm_unit(unit: str | None) -> str:
-    return str(unit or "").strip().lstrip("#").casefold()
-
-
 def _parcel_at(lat: float, lon: float, address: str | None = None,
                *, deadline: float | None = None) -> dict | None:
     """The assessor's record of the parcel this point belongs to, or None.
@@ -433,8 +426,8 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
             # A reader who typed a unit cannot live in a record naming another.
             found = [r for r in found
                      if not unit_of(r.get("situs_address"))
-                     or _norm_unit(unit_of(r.get("situs_address")))
-                     == _norm_unit(typed_unit)]
+                     or bare_unit(unit_of(r.get("situs_address")))
+                     == bare_unit(typed_unit)]
         return found
 
     return select_parcel(fetch, address, lambda r: r.get("situs_address"))
@@ -468,18 +461,4 @@ def url_for(county_fips: str) -> str | None:
     return PARCEL_URL if str(county_fips).strip().zfill(5) in COUNTY_FIPS else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Jackson County's assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (with any typed unit), used only
-    to confirm the parcel. Fails open on everything — a timeout, a 500, a truncated
-    page (``_shared.TruncatedResponse``), a renamed column — and the caller keeps
-    what it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Missouri assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
-
+lookup = guarded_lookup("Missouri", _lookup_cached)

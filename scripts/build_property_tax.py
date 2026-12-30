@@ -48,9 +48,12 @@ import csv
 import pathlib
 import statistics
 import sys
-import time
 
-import requests
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import COUNTY_PREFIX, NATION_GEOID, acs_estimate, download  # noqa: E402
 
 _DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 HEADERS = {"User-Agent": "housing-nutrition-label/0.1 (property-tax crosswalk build)"}
@@ -61,62 +64,8 @@ _SF = (f"https://www2.census.gov/programs-surveys/acs/summary_file/{ACS_YEAR}"
 TAXES_URL = f"{_SF}/acsdt5y{ACS_YEAR}-b25103.dat"   # median real estate taxes paid
 VALUE_URL = f"{_SF}/acsdt5y{ACS_YEAR}-b25077.dat"   # median home value
 
-COUNTY_PREFIX = "0500000US"   # ACS GEO_ID prefix for summary level 050 (county)
-NATION_GEOID = "0100000US"
-
 RATE_FLOOR, RATE_CEIL = 0.001, 0.05   # 0.1%–5.0% sanity clamp
 OUT_COLUMNS = ["geoid", "median_taxes", "median_value", "effective_tax_rate", "resolved"]
-
-
-def _download(url: str, dest: pathlib.Path, *, min_size: int = 1024) -> pathlib.Path:
-    """Stream a URL to ``dest`` with retry/back-off; reuse a valid cached file."""
-    if dest.exists() and dest.stat().st_size >= min_size:
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.0f} MB)", file=sys.stderr)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(4):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=180, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            return dest
-        except requests.RequestException:
-            if attempt == 3:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
-
-
-def _parse_table(path: pathlib.Path) -> dict[str, float]:
-    """GEO_ID → first-column estimate (E001) for all geographies in a table file.
-
-    Returns the national row under the key ``NATION_GEOID`` too. Non-numeric /
-    suppressed estimates (negative ACS jam values) are skipped.
-    """
-    out: dict[str, float] = {}
-    with path.open(encoding="latin-1") as f:
-        header = f.readline().rstrip("\n").split("|")
-        try:
-            est_col = header.index([h for h in header if h.endswith("_E001")][0])
-        except (ValueError, IndexError):
-            raise SystemExit(f"No *_E001 estimate column in {path.name}")
-        for line in f:
-            parts = line.rstrip("\n").split("|")
-            if len(parts) <= est_col:
-                continue
-            geoid = parts[0]
-            try:
-                val = float(parts[est_col])
-            except ValueError:
-                continue
-            if val < 0:           # ACS uses large negatives as suppression jam values
-                continue
-            out[geoid] = val
-    return out
 
 
 def build_rows(taxes: dict[str, float], value: dict[str, float]) -> list[dict]:
@@ -164,12 +113,14 @@ def main() -> int:
                          or (pathlib.Path(__file__).resolve().parents[1] / ".proptax_cache"))
     print(f"ACS property-tax build ({ACS_YEAR} 5-yr). Cache: {cache}", file=sys.stderr)
 
-    taxes_path = _download(TAXES_URL, cache / f"acsdt5y{ACS_YEAR}-b25103.dat", min_size=1 << 20)
-    value_path = _download(VALUE_URL, cache / f"acsdt5y{ACS_YEAR}-b25077.dat", min_size=1 << 20)
+    taxes_path = download(TAXES_URL, cache / f"acsdt5y{ACS_YEAR}-b25103.dat", min_size=1 << 20,
+                          headers=HEADERS)
+    value_path = download(VALUE_URL, cache / f"acsdt5y{ACS_YEAR}-b25077.dat", min_size=1 << 20,
+                          headers=HEADERS)
 
     print("Parsing ACS tables …", file=sys.stderr)
-    taxes = _parse_table(taxes_path)
-    value = _parse_table(value_path)
+    taxes = acs_estimate(taxes_path)
+    value = acs_estimate(value_path)
     rows = build_rows(taxes, value)
 
     out = pathlib.Path(args.out) if args.out else _DATA_DIR / "property_tax_county.csv"

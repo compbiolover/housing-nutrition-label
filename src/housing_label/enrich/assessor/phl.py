@@ -293,20 +293,17 @@ dimension. Thirteen OPA columns are selected by name, none from the PWD table;
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, same_address, select_parcel,
-    unit_of,
+    address_key, deadline_from, guarded_lookup, norm_unit, num, range_high,
+    same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # Philadelphia is a consolidated city-county: one county code, and the City is its
 # only assessor.
@@ -367,7 +364,6 @@ _BASEMENT = {
 
 # "2018-32 WALNUT ST": a parcel filed under a house-number range.
 _RANGE_RE = re.compile(r"^(\d+)-(\d+)(\s+\S.*)$")
-_MAX_RANGE_SPAN = 200
 
 # The whole-number story count in a legacy building code: "ROW 2 STY MASONRY".
 # "2.5 STY" and "5+ STY" deliberately do not match.
@@ -431,15 +427,6 @@ def _rows(lat: float, lon: float, distance_m: float = 0,
 # --- addresses and units ------------------------------------------------------
 
 
-def _range_high(low: str, ext: str) -> int | None:
-    """The top of a "2018-32" range, or None if the range is malformed."""
-    lo = int(low)
-    high = int(ext) if len(ext) >= len(low) else int(low[:-len(ext)] + ext)
-    if high <= lo or high - lo > _MAX_RANGE_SPAN:
-        return None
-    return high
-
-
 def _address_of(row: dict, asked: str | None = None) -> str | None:
     """The account's street address, as the comparison should see it.
 
@@ -454,7 +441,7 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     if not m:
         return loc
     low, ext, rest = m.groups()
-    high = _range_high(low, ext)
+    high = range_high(low, ext)
     key = address_key(asked) if asked else None
     if high is not None and key:
         n, lo = int(key[0]), int(low)
@@ -463,13 +450,9 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     return f"{low}{rest}"
 
 
-def _norm_unit(value) -> str:
-    return "".join(ch for ch in str(value or "").upper() if ch.isalnum())
-
-
 def _unit(row: dict) -> str:
     """The account's own unit designator, normalized; "" when it has none."""
-    return _norm_unit(row.get("unit"))
+    return norm_unit(row.get("unit"))
 
 
 def _candidates(rows: list[dict], address: str | None) -> list[dict]:
@@ -479,7 +462,7 @@ def _candidates(rows: list[dict], address: str | None) -> list[dict]:
     never let a wrong account through: the address confirmation in
     ``select_parcel`` still runs on whatever is left.
     """
-    typed = _norm_unit(unit_of(address))
+    typed = norm_unit(unit_of(address))
     if typed:
         mine = [r for r in rows if _unit(r) == typed]
         if any(same_address(address, _address_of(r, address)) for r in mine):
@@ -629,22 +612,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Philadelphia's assessment roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address with the reader's unit carried
-    over (``_shared.with_unit``). It confirms the account and, for a
-    condominium, picks the unit; without one the lookup still answers wherever
-    the point lands in a parcel holding exactly one account.
-
-    Fails open on everything — a timeout, a Carto error body, a renamed column.
-    The caller keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Philadelphia assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Philadelphia", _lookup_cached)

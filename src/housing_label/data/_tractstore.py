@@ -114,6 +114,14 @@ def load_tract_store(path: pathlib.Path, width: int) -> TractStore:
     return TractStore(idx, num, strc, numcols, strcols)
 
 
+def load_first(width: int, *paths: pathlib.Path) -> TractStore | dict:
+    """The first of ``paths`` that is bundled, as a store; {} when none is."""
+    for path in paths:
+        if path.exists():
+            return load_tract_store(path, width)
+    return {}
+
+
 def _intern(vals: list) -> list:
     """Intern/dedupe text so 85k rows share a handful of repeated strings."""
     cache: dict = {}

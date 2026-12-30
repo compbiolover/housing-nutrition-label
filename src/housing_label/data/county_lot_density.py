@@ -20,11 +20,10 @@ must degrade to the national average rather than silently disable the correction
 
 from __future__ import annotations
 
-import csv
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import num as _num
+from housing_label.data._util import geoid_rows, num as _num
 
 _DIR = pathlib.Path(__file__).resolve().parent
 _CSV = _DIR / "county_lot_density.csv"
@@ -38,16 +37,7 @@ _US_FALLBACK_DU_ACRE = 0.604934
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit, zero-padded) -> row."""
-    table: dict[str, dict] = {}
-    if not _CSV.exists():
-        return table
-    with _CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            raw = str(row.get("geoid", "")).strip()
-            if not raw:            # skip blanks before zero-padding, else zfill
-                continue           # would clobber the "00000" national row
-            table[raw.zfill(5)] = row
-    return table
+    return geoid_rows(_CSV)
 
 
 def _result(row: dict, resolved: str) -> dict:

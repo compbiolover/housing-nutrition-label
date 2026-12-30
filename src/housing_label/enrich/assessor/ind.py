@@ -140,18 +140,15 @@ cache in process, bundle nothing, never fetch owner data.
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    address_key, deadline_from, guarded_lookup, num, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Indiana county assessors"
 ATTRIBUTION = "Vanderburgh County Assessor parcel and dwelling data (keyless)"
@@ -338,7 +335,11 @@ def _parcel_at(lat: float, lon: float, address: str | None, county_fips: str,
 
 @lru_cache(maxsize=4096)
 def _lookup_cached(lat: float, lon: float, address: str | None,
-                   county_fips: str, _bucket: int = 0) -> AssessorRecord | None:
+                   county_fips: str | None, _bucket: int = 0) -> AssessorRecord | None:
+    # With one county configured, a call without a county means Vanderburgh.
+    county_fips = county_fips or "18163"
+    if county_fips not in COUNTY_FIPS:
+        return None
     found = _parcel_at(lat, lon, address, county_fips)
     if not found:
         return None
@@ -366,24 +367,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on; with only one
-    county configured, a direct call without it means Vanderburgh, and a county
-    passed explicitly but not configured is answered with None.
-
-    Fails open on everything — a timeout, a 500, a truncated page
-    (``_shared.TruncatedResponse``), a renamed column.
-    """
-    try:
-        fips = str(county_fips).strip().zfill(5) if county_fips else "18163"
-        if fips not in COUNTY_FIPS:
-            return None
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Indiana assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Indiana", _lookup_cached, takes_county=True)

@@ -71,19 +71,16 @@ drawn from the residential table, so the measurement describes houses only — s
 
 from __future__ import annotations
 
-import logging
 import re
 import time
 from functools import lru_cache
 
 from housing_label.enrich.assessor._shared import (
-    TIMEOUT, address_key, arcgis_parcels, cache_bucket, deadline_from, get_json,
-    num, same_address, select_parcel, strip_unit, unit_of,
+    TIMEOUT, address_key, arcgis_parcels, deadline_from, get_json, guarded_lookup,
+    num, same_address, same_unit, select_parcel, strip_unit, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 COUNTY_FIPS = frozenset({"11001"})          # District of Columbia
 NAME = "DC Office of Tax and Revenue"
@@ -282,18 +279,6 @@ def _split_unit(address: str | None) -> tuple[str, str | None]:
     return text, None
 
 
-def _same_unit(a: str | None, b: str | None) -> bool:
-    """Whether two unit designators are the same one.
-
-    Case and punctuation vary between what a reader types and what the District
-    records ("#3-B", "3B"). Nothing else is normalized: leading zeros stay
-    significant because unit 01 and unit 1 can both exist in one building.
-    """
-    def norm(v):
-        return "".join(ch for ch in str(v or "").upper() if ch.isalnum())
-    return bool(norm(a)) and norm(a) == norm(b)
-
-
 def _condo_ssl(base: str, unit: str, *, deadline: float | None = None) -> str | None:
     """The SSL of this unit, or None — never a guess at which unit was meant.
 
@@ -316,7 +301,7 @@ def _condo_ssl(base: str, unit: str, *, deadline: float | None = None) -> str | 
         a = (feat or {}).get("attributes") or {}
         if not same_address(base, a.get("PRIMARY_ADDRESS"), _LOCALITY):
             continue
-        if _same_unit(unit, a.get("UNIT_NUMBER")) and (a.get("CONDO_SSL") or "").strip():
+        if same_unit(unit, a.get("UNIT_NUMBER")) and (a.get("CONDO_SSL") or "").strip():
             hits.append(a["CONDO_SSL"].strip())
     return hits[0] if len(set(hits)) == 1 else None
 
@@ -422,17 +407,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     return _condo_record(address, deadline=started + CONDO_TIMEOUT)
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What the District says is standing at this point, or None.
-
-    Fails open on everything, like every adapter: a timeout, a 500, a reorganized
-    layer, a parcel with no residential row. The caller then keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("DC assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("DC", _lookup_cached)

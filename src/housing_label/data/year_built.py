@@ -34,11 +34,11 @@ quantile at all, rather than shipped to a runtime that could not act on it.
 
 from __future__ import annotations
 
-import csv
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import num as _num
+from housing_label.data._tractstore import load_first
+from housing_label.data._util import geoid_rows, num as _num
 
 _DIR = pathlib.Path(__file__).resolve().parent
 _TRACT_CSV = _DIR / "year_built_tracts.csv"          # plain CSV accepted if present
@@ -64,11 +64,7 @@ def _tract_table():
     The ~84k-row table costs 60–190 MB as row dicts and a few MB as typed columns,
     which is the difference between fitting and not fitting on a 512 MB instance.
     """
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    if not path.exists():
-        return {}
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, 11)
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 @lru_cache(maxsize=1)
@@ -77,15 +73,7 @@ def _county_table() -> dict[str, dict]:
 
     Small enough (~3.2k rows) that a plain dict costs nothing.
     """
-    table: dict[str, dict] = {}
-    if not _COUNTY_CSV.exists():
-        return table
-    with _COUNTY_CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            geoid = (row.get("geoid") or "").strip()
-            if geoid:
-                table[geoid.zfill(5)] = row
-    return table
+    return geoid_rows(_COUNTY_CSV)
 
 
 def _reading(row, geo_level: str) -> dict | None:

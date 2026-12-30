@@ -89,7 +89,13 @@ import zipfile
 import numpy as np
 import requests
 
-_DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import max_record_count  # noqa: E402
+
+_DATA_DIR = _ROOT / "src" / "housing_label" / "data"
 
 SERVICE_BASE = (
     "https://services3.arcgis.com/0Fs3HcaFfvzXvm7w/arcgis/rest/services/"
@@ -730,23 +736,13 @@ def _out_columns() -> list[str]:
     return cols
 
 
-def _layer_max_record_count(service: str, default: int = 2000) -> int:
-    """The layer's server-enforced maxRecordCount (default if metadata fails)."""
-    try:
-        r = requests.get(service, params={"f": "json"}, headers=HEADERS, timeout=60)
-        r.raise_for_status()
-        return int(r.json().get("maxRecordCount") or default)
-    except (requests.RequestException, ValueError, TypeError):
-        return default
-
-
 def fetch_features(service: str, id_field: str) -> list[dict]:
     """Page through every feature in a layer, newest ArcGIS pagination."""
     fields = ",".join(_cmra_fields(id_field))
     rows: list[dict] = []
     # Cap the page size at the layer's maxRecordCount so the server can't
     # silently return fewer rows than requested.
-    page = min(2000, _layer_max_record_count(service))
+    page = min(2000, max_record_count(service, HEADERS))
     offset = 0
     while True:
         params = {

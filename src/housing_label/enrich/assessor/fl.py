@@ -160,16 +160,13 @@ repository.
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 
 from housing_label.enrich.assessor._shared import (
-    arcgis_parcels, cache_bucket, deadline_from, num, select_parcel,
+    arcgis_parcels, deadline_from, guarded_lookup, num, select_parcel,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # All 67 Florida counties. Florida's county FIPS codes are the odd numbers from
 # 12001 to 12133 — with two wrinkles worth spelling out, because both are the kind
@@ -348,22 +345,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Florida's county rolls say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address. It is used only to confirm the
-    parcel, and the lookup still works without one wherever the coordinate lands
-    inside a boundary.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    state has no record for. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Florida assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Florida", _lookup_cached)

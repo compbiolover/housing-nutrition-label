@@ -5,7 +5,7 @@ Returns a tract's (or county's) **Health Impact index**: a 0-100 score where 100
 not a within-county rank: each tract is scored against the full national
 distribution of US census tracts (population-weighted), so a "70" means the same
 thing in Memphis and in Denver. This is the fix for the old within-county
-``rank(pct=True)`` in ``enrich/health.py`` that re-baselined every county to a
+``rank(pct=True)`` that re-baselined every county to a
 median of ~50 and made health scores incomparable across locations.
 
 Data
@@ -38,7 +38,8 @@ from __future__ import annotations
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import num as _num
+from housing_label.data._tractstore import load_first
+from housing_label.data._util import num as _num, resolve_county, resolve_tract
 
 DATA_VINTAGE = "CDC PLACES 2023 BRFSS (crude prevalence, adults 18+; national percentile)"
 US_AVG_LABEL = f"US national average ({DATA_VINTAGE})"
@@ -55,22 +56,14 @@ MEASURE_COLS = [
 ]
 
 
-def _load_rows(path: pathlib.Path, width: int):
-    """geoid (zero-padded to ``width``) -> crosswalk row, as a compact columnar
-    store (memory-efficient drop-in for the old ``{geoid: raw-row}`` dict)."""
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, width)
-
-
 @lru_cache(maxsize=1)
 def _tract_table() -> dict[str, dict]:
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    return _load_rows(path, 11) if path.exists() else {}
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 @lru_cache(maxsize=1)
 def _county_table() -> dict[str, dict]:
-    return _load_rows(_CSV, 5) if _CSV.exists() else {}
+    return load_first(5, _CSV)
 
 
 @lru_cache(maxsize=1)
@@ -142,20 +135,9 @@ def _resolved(row: dict, geo_level: str, geoid: str) -> dict | None:
 
 def health_for_county(county_fips: str | None) -> dict:
     """Health Impact index for a 5-digit county FIPS (county -> national fallback)."""
-    fips = str(county_fips).strip().zfill(5) if county_fips else None
-    row = _county_table().get(fips) if fips else None
-    result = _resolved(row, "county", fips) if row is not None else None
-    return result or _us_result()
+    return resolve_county(county_fips, _county_table, _resolved, _us_result)
 
 
 def health_for_tract(tract_geoid: str | None) -> dict:
     """Health Impact index for an 11-digit tract GEOID (tract -> county -> national)."""
-    geoid = str(tract_geoid).strip().zfill(11) if tract_geoid else None
-    if geoid:
-        row = _tract_table().get(geoid)
-        if row is not None:
-            result = _resolved(row, "tract", geoid)
-            if result is not None:
-                return result
-        return health_for_county(geoid[:5])
-    return health_for_county(None)
+    return resolve_tract(tract_geoid, _tract_table, _resolved, health_for_county)

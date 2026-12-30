@@ -250,8 +250,8 @@ def test_a_typed_unit_nobody_names_falls_back_to_the_unitless_candidates():
 
 
 def test_unit_spellings_fold_but_leading_zeros_do_not():
-    assert pdx._norm_unit("#C-1") == pdx._norm_unit("c1")
-    assert pdx._norm_unit("01") != pdx._norm_unit("1")
+    assert pdx.norm_unit("#C-1") == pdx.norm_unit("c1")
+    assert pdx.norm_unit("01") != pdx.norm_unit("1")
 
 
 # ── the one-dwelling rule for floor area ───────────────────────────────────────

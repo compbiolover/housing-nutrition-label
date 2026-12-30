@@ -70,7 +70,7 @@ constant and only the touchdown count moved.
 
 ## Data & build
 
-`scripts/build_nri_tornado.py` fetches the two public FEMA NRI Esri Feature
+`scripts/build_nri.py tornado` fetches the two public FEMA NRI Esri Feature
 Services (same org as the wildfire build) and bundles them offline:
 
 - county : `National_Risk_Index_Counties/FeatureServer/0` — 3,232 counties → `nri_tornado.csv`

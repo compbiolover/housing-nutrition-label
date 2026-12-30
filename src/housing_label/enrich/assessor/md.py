@@ -285,18 +285,16 @@ answer in ``_record_at`` and ``_record`` now prevent.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    address_key, deadline_from, guarded_lookup, num, same_unit, select_parcel,
+    unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # All 23 Maryland counties and Baltimore City. The counties are the odd codes from
 # 24001 to 24047 — except 24007, which is not assigned to any county (the repository's
@@ -427,14 +425,6 @@ def _row_unit(row: dict) -> str | None:
         return None
     m = _ROW_UNIT_RE.match(raw)
     return m.group(1) if m else None
-
-
-def _same_unit(a: str | None, b: str | None) -> bool:
-    """Whether two unit designators are the same one — case and punctuation aside.
-    Leading zeros stay significant, as in the District's adapter."""
-    def norm(v):
-        return "".join(ch for ch in str(v or "").upper() if ch.isalnum())
-    return bool(norm(a)) and norm(a) == norm(b)
 
 
 def _is_unit_record(row: dict) -> bool:
@@ -601,7 +591,7 @@ def _choose_unit(fetch, unit: str, asked: str | None) -> dict | None:
     records of that unit before the shared chooser sees them, so the other units at
     the same street address are not rivals."""
     return select_parcel(
-        lambda d: [r for r in fetch(d) if _same_unit(unit, _row_unit(r))],
+        lambda d: [r for r in fetch(d) if same_unit(unit, _row_unit(r))],
         asked, _address_of)
 
 
@@ -664,22 +654,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     return _record_at(lat, lon, address)
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Maryland's assessment roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (with the reader's unit carried
-    over by ``assessor_address``). It confirms the parcel, and its unit picks a
-    condominium unit; the lookup still works without one wherever the coordinate
-    lands inside a boundary.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    roll has no record for. The caller then keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Maryland assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Maryland", _lookup_cached)

@@ -46,9 +46,10 @@ per-function level.
 
 from __future__ import annotations
 
-import csv
 import pathlib
 from functools import lru_cache
+
+from housing_label.data._util import geoid_rows, num as _num
 
 DATA_VINTAGE = "Census of Governments 2022 (per-capita local direct expenditure)"
 US_AVG_LABEL = f"US national average ({DATA_VINTAGE})"
@@ -60,22 +61,10 @@ _NATIONAL_GEOID = "00000"
 COMPONENTS = ["roads", "water_sewer", "fire", "police", "sanitation", "parks"]
 
 
-from housing_label.data._util import num as _num  # shared CSV-cell float coercion
-
-
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit, zero-padded) → raw crosswalk row."""
-    table: dict[str, dict] = {}
-    if not _CSV.exists():
-        return table
-    with _CSV.open(newline="") as f:
-        for row in csv.DictReader(f):
-            raw = str(row.get("geoid", "")).strip()
-            if not raw:                 # skip blank GEOIDs before zero-padding
-                continue                # (else zfill would clobber the "00000" national row)
-            table[raw.zfill(5)] = row
-    return table
+    return geoid_rows(_CSV)
 
 
 def _multipliers(row: dict) -> dict[str, float]:

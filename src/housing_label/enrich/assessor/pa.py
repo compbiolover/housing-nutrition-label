@@ -287,7 +287,6 @@ live, cache in process, bundle nothing — with each county credited on the reco
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -295,12 +294,10 @@ from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    cache_bucket, deadline_from, num, same_address, select_parcel, unit_of,
+    deadline_from, guarded_lookup, num, same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Pennsylvania county assessment offices"
 ATTRIBUTION = ("Montgomery, York, Northampton and Cumberland County (PA) assessment "
@@ -317,8 +314,7 @@ CUMBERLAND_URL = ("https://services1.arcgis.com/1Cfo0re3un0w6a30/arcgis/rest/ser
                   "/Tax_Parcels/FeatureServer/0/query")
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (the registry always does). See ``_county_at``.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb"
-              "/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: How long a county service may go quiet before the silence is a stall, and the
 #: budget for a whole lookup. Both are the SHARED defaults, kept on purpose and
@@ -889,15 +885,7 @@ def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
     if not any(x0 <= lon <= x1 and y0 <= lat <= y1
                for x0, y0, x1, y1 in _EXTENTS.values()):
         return None
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, READ_SLICE_S) or {}
-    found = {_text((f or {}).get("attributes", {}).get("GEOID"))
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
+    return _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
 
 
 # ── the record ─────────────────────────────────────────────────────────────────
@@ -955,22 +943,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (carrying the reader's unit,
-    via ``location.assessor_address``), used to confirm the parcel and, for a
-    condominium, the unit. ``county_fips`` is the county the registry routed on;
-    without it the county is looked up from the point (one extra request).
-
-    Fails open on everything — a timeout, a 500, a truncated page, a renamed
-    column. The caller then keeps whatever it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Pennsylvania assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
-
+lookup = guarded_lookup("Pennsylvania", _lookup_cached, takes_county=True)

@@ -62,6 +62,7 @@ for _p in (_ROOT, _ROOT / "src"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from scripts._common import weighted_quantile  # noqa: E402
 # One definition of the panel, imported rather than restated — the building axis
 # and the per-dimension curves underneath it must be calibrated on the same stock,
 # or the axis would rank against a population its own members never saw.
@@ -69,17 +70,6 @@ from scripts.calibrate_construction_percentiles import (  # noqa: E402
     ARCHETYPES, _download_centroids, _households)
 
 PERCENTILES = [1, 5, 10, 25, 50, 75, 90, 95, 99]
-
-
-def weighted_quantile(pairs: list[tuple[float, float]], pct: float) -> float:
-    """`pairs` sorted by value; pct in 0-100. Lower-weighted-CDF convention."""
-    total = sum(w for _, w in pairs)
-    target, acc = total * pct / 100.0, 0.0
-    for v, w in pairs:
-        acc += w
-        if acc >= target:
-            return v
-    return pairs[-1][0]
 
 
 def build_panel(n_counties: int | None = None, progress=None):

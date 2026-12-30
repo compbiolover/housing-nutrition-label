@@ -242,18 +242,16 @@ adapter takes regardless — query live, cache in process, bundle nothing.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    address_key, deadline_from, guarded_lookup, norm_unit, num, select_parcel,
+    unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 #: The three counties RLIS compiles, each in full (see "Coverage" above).
 #: County FIPS → the one-letter code RLIS writes in its own ``COUNTY`` column.
@@ -350,11 +348,6 @@ def _single_house_number(address: str | None) -> bool:
     return head.isdigit()
 
 
-def _norm_unit(unit: str | None) -> str:
-    """Case and punctuation folded ("#C-1" = "c1"); leading zeros kept."""
-    return "".join(ch for ch in str(unit or "").upper() if ch.isalnum())
-
-
 def _area(row: dict, typed_unit: str | None) -> float | None:
     """``BLDGSQFT`` when it is one home's floor area, otherwise None."""
     area = num(row.get("BLDGSQFT"))
@@ -370,7 +363,7 @@ def _area(row: dict, typed_unit: str | None) -> float | None:
                 and own_unit is None and _single_house_number(address) else None)
     if pc[2] == "2":
         return (area if own_unit and typed_unit
-                and _norm_unit(own_unit) == _norm_unit(typed_unit) else None)
+                and norm_unit(own_unit) == norm_unit(typed_unit) else None)
     return None
 
 
@@ -405,8 +398,8 @@ def _for_unit(rows: list[dict], unit: str) -> list[dict]:
     no taxlot names the unit (Washington County writes none), the unit-less ones
     are all there is, and the address check decides as usual.
     """
-    want = _norm_unit(unit)
-    named = [r for r in rows if _norm_unit(unit_of(r.get("SITEADDR"))) == want]
+    want = norm_unit(unit)
+    named = [r for r in rows if norm_unit(unit_of(r.get("SITEADDR"))) == want]
     return named or [r for r in rows if unit_of(r.get("SITEADDR")) is None]
 
 
@@ -497,14 +490,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What the three county rolls, via RLIS, say is standing at this point, or None.
-
-    Fails open on everything; the caller then keeps whatever it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Portland-metro assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Portland-metro", _lookup_cached)
