@@ -79,6 +79,13 @@ JURISDICTIONS = {
                  "drawn in proportion to each county's housing units",
         "sampler": "adapter", "basis": "adapter", "adapter": "ca",
     },
+    "santa_clara": {
+        "source": "Santa Clara County Assessor (Planning and Development public parcels)",
+        "label": "Santa Clara County, California",
+        "scope": "parcels with a year built, condominium units included and typed with "
+                 "their unit (the county publishes no property use, so some are not homes)",
+        "sampler": "adapter", "basis": "adapter", "adapter": "santa_clara",
+    },
     "sf": {
         "source": "San Francisco Office of the Assessor-Recorder (DataSF secured roll)",
         "label": "San Francisco, California",

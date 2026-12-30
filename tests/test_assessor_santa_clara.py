@@ -110,3 +110,17 @@ def test_a_unit_filed_without_its_number_does_not_answer_for_another(lookup):
 
 def test_the_registry_routes_the_county_here():
     assert A.adapter_for_county("06085") is sc
+
+
+@pytest.mark.parametrize("situs, typed", [
+    ("2617 MALAGA DR SAN JOSE CA 95125-5841", "2617 MALAGA DR, San Jose, CA 95125"),
+    ("1057 SAGINAW TR 101 SUNNYVALE CA 94089-1234", "1057 SAGINAW TER #101, Sunnyvale, CA 94089"),
+    ("200 E SANTA CLARA ST SAN JOSE CA", "200 E SANTA CLARA ST, San Jose, CA 95113"),
+    ("1057 SAGINAW TR APT 4 SUNNYVALE CA 94089", "1057 SAGINAW TER APT 4, Sunnyvale, CA 94089"),
+    ("NO NUMBER RD", "NO NUMBER RD"),       # unreadable: passed on, not hidden
+    (None, ""),
+])
+def test_the_benchmark_types_the_situs_as_a_resident_would(monkeypatch, situs, typed):
+    from scripts.benchmark_samplers import santa_clara as sampler
+    monkeypatch.setattr(sampler, "zip_at", lambda lat, lon: "95113")
+    assert sampler._address(_row(situs), (37.3, -121.9)) == typed

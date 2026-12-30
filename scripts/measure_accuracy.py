@@ -210,6 +210,39 @@ def _parcel_matches(loc, row: dict) -> bool:
 PER_UNIT_AREA = frozenset({"dc-condo"})
 
 
+#: Cal OES's public copy of the 2022 National Structure Inventory: the same structures,
+#: ids and columns as the USACE service except ``resunits``, for which the label already
+#: falls back to the occupancy class. California is what it was checked for.
+NSI_COPY_URL = ("https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/"
+                "National_Structure_Inventory_2022_USACE/FeatureServer/0/query")
+_NSI_COPY_FIELDS = "x,y,occtype,bldgtype,num_story,sqft,found_type,med_yr_blt,source"
+
+
+def _use_nsi_copy() -> list:
+    """Read buildings from ``NSI_COPY_URL`` for this run; returns the failed queries.
+
+    For when USACE's service is down. The label fails open, so scoring through the
+    outage would grade the baseline without its main source and publish an adapter
+    gain that is partly the outage.
+    """
+    from housing_label.enrich import structure
+    from scripts.benchmark_samplers import get
+    failed = []
+
+    def query(lat: float, lon: float, half: float) -> list[dict]:
+        body = get(NSI_COPY_URL, {
+            "geometry": f"{lon - half:.5f},{lat - half:.5f},{lon + half:.5f},{lat + half:.5f}",
+            "geometryType": "esriGeometryEnvelope", "inSR": "4326",
+            "outFields": _NSI_COPY_FIELDS, "returnGeometry": "false", "f": "json"})
+        if body is None or "features" not in body or body.get("exceededTransferLimit"):
+            failed.append((lat, lon))
+            raise structure.NSIUnavailable("the NSI copy did not answer in full")
+        return [f["attributes"] for f in body["features"]]
+
+    structure._nsi_query = query
+    return failed
+
+
 def _score_arms(row: dict, juris: str) -> dict | None:
     """Score one benchmark address three ways off a single location resolve."""
     from housing_label.simulate.house import build_label_parts, label_payload
@@ -714,6 +747,8 @@ def _section(key: str, data: dict, *, depth: int = 0) -> str:
 
     scope = m.get("scope")
     scope_html = (f" Scope: {html.escape(scope)}." if scope else "")
+    if m.get("buildings_note"):
+        scope_html += f" {html.escape(m['buildings_note'])}."
     return f"""
 <{h_top} id="{html.escape(key)}">{html.escape(LABELS.get(key, key))}</{h_top}>
 
@@ -1495,6 +1530,9 @@ def main() -> int:
     ap.add_argument("--replicates", type=int, default=1, metavar="N",
                     help="score the benchmark N times and publish the observed "
                          "range as well as the point estimate (default 1)")
+    ap.add_argument("--nsi-copy", action="store_true",
+                    help="California only: read buildings from Cal OES's copy of the "
+                         "2022 NSI while USACE's service is down; the page says so")
     ap.add_argument("--jurisdiction", choices=sorted(LABELS), default=None,
                     help="which benchmark to score (default cook)")
     args = ap.parse_args()
@@ -1525,6 +1563,7 @@ def main() -> int:
                                # which is the failure the whole block exists for and
                                # which the new flag walked straight past.
                                ("--replicates", args.replicates != 1),
+                               ("--nsi-copy", args.nsi_copy),
                                ("--jurisdiction", args.jurisdiction is not None)) if on]
     if len(no_score) > 1:
         raise SystemExit(
@@ -1676,6 +1715,7 @@ def main() -> int:
     import housing_label.simulate.location  # noqa: F401
     from housing_label.enrich.assessor import assessor_for_point  # noqa: F401
 
+    nsi_failed = _use_nsi_copy() if args.nsi_copy else []
     replicates = []
     for r in range(args.replicates):
         tag = f"[run {r + 1}/{args.replicates}] " if args.replicates > 1 else ""
@@ -1710,6 +1750,14 @@ def main() -> int:
 
     resolved = sum(1 for c in cases if c["resolved"])
     mismatched = sum(1 for c in cases if c.get("parcel_mismatch"))
+    if nsi_failed:
+        raise SystemExit(f"{len(nsi_failed)} building queries failed, so some rows were "
+                         f"scored without the baseline's main source. Run it again.")
+    if args.nsi_copy:
+        meta["buildings_note"] = (
+            "The federal building inventory was offline for this run, so buildings were "
+            "read from the California Office of Emergency Services' copy of its 2022 "
+            "release. Other sections read the live service")
     measured = {
         # Three counts, and they mean different things:
         #   drawn    what the builder asked the assessor for
