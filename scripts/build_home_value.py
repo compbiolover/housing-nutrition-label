@@ -39,9 +39,14 @@ import csv
 import gzip
 import pathlib
 import sys
-import time
 
-import requests
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import (  # noqa: E402
+    COUNTY_PREFIX, NATION_GEOID, TRACT_PREFIX, download, norm_geoid,
+)
 
 _DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 HEADERS = {"User-Agent": "housing-nutrition-label/0.1 (home-value crosswalk build)"}
@@ -51,41 +56,8 @@ _SF = (f"https://www2.census.gov/programs-surveys/acs/summary_file/{ACS_YEAR}"
        "/table-based-SF/data/5YRData")
 VALUE_URL = f"{_SF}/acsdt5y{ACS_YEAR}-b25077.dat"   # median home value
 
-TRACT_PREFIX = "1400000US"
-COUNTY_PREFIX = "0500000US"
-NATION_GEOID = "0100000US"
-NATIONAL_OUT = "00000"
-
 OUT_COLUMNS = ["geoid", "geo_level", "median_value"]
 OUT_PATH = _DATA_DIR / "home_value.csv.gz"
-
-
-def _download(url: str, dest: pathlib.Path, *, min_size: int = 1 << 20) -> pathlib.Path:
-    """Stream a URL to ``dest`` with retry/back-off; reuse a valid cached file.
-
-    Downloads into a ``.part`` sidecar and atomically renames on success, so an
-    interrupted run never leaves a truncated file that looks like a valid cache."""
-    if dest.exists() and dest.stat().st_size >= min_size:
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.0f} MB)", file=sys.stderr)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    for attempt in range(4):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=300, stream=True) as r:
-                r.raise_for_status()
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(1 << 20):
-                        f.write(chunk)
-            tmp.replace(dest)            # atomic: only a complete file becomes the cache
-            return dest
-        except requests.RequestException as exc:
-            print(f"  attempt {attempt+1} failed: {exc}", file=sys.stderr)
-            tmp.unlink(missing_ok=True)
-            if attempt == 3:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
 
 
 def _parse(path: pathlib.Path) -> dict[str, float]:
@@ -118,14 +90,6 @@ def _geo_level(geo_id: str) -> str:
     return "tract" if geo_id.startswith(TRACT_PREFIX) else "county"
 
 
-def _norm_geoid(geo_id: str) -> str:
-    if geo_id == NATION_GEOID:
-        return NATIONAL_OUT
-    if geo_id.startswith(TRACT_PREFIX):
-        return geo_id[len(TRACT_PREFIX):]
-    return geo_id[len(COUNTY_PREFIX):]
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cache", default=str(_DATA_DIR.parent.parent.parent / ".home_value_cache"),
@@ -134,7 +98,8 @@ def main() -> None:
     cache = pathlib.Path(args.cache)
 
     print(f"Downloading ACS {ACS_YEAR} B25077 (median home value) …", file=sys.stderr)
-    path = _download(VALUE_URL, cache / f"acsdt5y{ACS_YEAR}-b25077.dat")
+    path = download(VALUE_URL, cache / f"acsdt5y{ACS_YEAR}-b25077.dat",
+                    min_size=1 << 20, headers=HEADERS, timeout=300)
     values = _parse(path)
 
     rows = []
@@ -142,7 +107,7 @@ def main() -> None:
     for geo_id, v in values.items():
         level = _geo_level(geo_id)
         counts[level] += 1
-        rows.append({"geoid": _norm_geoid(geo_id), "geo_level": level,
+        rows.append({"geoid": norm_geoid(geo_id), "geo_level": level,
                      "median_value": round(v)})
     # tract, then county, then national — deterministic order
     order = {"tract": 0, "county": 1, "us": 2}

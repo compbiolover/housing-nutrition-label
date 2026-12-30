@@ -60,6 +60,8 @@ for _p in (_ROOT, _ROOT / "src"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from scripts._common import weighted_quantile  # noqa: E402
+
 _DATA = _ROOT / "src" / "housing_label" / "data"
 _CLIMATE = _DATA / "climate_projections_tracts.csv.gz"
 _SOCIO = _DATA / "socio_tracts.csv.gz"
@@ -87,19 +89,6 @@ def load() -> tuple[list[dict], dict[str, float]]:
     weights = {r["geoid"].zfill(11): float(r["households"] or 0)
                for r in _rows(_SOCIO)}
     return climate, weights
-
-
-def weighted_quantile(pairs: list[tuple[float, float]], pct: float) -> float:
-    """`pairs` sorted by value; pct in 0-100. Lower-weighted-CDF convention."""
-    total = sum(w for _, w in pairs)
-    if total <= 0:
-        raise ValueError("total weight is zero")
-    target, acc = total * pct / 100.0, 0.0
-    for v, w in pairs:
-        acc += w
-        if acc >= target:
-            return v
-    return pairs[-1][0]
 
 
 def anchors(climate: list[dict], weights: dict[str, float],

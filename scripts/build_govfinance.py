@@ -67,11 +67,14 @@ import csv
 import io
 import pathlib
 import sys
-import time
 import zipfile
 from collections import defaultdict
 
-import requests
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import download  # noqa: E402
 
 _DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 HEADERS = {"User-Agent": "housing-nutrition-label/0.1 (gov-finance crosswalk build)"}
@@ -139,29 +142,6 @@ OUT_COLUMNS = (["geoid", "county_name", "state", "pop"]
                + [f"mult_{c}" for c in COMPONENTS]
                + [f"fee_{c}" for c in COMPONENTS]
                + ["school_tax_share", "resolved"])
-
-
-def _download(url: str, dest: pathlib.Path, *, min_size: int = 1024) -> pathlib.Path:
-    """Stream a URL to ``dest`` with retry/back-off; reuse a valid cached file."""
-    if dest.exists() and dest.stat().st_size >= min_size:
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.0f} MB)", file=sys.stderr)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(4):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=180, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            return dest
-        except requests.RequestException:
-            if attempt == 3:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
 
 
 def parse_county_records(fin_text: io.TextIOBase):
@@ -333,8 +313,10 @@ def main() -> int:
                          or (pathlib.Path(__file__).resolve().parents[1] / ".govfin_cache"))
     print(f"Gov-finance build. Cache: {cache}", file=sys.stderr)
 
-    zip_path = _download(COG_ZIP, cache / f"{COG_YEAR}_Individual_Unit_File.zip", min_size=1 << 20)
-    pep_path = _download(PEP_CSV, cache / "co-est-alldata.csv", min_size=1 << 20)
+    zip_path = download(COG_ZIP, cache / f"{COG_YEAR}_Individual_Unit_File.zip", min_size=1 << 20,
+                        headers=HEADERS)
+    pep_path = download(PEP_CSV, cache / "co-est-alldata.csv", min_size=1 << 20,
+                        headers=HEADERS)
 
     print("Parsing finance records …", file=sys.stderr)
     with zipfile.ZipFile(zip_path) as zf:

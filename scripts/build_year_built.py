@@ -86,10 +86,14 @@ import argparse
 import logging
 import pathlib
 import sys
-import time
 
 import pandas as pd
-import requests
+
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import NATIONAL_OUT, acs_columns, download, norm_geoid  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s  %(message)s")
 log = logging.getLogger("build_year_built")
@@ -101,10 +105,6 @@ ACS_YEAR = 2024
 _SF = (f"https://www2.census.gov/programs-surveys/acs/summary_file/{ACS_YEAR}"
        "/table-based-SF/data/5YRData")
 
-TRACT_PREFIX = "1400000US"
-COUNTY_PREFIX = "0500000US"
-NATION_GEOID = "0100000US"
-NATIONAL_OUT = "00000"
 
 # Buckets OLDEST → NEWEST as half-open [lo, hi) year spans, paired with the B25034
 # column that counts them. Order is load-bearing: the CDF is accumulated in this
@@ -153,72 +153,6 @@ YEAR_MIN, YEAR_MAX = 1800, ACS_YEAR + 1
 AGREE_TOL_YEARS = 3.0
 AGREE_SHARE = 0.95
 
-TIMEOUT = 240
-MAX_RETRIES = 4
-
-
-def _download(url: str, dest: pathlib.Path, min_size: int = 1 << 20) -> pathlib.Path:
-    if dest.exists() and dest.stat().st_size >= min_size:
-        log.info("  cached %s (%.0f MB)", dest.name, dest.stat().st_size / 1e6)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(MAX_RETRIES):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            log.info("  downloaded %s (%.0f MB)", dest.name, dest.stat().st_size / 1e6)
-            return dest
-        except requests.RequestException as exc:
-            log.warning("  download attempt %d failed: %s", attempt + 1, exc)
-            if attempt == MAX_RETRIES - 1:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
-
-
-def _parse_table(path: pathlib.Path, cols: list[str]) -> dict[str, dict]:
-    """geoid(GEO_ID) -> {col: float} for the wanted cols, tract/county/national only.
-
-    ACS suppression jam values (large negatives) become None.
-    """
-    keep_prefix = (TRACT_PREFIX, COUNTY_PREFIX)
-    out: dict[str, dict] = {}
-    with path.open(encoding="latin-1") as f:
-        header = f.readline().rstrip("\n").split("|")
-        idx = {c: header.index(c) for c in cols if c in header}
-        missing = [c for c in cols if c not in idx]
-        if missing:
-            raise SystemExit(f"{path.name}: missing columns {missing}")
-        for line in f:
-            parts = line.rstrip("\n").split("|")
-            geoid = parts[0]
-            if not (geoid == NATION_GEOID or geoid.startswith(keep_prefix)):
-                continue
-            row = {}
-            for c, i in idx.items():
-                try:
-                    v = float(parts[i])
-                except (ValueError, IndexError):
-                    v = None
-                row[c] = v if (v is not None and v > -1e8) else None
-            out[geoid] = row
-    return out
-
-
-def _norm_geoid(geo_id: str) -> str:
-    if geo_id == NATION_GEOID:
-        return NATIONAL_OUT
-    if geo_id.startswith(TRACT_PREFIX):
-        return geo_id[len(TRACT_PREFIX):]
-    if geo_id.startswith(COUNTY_PREFIX):
-        return geo_id[len(COUNTY_PREFIX):]
-    return geo_id
-
 
 def quantile_year(counts: list[float], q: float) -> float | None:
     """The year at quantile ``q`` of a bucketed year-built distribution.
@@ -255,7 +189,7 @@ def derive(b25034: dict, b25035: dict) -> pd.DataFrame:
         raw = [src.get(c) for c, _, _ in BUCKETS]
         total = src.get(TOTAL_COL)
 
-        # Bucket completeness. `_parse_table` turns an ACS suppression jam value
+        # Bucket completeness. `acs_columns` turns an ACS suppression jam value
         # into None, and coercing that to zero would silently move every quantile —
         # a distribution missing its 1940s bucket looks like a place where nobody
         # built in the 1940s. Worse, the B25035 cross-check would not catch it,
@@ -267,13 +201,13 @@ def derive(b25034: dict, b25035: dict) -> pd.DataFrame:
         # not a fix for an observed defect — which is why it refuses the row and
         # says so rather than patching a zero in.
         if any(c is None for c in raw):
-            incomplete.append(_norm_geoid(g))
+            incomplete.append(norm_geoid(g))
             continue
         counts = [float(c) for c in raw]
         if total is None or total < MIN_UNITS:
             continue
         if abs(sum(counts) - total) > 0.5:
-            mismatched.append(_norm_geoid(g))
+            mismatched.append(norm_geoid(g))
         p25 = quantile_year(counts, 0.25)
         p50 = quantile_year(counts, 0.50)
         p75 = quantile_year(counts, 0.75)
@@ -285,7 +219,7 @@ def derive(b25034: dict, b25035: dict) -> pd.DataFrame:
         # a row, so an absent margin passes.
         moe = src.get(TOTAL_MOE_COL)
         if moe is not None and total > 0 and (moe / 1.645) / total > MAX_CV:
-            dropped.append(_norm_geoid(g))
+            dropped.append(norm_geoid(g))
             continue
 
         acs_med = (b25035.get(g) or {}).get(ACS_MEDIAN_COL)
@@ -293,7 +227,7 @@ def derive(b25034: dict, b25035: dict) -> pd.DataFrame:
             acs_med = None      # a jam value, not a date
 
         rows.append({
-            "geoid": _norm_geoid(g),
+            "geoid": norm_geoid(g),
             "p25": p25,
             "derived_median": p50,
             "acs_median": acs_med,
@@ -375,9 +309,10 @@ def main() -> int:
 
     parsed = {}
     for table, cols in NEEDED.items():
-        path = _download(f"{_SF}/acsdt5y{ACS_YEAR}-{table}.dat",
-                         cache / f"acsdt5y{ACS_YEAR}-{table}.dat")
-        parsed[table] = _parse_table(path, cols)
+        path = download(f"{_SF}/acsdt5y{ACS_YEAR}-{table}.dat",
+                        cache / f"acsdt5y{ACS_YEAR}-{table}.dat",
+                        min_size=1 << 20, headers=HEADERS, timeout=240)
+        parsed[table] = acs_columns(path, cols)
         log.info("Parsed %s: %d geographies.", table, len(parsed[table]))
 
     df = derive(parsed["b25034"], parsed["b25035"])

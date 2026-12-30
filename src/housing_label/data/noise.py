@@ -40,6 +40,7 @@ import csv
 import pathlib
 from functools import lru_cache
 
+from housing_label.data._tractstore import load_first
 from housing_label.data._util import interp as _interp, num as _num
 
 NOISE_VINTAGE = "BTS National Transportation Noise Exposure Map (2023, tract-level)"
@@ -75,16 +76,11 @@ MEDIAN_TRACT_PCT = _PCT_XS[3]        # 1.85% of residents at >=60 dB
 QUIET_FLOOR_SCORE = _PCT_YS[1]       # 90.0
 
 
-
 @lru_cache(maxsize=1)
 def _tract_table():
     """tract GEOID (11-digit) → row {pct_ge60db}, via the shared columnar
     TractStore (memory-frugal for the ~84k-tract table)."""
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    if not path.exists():
-        return {}
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, 11)
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 @lru_cache(maxsize=1)

@@ -72,11 +72,14 @@ import csv
 import pathlib
 import re
 import sys
-import time
 import xml.etree.ElementTree as ET
 import zipfile
 
-import requests
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import download  # noqa: E402
 
 _DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 HEADERS = {"User-Agent": "housing-nutrition-label/0.1 (school-millage crosswalk build)"}
@@ -98,29 +101,6 @@ OUT_COLUMNS = ["geoid", "state", "school_mo_rate", "school_is_rate",
                "is_exempt_weight", "owner_exempt_value", "resolved"]
 
 _XL = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
-
-
-def _download(url: str, dest: pathlib.Path, *, min_size: int = 1024) -> pathlib.Path:
-    """Stream a URL to ``dest`` with retry/back-off; reuse a valid cached file."""
-    if dest.exists() and dest.stat().st_size >= min_size:
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.1f} MB)", file=sys.stderr)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(4):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=180, stream=True) as r:
-                r.raise_for_status()
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                with tmp.open("wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 20):
-                        f.write(chunk)
-                tmp.replace(dest)
-            return dest
-        except requests.RequestException:
-            if attempt == 3:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
 
 
 def read_xlsx_rows(path: pathlib.Path, header_first_cell: str) -> list[dict]:
@@ -248,7 +228,8 @@ def main() -> int:
                          or (pathlib.Path(__file__).resolve().parents[1] / ".schoolmill_cache"))
     print(f"School-millage build (TX {TX_YEAR}). Cache: {cache}", file=sys.stderr)
 
-    path = _download(TX_URL, cache / f"tx-isd-rates-levies-{TX_YEAR}.xlsx", min_size=1 << 16)
+    path = download(TX_URL, cache / f"tx-isd-rates-levies-{TX_YEAR}.xlsx", min_size=1 << 16,
+                    headers=HEADERS)
     records = read_xlsx_rows(path, "CAD ID")
     print(f"  {len(records)} district-county rows", file=sys.stderr)
     rows = build_texas_rows(records)

@@ -37,10 +37,13 @@ import pathlib
 import re
 import struct
 import sys
-import time
 import zipfile
 
-import requests
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:     # so scripts._common imports when run directly
+    sys.path.insert(0, str(_ROOT))
+
+from scripts._common import download  # noqa: E402
 
 _DATA = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 OUT = _DATA / "climate_zones.csv"
@@ -49,28 +52,6 @@ ZIP_URL = "https://basc.pnnl.gov/sites/default/files/ClimateZoneDataFiles.zip"
 # The PNNL host rejects the default python-requests UA (WAF), so present a browser UA.
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)", "Accept": "application/zip,*/*"}
 DBF_MEMBER = "ClimateZones.dbf"
-TIMEOUT = 120
-MAX_RETRIES = 4
-
-
-def _download(url: str, dest: pathlib.Path) -> pathlib.Path:
-    if dest.exists() and dest.stat().st_size > (1 << 18):
-        print(f"  cached {dest.name} ({dest.stat().st_size/1e6:.1f} MB)", file=sys.stderr)
-        return dest
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(MAX_RETRIES):
-        try:
-            r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
-            r.raise_for_status()
-            dest.write_bytes(r.content)
-            print(f"  downloaded {dest.name} ({len(r.content)/1e6:.1f} MB)", file=sys.stderr)
-            return dest
-        except requests.RequestException as exc:
-            print(f"  download attempt {attempt+1} failed: {exc}", file=sys.stderr)
-            if attempt == MAX_RETRIES - 1:
-                raise
-            time.sleep(2 ** attempt)
-    return dest
 
 
 def _parse_dbf(raw: bytes) -> list[dict]:
@@ -128,7 +109,8 @@ def main() -> int:
     else:
         cache = pathlib.Path(args.cache_dir
                              or (pathlib.Path(__file__).resolve().parents[1] / ".climate_zone_cache"))
-        zip_path = _download(ZIP_URL, cache / "ClimateZoneDataFiles.zip")
+        zip_path = download(ZIP_URL, cache / "ClimateZoneDataFiles.zip",
+                            min_size=1 << 18, headers=HEADERS, timeout=120)
 
     with zipfile.ZipFile(zip_path) as z:
         dbf = _parse_dbf(z.read(DBF_MEMBER))

@@ -70,6 +70,8 @@ for _p in (_ROOT, _ROOT / "src"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from scripts._common import weighted_quantile  # noqa: E402
+
 _DATA = _ROOT / "src" / "housing_label" / "data"
 _SOCIO = _DATA / "socio_tracts.csv.gz"
 
@@ -120,17 +122,6 @@ def score_tract(tract: str):
         return label_payload(cfg, r, lbl)["location_raw_mean"]
     except Exception:                                    # noqa: BLE001
         return None
-
-
-def weighted_quantile(pairs: list[tuple[float, float]], pct: float) -> float:
-    """`pairs` sorted by value; pct in 0-100. Lower-weighted-CDF convention."""
-    total = sum(w for _, w in pairs)
-    target, acc = total * pct / 100.0, 0.0
-    for v, w in pairs:
-        acc += w
-        if acc >= target:
-            return v
-    return pairs[-1][0]
 
 
 def main() -> int:

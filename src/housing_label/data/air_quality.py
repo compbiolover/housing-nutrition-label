@@ -57,7 +57,8 @@ import csv
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import interp as _interp
+from housing_label.data._tractstore import load_first
+from housing_label.data._util import interp as _interp, num as _num
 
 AIR_QUALITY_VINTAGE = "CDC Tracking PM2.5/ozone (2021, tract-level) + EPA radon zones"
 
@@ -117,7 +118,6 @@ _RADON_LABEL = {
 }
 
 
-
 def radon_adjusted_reading(reading: dict | None, foundation: str | None = None,
                            mitigated: bool = False) -> dict | None:
     """Re-score an air-quality reading for the building's own radon exposure.
@@ -173,13 +173,6 @@ def radon_adjusted_reading(reading: dict | None, foundation: str | None = None,
     return out
 
 
-def _num(v):
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
-
-
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit) → {pm25, ozone, radon_zone}."""
@@ -208,11 +201,7 @@ def _table() -> dict[str, dict]:
 def _tract_table():
     """tract GEOID (11-digit) → row {pm25_ugm3, ozone_ppb}, via the shared columnar
     TractStore (memory-frugal for the ~84k-tract table)."""
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    if not path.exists():
-        return {}
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, 11)
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 def _reading(pm25, ozone, zone, geo_level: str) -> dict | None:

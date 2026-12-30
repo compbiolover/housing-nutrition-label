@@ -16,7 +16,7 @@ data — where the old model could not tell them apart.
 Data
 ----
 Values come from the FEMA **National Risk Index** (NRI), bundled offline by
-``scripts/build_nri_tornado.py`` as ``nri_tornado.csv`` (county) and
+``scripts/build_nri.py tornado`` as ``nri_tornado.csv`` (county) and
 ``nri_tornado_tracts.csv.gz`` (tract). NRI defines EAL as
 ``Exposure × AnnualizedFrequency × HistoricLossRatio``; the EAL **rate** is
 therefore ``TRND_AFREQ × TRND_HLRB`` (== ``TRND_EALB / TRND_EXPB`` where building
@@ -42,7 +42,9 @@ from __future__ import annotations
 import pathlib
 from functools import lru_cache
 
-from housing_label.data._util import num as _num  # shared CSV-cell float coercion
+from housing_label.data import _nri
+from housing_label.data._tractstore import load_first
+from housing_label.data._util import resolve_county, resolve_tract
 
 DATA_VINTAGE = "FEMA National Risk Index (tornado, present-day baseline)"
 US_AVG_LABEL = f"US average ({DATA_VINTAGE})"
@@ -53,62 +55,32 @@ _TRACT_CSV = _DIR / "nri_tornado_tracts.csv"          # plain CSV accepted if pr
 _TRACT_CSV_GZ = _DIR / "nri_tornado_tracts.csv.gz"    # bundled (gzipped) tract crosswalk
 
 
-def _load_rows(path: pathlib.Path, width: int):
-    """geoid (zero-padded to ``width``) → NRI tornado row, as a compact columnar
-    store (memory-efficient drop-in for the old ``{geoid: raw-row}`` dict)."""
-    from housing_label.data._tractstore import load_tract_store
-    return load_tract_store(path, width)
-
-
 @lru_cache(maxsize=1)
 def _table() -> dict[str, dict]:
     """county FIPS (5-digit) → raw NRI tornado row."""
-    return _load_rows(_CSV, 5) if _CSV.exists() else {}
+    return load_first(5, _CSV)
 
 
 @lru_cache(maxsize=1)
 def _tract_table() -> dict[str, dict]:
     """tract GEOID (11-digit) → raw NRI tornado row (empty if no tract crosswalk)."""
-    path = _TRACT_CSV_GZ if _TRACT_CSV_GZ.exists() else _TRACT_CSV
-    return _load_rows(path, 11) if path.exists() else {}
+    return load_first(11, _TRACT_CSV_GZ, _TRACT_CSV)
 
 
 @lru_cache(maxsize=1)
 def _national_average() -> float | None:
     """Population-blind national mean tornado EAL rate (the unmapped fallback)."""
-    rates = [r for r in (_num(row.get("trnd_eal_rate")) for row in _table().values())
-             if r is not None]
-    return round(sum(rates) / len(rates), 9) if rates else None
+    return _nri.national_average(_table(), "trnd")
 
 
 def _us_result() -> dict:
     """National-average fallback (used when no county/tract row resolves)."""
-    return {
-        "label": US_AVG_LABEL,
-        "eal_rate": _national_average() or 0.0,
-        "risk_rating": None,
-        "resolved": False,
-        "geo_level": "us",
-    }
+    return _nri.us_result(US_AVG_LABEL, _national_average())
 
 
 def _resolved_result(row: dict, geo_level: str, geoid: str) -> dict | None:
     """Build a resolved tornado result from a raw NRI row, or None if it has no rate."""
-    rate = _num(row.get("trnd_eal_rate"))
-    if rate is None:
-        return None
-    name = (row.get("county_name") or "").strip()
-    state = (row.get("state") or "").strip()
-    place = f"{name}, {state}".strip(", ") or geoid
-    if geo_level == "tract":
-        place = f"Census Tract {geoid} ({place})"
-    return {
-        "label": f"{place} ({DATA_VINTAGE})",
-        "eal_rate": rate,
-        "risk_rating": (row.get("trnd_risk_rating") or "").strip() or None,
-        "resolved": True,
-        "geo_level": geo_level,
-    }
+    return _nri.resolved_result(row, geo_level, geoid, "trnd", DATA_VINTAGE)
 
 
 def tornado_for_county(county_fips: str | None) -> dict:
@@ -121,10 +93,7 @@ def tornado_for_county(county_fips: str | None) -> dict:
     Keys: ``label``, ``eal_rate`` (fraction/yr), ``risk_rating``, ``resolved``,
     ``geo_level``.
     """
-    fips = str(county_fips).strip().zfill(5) if county_fips else None
-    row = _table().get(fips) if fips else None
-    result = _resolved_result(row, "county", fips) if row is not None else None
-    return result or _us_result()
+    return resolve_county(county_fips, _table, _resolved_result, _us_result)
 
 
 def tornado_for_tract(tract_geoid: str | None) -> dict:
@@ -134,12 +103,4 @@ def tornado_for_tract(tract_geoid: str | None) -> dict:
     otherwise it falls back to its parent county (first 5 digits), then the national
     average. Same dict shape as ``tornado_for_county``.
     """
-    geoid = str(tract_geoid).strip().zfill(11) if tract_geoid else None
-    if geoid:
-        row = _tract_table().get(geoid)
-        if row is not None:
-            result = _resolved_result(row, "tract", geoid)
-            if result is not None:
-                return result
-        return tornado_for_county(geoid[:5])
-    return tornado_for_county(None)
+    return resolve_tract(tract_geoid, _tract_table, _resolved_result, tornado_for_county)
