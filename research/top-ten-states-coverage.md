@@ -55,7 +55,7 @@ public record served without a key. Confirm them before a commercial launch:
 
 ## No usable year built in public data
 
-- **California.** San Diego publishes only a two-digit "effective" year, and its own metadata says not to use it for age. Orange's year built is a snapshot frozen around 1997. Santa Clara, Alameda, Sacramento, Fresno, Kern and San Mateo publish nothing public.
+- **California.** San Diego publishes only a two-digit "effective" year, and its own metadata says not to use it for age. Orange's year built is a snapshot frozen around 1997. Alameda, Sacramento, Fresno, Kern and San Mateo publish nothing public.
 - **Texas.** StratMap, the statewide TxGIO parcel layer, has year built for about 92 more counties, about 28% more of Texas's homes. Its `query` operation is disabled, though. The one operation that works, `identify`, returns owner names and mailing addresses, which this project does not fetch. If TxGIO re-enabled `query`, a statewide adapter would be possible. Separately, El Paso, Williamson, Galveston, Bell, McLennan, Hays, Smith, Webb and Ellis were not looked for at their own appraisal districts.
 - **Illinois outside Cook.** DuPage, Lake, Will, Kane, Winnebago, McHenry, St. Clair, Sangamon and Champaign publish none. Township assessors hold those records, and none has a keyless API. Madison's server could not be reached through the proxy because of a TLS error.
 - **Pennsylvania.** Bucks, Delaware, Chester, Lancaster, Westmoreland, Luzerne, Dauphin and Erie publish none. PASDA has no statewide layer with year built.
@@ -128,6 +128,19 @@ Madison's parcels cover 51% of Dane County's. No county-wide or suburban year
 built exists; the Wisconsin V12 statewide layer has none either. The Tucson,
 Flint and Grand Rapids precedent is not to register a county on partial data. To
 enable one, remove it from `wi._HELD_FOR_COVERAGE` and add a coverage-page entry.
+
+### Santa Clara County, CA (2026-12-30)
+
+`santa_clara.py` adds San Jose and its county: 0.70M homes, year built only. The October
+survey recorded the county as publishing nothing; it missed the Planning Department's
+weekly parcel layer, created that April. California goes from 38% to 43% of homes, and
+the country from 41.2% to 41.7%.
+
+Also checked that day, by layer metadata:
+- **King County, WA (Seattle):** no year built on the property or parcel services.
+- **Pierce County, WA (Tacoma):** none on the parcel layer. The assessor publishes it
+  only in bulk text files.
+- **New Mexico:** the State Engineer's 2025 county parcels layer now needs a token.
 
 ### Indiana
 

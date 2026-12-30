@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-05",
+  "generated": "2026-12-30",
   "jurisdictions": {
     "cook": {
       "benchmark": {
@@ -4138,6 +4138,150 @@
           "building_axis": {
             "n": 179,
             "differs_pct": 4.5
+          }
+        }
+      }
+    },
+    "santa_clara": {
+      "benchmark": {
+        "jurisdiction": "santa_clara",
+        "draw_method": "uniform random offsets without replacement",
+        "seed": 20261230,
+        "drawn": 200,
+        "sampled": 200,
+        "dropped": {
+          "no_parcel_record": 0,
+          "no_address": 0,
+          "no_year_built": 0,
+          "no_home_record": 0
+        },
+        "source": "Santa Clara County Assessor (Planning and Development public parcels)",
+        "scope": "parcels with a year built, condominium units included and typed with their unit (the county publishes no property use, so some are not homes)",
+        "assessment_year": "current",
+        "fetched": "2026-12-30",
+        "rows": 197,
+        "sha256_16": "01e980d4d060a340",
+        "buildings_note": "The federal building inventory was offline for this run, so buildings were read from the California Office of Emergency Services' copy of its 2022 release. Other sections read the live service"
+      },
+      "unscored": 3,
+      "adapter_resolved_pct": 91.0,
+      "resolved_ci95": [
+        86.2,
+        94.2
+      ],
+      "resolved_runs": {
+        "runs": 3,
+        "min": 90.5,
+        "max": 91.0,
+        "spread": 0.5,
+        "median": 91.0
+      },
+      "parcel_mismatches": 0,
+      "baseline": {
+        "fields": {
+          "year_built": {
+            "n": 197,
+            "coverage_pct": 100.0,
+            "median_abs_error": 9.0,
+            "exact_pct": 3.6,
+            "within_5yr_pct": 36.5,
+            "within_10yr_pct": 54.3
+          },
+          "sqft": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "stories": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "construction": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "foundation": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "condition": {
+            "n": 0,
+            "coverage_pct": null
+          }
+        },
+        "grade_impact": {
+          "durability": {
+            "n": 197,
+            "differs_pct": 31.5
+          },
+          "energy": {
+            "n": 197,
+            "differs_pct": 26.4
+          },
+          "resilience": {
+            "n": 197,
+            "differs_pct": 11.2
+          },
+          "environmental": {
+            "n": 197,
+            "differs_pct": 15.2
+          },
+          "building_axis": {
+            "n": 197,
+            "differs_pct": 40.1
+          }
+        }
+      },
+      "adapter": {
+        "fields": {
+          "year_built": {
+            "n": 197,
+            "coverage_pct": 100.0,
+            "median_abs_error": 0.0,
+            "exact_pct": 92.4,
+            "within_5yr_pct": 96.4,
+            "within_10yr_pct": 97.5
+          },
+          "sqft": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "stories": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "construction": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "foundation": {
+            "n": 0,
+            "coverage_pct": null
+          },
+          "condition": {
+            "n": 0,
+            "coverage_pct": null
+          }
+        },
+        "grade_impact": {
+          "durability": {
+            "n": 197,
+            "differs_pct": 0.5
+          },
+          "energy": {
+            "n": 197,
+            "differs_pct": 1.5
+          },
+          "resilience": {
+            "n": 197,
+            "differs_pct": 1.5
+          },
+          "environmental": {
+            "n": 197,
+            "differs_pct": 2.0
+          },
+          "building_axis": {
+            "n": 197,
+            "differs_pct": 2.5
           }
         }
       }

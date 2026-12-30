@@ -8,6 +8,8 @@ Utah's adapter uses for its 28 layers: each county supplies its endpoints, its
 field names and its own vocabulary, and the lookup is shared. Los Angeles has its
 own adapter (``la.py``), whose condominium unit matching and "every dwelling
 agrees" rule this module follows, and San Francisco is a separate Socrata adapter.
+Santa Clara (``santa_clara.py``) publishes a year and nothing else, and runs on this
+module's lookup.
 
   ==============  =====  =========  ========================================
   county          FIPS   homes      source (all keyless, verified 2026-10-03)
@@ -40,7 +42,7 @@ Two counties publish usable rows and are excluded pending a product decision:
 The others measured publish no usable year built, so there is nothing to adapt:
 San Diego's only year is a two-digit *effective* year its own metadata says not
 to use for age; Orange's ``YEAR_BUILT`` is a snapshot frozen around 1997 (1998
-has 3 parcels, the 2000s decade 59); Santa Clara, Alameda (beyond a Tri-Valley
+has 3 parcels, the 2000s decade 59); Alameda (beyond a Tri-Valley
 third-party copy), Sacramento (sales only, effective year), Fresno, Kern and San
 Mateo publish none.
 
@@ -730,6 +732,8 @@ class _County:
     facts: Callable[[dict], _Facts] | None = None
     #: A roll-year column, where the layer has one.
     roll_year_field: str | None = None
+    #: The unit, where the layer has no column for it; stored under ``unit_field``.
+    unit_of: Callable[[dict], str | None] | None = None
 
 
 _CONTRA_COSTA = _County(
@@ -802,6 +806,8 @@ def _candidates(county: _County, lat: float, lon: float, distance_m: float,
             if not county.is_record(row):
                 continue
             row = dict(row, _layer=tag)
+            if county.unit_of is not None:
+                row[county.unit_field] = county.unit_of(row)
             by_id.setdefault(_text(row.get(county.id_field)), []).append(row)
     out = []
     for rows in by_id.values():
@@ -838,8 +844,19 @@ def _for_reader(county: _County, fetch, wanted: str | None):
     """
     if wanted is None:
         return fetch
-    return lambda d: [r for r in fetch(d)
-                      if _unit_key(r.get(county.unit_field)) in (None, wanted)]
+
+    def unit(row: dict) -> str | None:
+        return _unit_key(row.get(county.unit_field))
+
+    def mine(distance_m: float) -> list[dict]:
+        kept = [r for r in fetch(distance_m) if unit(r) in (None, wanted)]
+        if any(unit(r) is None for r in kept):
+            # One unit of a complex can lose its unit text: 2925 Florence Ave in San
+            # Jose files unit 1 as the bare address beside 81 numbered ones.
+            kept = _shared.without_unnumbered_siblings(
+                kept, fetch(SEARCH_RADIUS_M), unit, county.address_of)
+        return kept
+    return mine
 
 
 def _unit_row(county: _County, fetch, address: str, wanted: str | None) -> dict | None:

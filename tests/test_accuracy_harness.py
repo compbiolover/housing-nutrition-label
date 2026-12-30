@@ -1514,3 +1514,29 @@ def test_a_building_year_that_names_no_parcel_is_judged_by_its_year():
     row = {"parcel_id": "173210621", "year_built": "1972", "sqft": "990"}
     assert M._parcel_matches(Loc, row)
     assert not M._parcel_matches(Loc, dict(row, year_built="1985"))
+
+
+def test_a_run_on_the_nsi_copy_says_so_on_the_page():
+    """A section scored from a stand-in building source must not read like the rest."""
+    import copy
+    key, data = next(iter(json.loads(M.RESULTS.read_text())["jurisdictions"].items()))
+    data = copy.deepcopy(data)
+    data["benchmark"]["buildings_note"] = "Buildings came from a copy"
+    assert "Buildings came from a copy." in M._section(key, data)
+
+
+def test_the_nsi_copy_reports_a_failed_or_partial_answer(monkeypatch):
+    """The label fails open, so a lost building query has to be counted here."""
+    import pytest
+    from housing_label.enrich import structure
+    from scripts import benchmark_samplers
+    monkeypatch.setattr(structure, "_nsi_query", structure._nsi_query)   # restored after
+    answers = iter([{"features": [{"attributes": {"occtype": "RES1"}}]}, None,
+                    {"features": [], "exceededTransferLimit": True}])
+    monkeypatch.setattr(benchmark_samplers, "get", lambda url, params: next(answers))
+    failed = M._use_nsi_copy()
+    assert structure._nsi_query(37.3, -121.9, 0.001) == [{"occtype": "RES1"}] and not failed
+    for n in (1, 2):
+        with pytest.raises(structure.NSIUnavailable):
+            structure._nsi_query(37.3, -121.9, 0.001)
+        assert len(failed) == n

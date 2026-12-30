@@ -341,6 +341,15 @@ def test_two_records_claiming_one_unit_are_an_ambiguity():
                    address="2033 PTARMIGAN DR #2, WALNUT CREEK, CA, 94595") is None
 
 
+def test_a_unit_that_lost_its_number_does_not_answer_for_another():
+    """A bare-address parcel among numbered ones is one unit of the complex, not the
+    building; the reader's own unit lies outside the search."""
+    bare = dict(_CC_UNIT_1, S_APT_NBR=None, YR_HS_BLT="1980")
+    got = _lookup([bare], near=[bare, _CC_UNIT_2],
+                  address="2033 PTARMIGAN DR #9, WALNUT CREEK, CA, 94595")
+    assert got is None
+
+
 def test_a_unit_typed_at_a_house_costs_the_area_not_the_year():
     got = _lookup([_CC_HOUSE], address="5433 VAN FLEET AVE #B, RICHMOND, CA")
     assert got is not None and got.year_built == 1941 and got.sqft is None
@@ -749,9 +758,9 @@ def test_the_counties_are_real_california_counties():
 
 
 def test_the_excluded_counties_are_not_claimed():
-    """Los Angeles and San Francisco have their own adapters; San Bernardino and
+    """Los Angeles, San Francisco and Santa Clara have their own adapters; San Bernardino and
     Ventura are pending a product decision; the rest publish no usable year."""
-    for fips in ("06037", "06075", "06071", "06111", "06073", "06059", "06085",
+    for fips in ("06037", "06075", "06085", "06071", "06111", "06073", "06059",
                  "06001", "06067", "06019", "06029", "06081"):
         assert fips not in ca.COUNTY_FIPS, fips
 
