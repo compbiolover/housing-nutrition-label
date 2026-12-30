@@ -204,6 +204,12 @@ CURATED: dict[str, dict] = {
         "fields": ("year_built", "sqft", "stories"),
         "verified": {"sample": 414, "resolved": 344, "wrong": 0},
     },
+    "santa_clara": {
+        "name": "Santa Clara County, California (San Jose)", "short": "Santa Clara County, CA",
+        "since": "2026-12-30",
+        "fields": ("year_built",),
+        "verified": {"sample": 400, "resolved": 354, "wrong": 0},
+    },
     "sf": {
         "name": "San Francisco, California", "short": "San Francisco",
         "since": "2026-10-03",

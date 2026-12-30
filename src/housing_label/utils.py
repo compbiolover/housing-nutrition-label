@@ -525,6 +525,7 @@ DATASET_NAMES = {
     "services1.arcgis.com/1Cfo0re3un0w6a30": "the Cumberland County, PA parcel records",
     "gis.cccounty.us": "the Contra Costa County, CA Assessor parcels",
     "services2.arcgis.com/GQhSReJEO6f7tsvy": "the San Joaquin County, CA Assessor parcels",
+    "services2.arcgis.com/tcv2cMrq63AgvbHF": "the Santa Clara County, CA parcel records",
     "gis.countyofriverside.us": "the Riverside County, CA Assessor records",
     "data.sf.gov": "the San Francisco Assessor-Recorder secured roll (DataSF)",
     "services2.arcgis.com/XVOqAjTOJ5P6ngMu": "the NJOGIS Parcels and MOD-IV Composite of New Jersey",
