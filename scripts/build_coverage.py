@@ -241,7 +241,10 @@ CURATED: dict[str, dict] = {
         "name": "Doña Ana County, New Mexico (Las Cruces)", "short": "Doña Ana County, NM",
         "since": "2026-12-30",
         "fields": ("year_built",),
-        "verified": {"sample": 300, "resolved": 216, "wrong": 0},
+        "verified": {"sample": 450, "resolved": 331, "wrong": 1,
+                     "note": "A rear house (\"618 E Chestnut 1/2\") given the front "
+                             "house's record, which had the same year; now caught before "
+                             "lookup."},
     },
     "sf": {
         "name": "San Francisco, California", "short": "San Francisco",

@@ -27,6 +27,11 @@ Homes with a year, drawn at random from the layer, geocoded through the Census m
 
 Every year reported was the record's. 25 addresses were unknown to the Census matcher
 and 59 did not resolve, mostly a geocode more than 80 m from its parcel.
+
+A second draw of 150 resolved 115, one of them wrong: "618 E CHESTNUT 1/2", typed in the
+roll's word order, lost its half to the matcher and was given the front house (same year).
+The half is now read into place, and ``location._another_house`` refuses a match that has
+dropped one.
 """
 
 from __future__ import annotations
@@ -47,13 +52,18 @@ COUNTY_FIPS = frozenset({"35013"})
 # "VISTA DE TIERRA" comes back from the Census matcher as "VIS DE TIERRA".
 _LEADING_VISTA_RE = re.compile(r"^(\d+ (?:[NSEW] )?)VISTA (?=\S)")
 
+# The roll writes a rear house as "618 E CHESTNUT 1/2"; people and the matcher write
+# "618 1/2 E CHESTNUT".
+_TRAILING_HALF_RE = re.compile(r"^(\d+) (.+) (\d/\d)$")
+
 
 def _respell(address: str) -> str:
     return _LEADING_VISTA_RE.sub(r"\1VIS ", address.upper())
 
 
 def _address(row: dict) -> str | None:
-    number, _, street = _respell(strip_unit(ca._text(row.get("SITUSADDRS")))).partition(" ")
+    line = _TRAILING_HALF_RE.sub(r"\1 \3 \2", strip_unit(ca._text(row.get("SITUSADDRS"))))
+    number, _, street = _respell(line).partition(" ")
     return ca._street(number, [street], None)
 
 

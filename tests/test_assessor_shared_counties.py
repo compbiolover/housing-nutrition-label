@@ -219,3 +219,16 @@ def test_dona_ana_gives_a_year_and_only_that(look, roll, matched):
 
 def test_dona_ana_no_year_is_no_home(look):
     assert look(dona_ana, [_dac(year=None)], "4703 CALLE DE NUBES, LAS CRUCES, NM") is None
+
+
+def test_a_dona_ana_rear_house_is_not_the_front_house(look):
+    """Recorded live: the matcher drops a half written after the street."""
+    from housing_label.simulate.location import assessor_address
+    front, rear = _dac("618 E CHESTNUT"), dict(_dac("618 E CHESTNUT 1/2"), ACCOUNTNUMBER="R2")
+    town = "LAS CRUCES, NM, 88001"
+    got = look(dona_ana, [front], f"618 1/2 E CHESTNUT AVE, {town}", near=[front, rear])
+    assert got.parcel_id == "R2"
+    typed = f"618 E CHESTNUT 1/2, {town}"
+    assert assessor_address(f"618 E CHESTNUT AVE, {town}", typed) == typed
+    whole = f"618 1/2 E CHESTNUT AVE, {town}"
+    assert assessor_address(whole, whole.lower()) == whole
