@@ -168,19 +168,23 @@ Structure type + unit count (the foundational enabler):
     404 since about 2026-12-25, with no word on when it returns. The 2022 state
     GeoPackages are still up: 50 states plus DC, one zip per state FIPS code (Hawaii is
     15), about 12 GB zipped in all. Call anything built from them 2022 data.
-  - Download them all with:
+  - Download them all (into `nsi_2022/`, which git ignores) with:
 
     ```bash
+    mkdir -p nsi_2022 && cd nsi_2022
     for s in 01 02 04 05 06 {08..13} {15..42} {44..51} {53..56}; do
       curl -fO --retry 3 -C - "https://nsi.sec.usace.army.mil/downloads/nsi_2022/nsi_2022_$s.gpkg.zip"
     done
     ```
 
   - Each zip holds one `nsi` point layer (EPSG:4326) with the API's column names, except
-    that there is no `resunits`; `_units_for` already falls back to the occupancy class.
-  - **Not wired in yet:** `enrich/structure.py` still calls the API, so live labels use
-    their outage defaults, not 2022 data. The one exception is
-    `measure_accuracy.py --nsi-copy`, which reads Cal OES's copy of the 2022 release.
+    that there is no `resunits`.
+  - **How labels read it:** `scripts/build_nsi_2022.py` packs the state files into one
+    `nsi_2022.bin`, attached to the `nsi-2022` GitHub release, plus a small index that
+    ships with the package. `enrich/structure.py` downloads only the tiles around the
+    address. The API is no longer called; going back to it means restoring `_nsi_query`.
+  - **Unit counts are estimates.** Without `resunits`, a building gets its class's typical
+    count, or floor area / 750 sq ft for the open-ended 50+ class.
   - For 2026 state files, email the NSI helpdesk (nsi@usace.army.mil). The API's current
     address is still `https://nsi.sec.usace.army.mil/nsiapi/`; it has not moved.
 - **Census Bureau** address / housing-unit counts by block; assessor land-use codes

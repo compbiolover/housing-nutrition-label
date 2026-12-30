@@ -8,12 +8,15 @@ Inventory (NSI)** — a keyless national dataset (~123M structures) with, per
 building, a FEMA Hazus occupancy class, residential unit count, stories, square
 footage, construction material, and year built.
 
-Source: the NSI web API (keyless), queried with a small polygon around the point;
-the structure whose footprint most likely contains the geocoded location is
+Source: the **2022 release** of NSI, for now. The live NSI API has been down since
+December 2026, so ``scripts/build_nsi_2022.py`` packs the 2022 state files into one
+file on this repository's GitHub releases, and a label downloads only the 0.05-degree
+tile (or few) around its point. Everything read here is 2022 data and is labeled so.
+The structure whose footprint most likely contains the geocoded location is
 returned (see ``_select_structure``). This is a best-effort enrichment, never a
 hard dependency: when NSI has no structure at the point, ``structure_for_point``
 returns ``None`` and the caller keeps its single-family default. A transient NSI
-outage (the API unreachable) instead raises ``NSIUnavailable`` — distinct from
+outage (the file unreachable) instead raises ``NSIUnavailable`` — distinct from
 ``None`` so the caller can fall back to defaults *without caching* the degraded
 result (which would otherwise pin a wrong label onto the coordinate).
 
@@ -25,8 +28,12 @@ RES4–RES6 = lodging / institutional, COM*/IND*/… = non-residential.
 from __future__ import annotations
 
 import math
+import pathlib
+import zlib
 from collections import Counter
 from functools import lru_cache
+
+import numpy as np
 
 from housing_label import utils
 from housing_label.config import TIMEOUT, RETRIES, BACKOFF, HEADERS
@@ -34,7 +41,7 @@ from housing_label.data._util import num as _num
 
 
 class NSIUnavailable(RuntimeError):
-    """The NSI API could not be reached (every retry failed).
+    """The NSI data could not be reached (every retry failed).
 
     Distinct from NSI returning *no structures* for a point: a transient outage
     must not look like "no building here", or callers would cache a degraded
@@ -43,7 +50,30 @@ class NSIUnavailable(RuntimeError):
     fall back to defaults *without* caching the result.
     """
 
-NSI_URL = "https://nsi.sec.usace.army.mil/nsiapi/structures"
+NSI_SOURCE = "NSI 2022"     # what a label calls this data: the release, not just the name
+
+# The packed 2022 release and the bundled index into it. They are built as a pair: a
+# rebuilt file needs a new URL, or deployed indexes point into the wrong bytes.
+NSI_URL = ("https://github.com/compbiolover/housing-nutrition-label/releases/download/"
+           "nsi-2022/nsi_2022.bin")
+NSI_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "nsi_2022_index.npz"
+
+TILES_PER_DEG = 20
+STEPS_PER_DEG = 1_000_000       # stored coordinate precision (~0.1 m)
+RECORD = np.dtype([("x", "<u2"), ("y", "<u2"), ("sqft", "<u4"), ("num_story", "<u2"),
+                   ("med_yr_blt", "<u2"), ("occtype", "u1"), ("bldgtype", "u1"),
+                   ("found_type", "u1"), ("source", "u1")])
+CODES = {
+    "occtype": ("", "RES1-1SNB", "RES1-1SWB", "RES1-2SNB", "RES1-2SWB", "RES1-3SNB",
+                "RES1-3SWB", "RES1-SLNB", "RES1-SLWB", "RES2", "RES3A", "RES3B", "RES3C",
+                "RES3D", "RES3E", "RES3F", "RES4", "RES5", "RES6", "COM1", "COM2", "COM3",
+                "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM10", "IND1", "IND2",
+                "IND3", "IND4", "IND5", "IND6", "AGR1", "REL1", "GOV1", "GOV2", "EDU1",
+                "EDU2"),
+    "bldgtype": ("", "W", "M", "C", "S", "H"),
+    "found_type": ("", "S", "C", "B", "P", "I", "F", "W"),
+    "source": ("", "P", "E", "X", "S", "N", "H"),
+}
 
 # Half-width (degrees) of the query box around the point (~110 m); widened once
 # if the first query finds nothing.
@@ -53,6 +83,11 @@ _BOX_DEG_WIDE = 0.0028
 # Hazus RES3 sub-class → representative residential unit count, used only when the
 # NSI ``resunits`` field is missing.
 _RES3_UNITS = {"RES3A": 2, "RES3B": 3, "RES3C": 7, "RES3D": 14, "RES3E": 30, "RES3F": 75}
+
+# RES3F is "50 or more" with no upper end, so its count comes from floor area where
+# there is one. 750 gross sqft per unit is what the bins above imply for the 2022
+# buildings in RES3D and RES3E (checked in DC and Hawaii: 680 to 750).
+_RES3F_MIN, _RES3F_SQFT_PER_UNIT = 50, 750
 
 # NSI ``bldgtype`` code → human material.
 _MATERIAL = {"W": "wood", "M": "masonry", "C": "concrete", "S": "steel",
@@ -90,15 +125,19 @@ def _classify(occtype: str) -> str:
     return "non_residential"
 
 
-def _units_for(occtype: str, resunits) -> int | None:
-    """Best residential unit count: NSI ``resunits`` if present, else the RES3 bin."""
+def _units_for(occtype: str, resunits, sqft=None) -> int | None:
+    """Best residential unit count: NSI ``resunits`` if present (the 2022 release has
+    none), else floor area for the open-ended RES3F, else the RES3 bin."""
     try:
         n = int(round(float(resunits)))
         if n > 0:
             return n
     except (TypeError, ValueError):
         pass
-    return _RES3_UNITS.get((occtype or "").upper()[:5])
+    bin_ = (occtype or "").upper()[:5]
+    if bin_ == "RES3F" and sqft:
+        return max(_RES3F_MIN, round(sqft / _RES3F_SQFT_PER_UNIT))
+    return _RES3_UNITS.get(bin_)
 
 
 # ── Multi-unit auto-detection thresholds ──────────────────────────────────────
@@ -169,33 +208,74 @@ def _select_structure(props_list: list[dict], lat: float, lon: float) -> dict | 
     return best
 
 
-def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
-    """Query NSI for a box around the point; return the list of feature property
-    dicts (empty when NSI has no structures there). NOT cached — the caller caches
-    the small computed result instead of the large feature list.
+def tile_id(col, row):
+    """One number for the tile ``col`` tiles east of -180 and ``row`` north of -90."""
+    return row * 360 * TILES_PER_DEG + col
 
-    Raises ``NSIUnavailable`` when every attempt fails (timeout / connection error
-    / HTTP error), so a transient outage is distinguishable from a genuine empty
-    result and its degraded label is not cached."""
-    d = half
-    # NSI's bbox is a closed polygon ring of lon,lat pairs (not a min/max box).
-    ring = [(lon - d, lat - d), (lon - d, lat + d), (lon + d, lat + d),
-            (lon + d, lat - d), (lon - d, lat - d)]
-    bbox = ",".join(f"{x:.5f},{y:.5f}" for x, y in ring)
+
+@lru_cache(maxsize=1)
+def _index() -> tuple[np.ndarray, np.ndarray]:
+    """(sorted tile ids, byte offset of each tile's start plus the file's end)."""
+    with np.load(NSI_INDEX) as f:
+        return f["tile"], np.concatenate(([0], np.cumsum(f["size"], dtype=np.int64)))
+
+
+@lru_cache(maxsize=32)
+def _tile(col: int, row: int) -> dict[str, np.ndarray] | None:
+    """One tile's columns, or None where NSI has no buildings."""
+    ids, offsets = _index()
+    tid = tile_id(col, row)
+    k = int(np.searchsorted(ids, tid))
+    if k == len(ids) or ids[k] != tid:
+        return None
+    first, last = int(offsets[k]), int(offsets[k + 1]) - 1
     for attempt in range(1, RETRIES + 1):
         try:
-            r = utils.http_session().get(NSI_URL, params={"fmt": "fc", "bbox": bbox},
-                                         headers=HEADERS, timeout=TIMEOUT)
-            r.raise_for_status()
-            feats = (r.json() or {}).get("features") or []
-            return [f.get("properties") or {} for f in feats]
+            # Streamed so a server that ignores the range is refused before it sends
+            # the whole file.
+            with utils.http_session().get(
+                    NSI_URL, headers={**HEADERS, "Range": f"bytes={first}-{last}"},
+                    timeout=TIMEOUT, stream=True) as r:
+                r.raise_for_status()
+                if r.status_code != 206:
+                    raise RuntimeError(f"asked for a byte range, got HTTP {r.status_code}")
+                raw = zlib.decompress(r.content)
+            break
         except Exception as exc:  # noqa: BLE001
             if attempt == RETRIES:
                 utils.gave_up(NSI_URL, exc)
                 raise NSIUnavailable(
-                    f"NSI query failed after {RETRIES} attempts: {exc}") from exc
+                    f"NSI read failed after {RETRIES} attempts: {exc}") from exc
             utils.retry_wait(attempt, BACKOFF)
-    return []   # unreachable (loop either returns or raises); kept for the type
+    n, at, out = len(raw) // RECORD.itemsize, 0, {}
+    for name in RECORD.names:
+        out[name] = np.frombuffer(raw, RECORD[name], n, at)
+        at += out[name].nbytes
+    return out
+
+
+def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
+    """The NSI buildings in a box around the point, as property dicts (empty when
+    there are none).
+
+    Raises ``NSIUnavailable`` when the data can't be read, so an outage is
+    distinguishable from a genuine empty result and its degraded label is not cached."""
+    steps = STEPS_PER_DEG // TILES_PER_DEG
+    west, east = (round((lon + d + 180) * STEPS_PER_DEG) for d in (-half, half))
+    south, north = (round((lat + d + 90) * STEPS_PER_DEG) for d in (-half, half))
+    out = []
+    for row in range(south // steps, north // steps + 1):
+        for col in range(west // steps, east // steps + 1):
+            t = _tile(col, row)
+            if t is None:
+                continue
+            x, y = t["x"].astype(np.int64) + col * steps, t["y"].astype(np.int64) + row * steps
+            for i in np.flatnonzero((x >= west) & (x <= east) & (y >= south) & (y <= north)):
+                out.append({
+                    "x": x[i] / STEPS_PER_DEG - 180, "y": y[i] / STEPS_PER_DEG - 90,
+                    **{k: int(t[k][i]) or None for k in ("sqft", "num_story", "med_yr_blt")},
+                    **{k: CODES[k][t[k][i]] for k in CODES}})
+    return out
 
 
 def _estimate_units(res3: list[dict]) -> int:
@@ -278,7 +358,7 @@ def _result(props: dict, structure_type, num_units, *, units_confidence, detecti
         # plausible estimate only (the true yrbuilt is a restricted NSI field).
         "year_built": int(yr) if yr else None,
         "attr_source": attr_source,
-        "source": "NSI",
+        "source": NSI_SOURCE,
         "detection": detection,
         "units_confidence": units_confidence,
     }
@@ -311,7 +391,8 @@ def _classify_site(props_list: list[dict], lat: float, lon: float) -> dict | Non
     # A genuine RES3 at the address → reliable multi-family detection.
     if selected_type == "multifamily":
         return _result(selected, "multifamily",
-                       _units_for(selected.get("occtype"), selected.get("resunits")),
+                       _units_for(selected.get("occtype"), selected.get("resunits"),
+                                  _num(selected.get("sqft"))),
                        units_confidence="detected", detection="nsi")
 
     # Otherwise inspect the whole site. NSI often models an apartment complex as a
@@ -371,12 +452,12 @@ def structure_for_point(lat: float, lon: float,
     ``bldg_material``, ``construction`` (coarse single-family wall type from the
     Hazus material class), ``foundation`` (from NSI ``found_type``), ``occtype``
     (raw Hazus), ``year_built`` (a census-area median, an estimate), ``attr_source``
-    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI``),
+    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI 2022``),
     ``detection`` (``nsi`` | ``nsi-cluster``), ``units_confidence`` (``detected`` |
     ``estimated``).
 
     Returns None when NSI has no usable structure at the point (or off-network).
-    Raises ``NSIUnavailable`` when the NSI API itself could not be reached, so the
+    Raises ``NSIUnavailable`` when the NSI data itself could not be reached, so the
     caller can fall back to defaults without caching a degraded result.
     """
     if not allow_network:

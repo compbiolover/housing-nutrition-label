@@ -282,7 +282,7 @@ taken from them live in this repository.
 | [Connecticut GIS Office](https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer) (statewide CAMA + parcel layer) | **Observed** parcel construction: year built, and living area where the parcel holds a single home and is not a condominium unit — all **169 Connecticut municipalities**, queried live and never bundled | Free, no key (off unless `ASSESSOR_ADAPTERS=1`) |
 | [EPA National Walkability Index](https://www.epa.gov/smartgrowth/national-walkability-index-user-guide-and-methodology) | Walkability (block-group index, aggregated to tract) | Free, public domain (bundled) |
 
-> **Building data (USACE National Structure Inventory): 2022 release for now.** The live API has been down since about December 25, 2026, so the 2022 state files are our working copy. Live labels still call the API and use their outage defaults until it returns or the 2022 files are wired in. Download steps: [`research/dense-housing-research.md`](research/dense-housing-research.md#part-4--external-data-sources).
+> **Building data (USACE National Structure Inventory): 2022 release for now.** The live API has been down since about December 25, 2026, so labels read the 2022 release and say "NSI 2022" beside every building detail that comes from it. How it is packed and served: [`research/dense-housing-research.md`](research/dense-housing-research.md#part-4--external-data-sources).
 
 > Tract geocoding for the health and socioeconomic joins uses the free [FCC Area API](https://geo.fcc.gov/api/census/) (no key).
 

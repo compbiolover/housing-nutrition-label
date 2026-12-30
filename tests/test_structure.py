@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Tests for the NSI building-structure lookup (enrich/structure.py).
 
-Runs without network — the NSI HTTP call is monkeypatched. This file alone: ``pytest tests/test_structure.py``.
+Runs without network — the NSI read is monkeypatched. This file alone: ``pytest tests/test_structure.py``.
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
+import pytest
 import requests
 
 from housing_label.enrich import structure as S
@@ -29,24 +31,14 @@ def test_units_for():
     assert S._units_for("RES3C", None) == 7          # bin representative fallback
     assert S._units_for("RES1", None) is None        # no residential bin for RES1
     assert S._units_for("RES3B", "0") == 3           # zero/blank → bin fallback
-
-
-class _FakeResp:
-    def __init__(self, payload):
-        self._p = payload
-
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return self._p
+    assert S._units_for("RES3F", None) == 75         # 50+ units, size unknown
+    assert S._units_for("RES3F", None, 300_000) == 400   # …or from its floor area
+    assert S._units_for("RES3F", None, 2_000) == 50      # never below its own class
 
 
 def _patch_nsi(monkeypatch, features):
     S._structure_at.cache_clear()
-    monkeypatch.setattr(S.utils, "http_session", lambda: SimpleNamespace(
-        get=lambda *a, **k: _FakeResp({"type": "FeatureCollection",
-                                       "features": features})))
+    monkeypatch.setattr(S, "_nsi_query", lambda *a: [f["properties"] for f in features])
 
 
 def _feat(occ, resunits, story, x, y, sqft=1500, bt="W", yr=1990):
@@ -65,7 +57,7 @@ def test_structure_for_point_multifamily(monkeypatch):
     assert out["num_units"] == 3
     assert out["stories"] == 4
     assert out["bldg_material"] == "masonry"
-    assert out["source"] == "NSI"
+    assert out["source"] == "NSI 2022"
 
 
 def test_cluster_of_mislabeled_res1_detects_multifamily(monkeypatch):
@@ -138,25 +130,82 @@ def test_structure_for_point_offline_and_empty(monkeypatch):
     assert S.structure_for_point(41.9, -87.6) is None
 
 
-def test_nsi_unavailable_raises_distinct_from_empty(monkeypatch):
-    """A transient NSI outage raises NSIUnavailable (not an empty result), so the
-    caller can fall back to defaults *without* caching a degraded single-family
-    label onto the coordinate. A genuine empty response still returns None."""
-    import pytest
-
-    S._structure_at.cache_clear()
+def _packed_nsi(monkeypatch, tmp_path, buildings, status=206):
+    """Serve ``buildings`` ((lon, lat, sqft, stories, year, occtype) each) from a packed
+    file through the real reader; returns the byte ranges it asked for."""
+    from scripts.build_nsi_2022 import STEPS, pack_tile
+    tiles = {}
+    for lon, lat, sqft, stories, year, occ in buildings:
+        i, j = round((lon + 180) * S.STEPS_PER_DEG), round((lat + 90) * S.STEPS_PER_DEG)
+        tiles.setdefault(S.tile_id(i // STEPS, j // STEPS), []).append(
+            (i % STEPS, j % STEPS, sqft, stories, year, S.CODES["occtype"].index(occ),
+             S.CODES["bldgtype"].index("M"), S.CODES["found_type"].index("B"), 1))
+    blobs = [pack_tile(np.array(tiles[t], S.RECORD)) for t in sorted(tiles)]
+    np.savez(tmp_path / "index.npz", tile=np.array(sorted(tiles), np.uint32),
+             size=np.array([len(b) for b in blobs], np.uint32))
+    monkeypatch.setattr(S, "NSI_INDEX", tmp_path / "index.npz")
     monkeypatch.setattr(S.utils, "retry_wait", lambda *a, **k: None)  # no back-off waits
+    for cached in (S._structure_at, S._index, S._tile):
+        cached.cache_clear()
+    asked = []
 
-    def boom(*a, **k):
-        raise requests.exceptions.ConnectionError("nsi down")
+    def get(url, headers, **_):
+        first, last = map(int, headers["Range"].removeprefix("bytes=").split("-"))
+        asked.append((first, last))
+        r = requests.Response()
+        r.status_code, r._content = status, b"".join(blobs)[first:last + 1]
+        return r
 
-    monkeypatch.setattr(S.utils, "http_session", lambda: SimpleNamespace(get=boom))
-    with pytest.raises(S.NSIUnavailable):
-        S.structure_for_point(41.9436, -87.6531)
+    monkeypatch.setattr(S.utils, "http_session", lambda: SimpleNamespace(get=get))
+    return asked
 
-    # A genuine empty response is a real "no building here" answer, not an outage.
-    _patch_nsi(monkeypatch, [])
-    assert S.structure_for_point(41.9436, -87.6531) is None
+
+@pytest.fixture
+def forget_tiles():
+    """The index and tiles are memoized: drop the test's before the next one runs."""
+    yield
+    for cached in (S._structure_at, S._index, S._tile):
+        cached.cache_clear()
+
+
+def test_reads_a_box_across_tile_edges(monkeypatch, tmp_path, forget_tiles):
+    """A point near a tile corner needs its neighbors, and only what is in the box."""
+    asked = _packed_nsi(monkeypatch, tmp_path, [
+        (-90.0005, 35.0505, 1500, 1, 1975, "RES1-1SNB"),    # just west of the edge
+        (-89.9995, 35.0495, 90000, 5, 0, "RES3F"),          # just south-east of it
+        (-89.9900, 35.0505, 1500, 1, 1975, "RES1-1SNB"),    # same tile row, out of the box
+    ])
+    found = {p["occtype"]: p for p in S._nsi_query(35.05, -90.0, 0.001)}
+    assert set(found) == {"RES1-1SNB", "RES3F"} and len(asked) == 3
+    house = found["RES1-1SNB"]
+    assert abs(house["x"] + 90.0005) < 2e-6 and abs(house["y"] - 35.0505) < 2e-6
+    assert (house["sqft"], house["num_story"], house["med_yr_blt"]) == (1500, 1, 1975)
+    assert (house["bldgtype"], house["found_type"], house["source"]) == ("M", "B", "P")
+    assert found["RES3F"]["med_yr_blt"] is None             # 0 = not recorded
+    S._nsi_query(35.05, -90.0, 0.001)
+    assert len(asked) == 3, "a tile already read is not downloaded again"
+
+
+def test_nsi_unavailable_raises_distinct_from_empty(monkeypatch, tmp_path, forget_tiles):
+    """An unreadable file raises NSIUnavailable (not an empty result), so the caller can
+    fall back to defaults *without* caching a degraded single-family label onto the
+    coordinate. A place with no buildings still returns None, and asks for nothing."""
+    here = [(-87.6531, 41.9436, 1500, 1, 1975, "RES1-1SNB")]
+    for status in (404, 200):       # gone; or the server ignored the range
+        _packed_nsi(monkeypatch, tmp_path, here, status)
+        with pytest.raises(S.NSIUnavailable):
+            S.structure_for_point(41.9436, -87.6531)
+    asked = _packed_nsi(monkeypatch, tmp_path, here)
+    assert S.structure_for_point(41.9436, -87.6531)["sqft"] == 1500
+    assert S.structure_for_point(45.0, -100.0) is None and len(asked) == 1
+
+
+def test_bundled_index_covers_the_country():
+    ids, offsets = S._index()
+    assert len(ids) == len(offsets) - 1 and (np.diff(ids.astype(np.int64)) > 0).all()
+    assert (np.diff(offsets) > 0).all()
+    for lon, lat in ((-89.99, 35.13), (-157.85, 21.30), (-149.89, 61.21), (-77.03, 38.90)):
+        assert S.tile_id(int((lon + 180) * S.TILES_PER_DEG), int((lat + 90) * S.TILES_PER_DEG)) in ids
 
 
 def test_detected_multifamily_fires_caveat():

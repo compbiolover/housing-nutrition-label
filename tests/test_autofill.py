@@ -164,6 +164,12 @@ def test_nsi_sqft_divisor_predicate():
     assert H._nsi_sqft_divisor(cluster) is None      # cluster heuristic → no division
 
 
+def test_a_condo_sized_building_record_gives_no_unit_size():
+    """2022 NSI files some condos' own area as the building's: 1,956 / 50 is no home."""
+    loc = _loc(sqft=1956.0, num_units=50, structure_type="multifamily", units_confidence="detected")
+    assert H._nsi_per_unit_sqft(loc) is None
+
+
 def test_autofill_uses_per_unit_sqft_for_detected_multifamily():
     """The autofill path stores per-unit sqft (not whole-building) and tags it."""
     cfg = {}
@@ -173,7 +179,7 @@ def test_autofill_uses_per_unit_sqft_for_detected_multifamily():
                       units_confidence="detected", structure_attr_source="P"))
     assert cfg["sqft"] == round(294504.0 / 157 * H._MF_NET_TO_GROSS, 1)   # per unit, net
     # derived per-unit average → labeled as divided, one confidence notch below high
-    assert filled["sqft"] == ("NSI · building area ÷ units, less common area (per unit)", "moderate")
+    assert filled["sqft"] == ("NSI 2022 · building area ÷ units, less common area (per unit)", "moderate")
 
 
 # ── Auto-fill precedence (house.py) ───────────────────────────────────────────
@@ -364,7 +370,7 @@ def test_building_block_units_detected_not_confirmed():
                                        "bldg_material": "concrete"},
                                  explicit={"units"}, autofilled={}, location=loc)
     assert detected["units"] == {"value": 30, "status": "estimated",
-                                 "source": "NSI · structure record", "confidence": "moderate"}
+                                 "source": "NSI 2022 · structure record", "confidence": "moderate"}
     confirmed = H._building_block(dict(cfg, units=12),
                                   {"num_units": 12, "stories": 3, "bldg_material": "concrete"},
                                   explicit={"units"}, autofilled={}, location=loc)

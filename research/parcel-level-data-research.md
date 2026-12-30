@@ -345,7 +345,7 @@ before ingest, not after.
   assumptions**. Its `med_yr_blt` is a tract median. Both are legitimate **priors**;
   neither is a parcel fact. Public domain, keyless — no licensing problem, only a
   labeling problem.
-  We are using the **2022 release** for now, while the API is down; see
+  We are using the **2022 release** for now, because the API is down; see
   [dense-housing-research.md](dense-housing-research.md#part-4--external-data-sources).
 - **FEMA/ORNL USA Structures** — every structure >450 sq ft, with occupancy and primary
   occupancy type. Built from Census housing-unit data, HIFLD, **LightBox parcel data**,
