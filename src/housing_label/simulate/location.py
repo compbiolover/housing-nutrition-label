@@ -334,11 +334,52 @@ def resolve_location(
     """
     notes: dict = {}
     warming: list = []
+    futures: list = []       # [structure, water, footprint candidates, assessor?]
 
-    def warm(lat_, lon_):
+    from housing_label.enrich.footprint import footprint_for_point
+    from housing_label.enrich.footprint import warm as footprint_warm
+    from housing_label.enrich.structure import NSIUnavailable, structure_for_point
+    from housing_label.enrich.water_system import (
+        ServiceAreaUnavailable, water_system_for_point)
+
+    def _structure():
+        # Building structure (USACE NSI, live keyless API): what kind of
+        # building sits here — single-family, multi-family, unit count,
+        # stories.
+        try:
+            return structure_for_point(loc.lat, loc.lon, allow_network=True), False
+        except NSIUnavailable:
+            # Transient NSI outage — reported to the caller below so the API
+            # doesn't cache this degraded "single-family defaults" label onto
+            # the coordinate for the whole TTL.
+            return None, True
+
+    def _footprint_candidates():
+        # The footprint's own requests, at the same time as NSI's. Choosing
+        # among the buildings they return needs NSI's floor area, so that
+        # choice is made below, once both are back, from memoized candidates.
+        footprint_warm(loc.lat, loc.lon)
+
+    def _water():
+        # Which public water system serves this point, if any (EPA ORD
+        # service-area boundaries). This is the parcel->utility join the Water
+        # Quality dimension was missing: without it, county community-water-
+        # system compliance was broadcast onto homes that are on a private well
+        # and no system at all. Best effort — an unreachable service leaves
+        # water_system None (unknown), deliberately distinct from a mapped
+        # "outside".
+        try:
+            return water_system_for_point(loc.lat, loc.lon,
+                                          allow_network=allow_network), False
+        except ServiceAreaUnavailable:
+            return None, True
+
+    def start(lat_, lon_):
         # Started the moment the point is known — before the geographies lookup on
-        # the coordinate path, since none of these needs a county.
-        if allow_network and also_fetch and not warming:
+        # the coordinate path, since none of these needs a county. They are
+        # collected, and their answers applied, further down.
+        if allow_network:
+            futures.extend(utils.fan_out(_structure, _water, _footprint_candidates))
             warming.extend(utils.fan_out(
                 *(functools.partial(_quietly, f, lat_, lon_) for f in also_fetch)))
 
@@ -351,7 +392,7 @@ def resolve_location(
         if lat is None or lon is None:
             raise ValueError("geography= requires both lat and lon.")
         loc = Location(lat=float(lat), lon=float(lon), notes=notes)
-        warm(loc.lat, loc.lon)
+        start(loc.lat, loc.lon)
         _apply_geo(loc, geography)
         notes["geocoder"] = "supplied by caller (not geocoded)"
     elif address:
@@ -361,13 +402,13 @@ def resolve_location(
         if not geo or geo.get("lat") is None:
             raise ValueError(f"Could not geocode address: {address!r}")
         loc = Location(lat=float(geo["lat"]), lon=float(geo["lon"]), notes=notes)
-        warm(loc.lat, loc.lon)
+        start(loc.lat, loc.lon)
         _apply_geo(loc, geo)
     else:
         if lat is None or lon is None:
             raise ValueError("Provide either --address or both lat and lon.")
         loc = Location(lat=float(lat), lon=float(lon), notes=notes)
-        warm(loc.lat, loc.lon)
+        start(loc.lat, loc.lon)
         if allow_network:
             geo = geographies_for_coords(loc.lat, loc.lon)
             if geo:
@@ -377,17 +418,8 @@ def resolve_location(
         else:
             notes["geocoder"] = "skipped (no network)"
 
-    # The network enrichers are started the moment the point and its county are
-    # known — before the bundled crosswalk lookups below rather than after them, so
-    # the requests are in flight while this thread reads the local tables. They
-    # are collected, and their answers applied, further down where each always was.
+    # The county assessor is the one enricher that has to know the county first.
     if allow_network:
-        from housing_label.enrich.footprint import footprint_for_point
-        from housing_label.enrich.footprint import warm as footprint_warm
-        from housing_label.enrich.structure import NSIUnavailable, structure_for_point
-        from housing_label.enrich.water_system import (
-            ServiceAreaUnavailable, water_system_for_point)
-
         def _assessor():
             from housing_label.enrich.assessor import assessor_for_point
             # The geocoder does not always echo a matchedAddress. Without one,
@@ -411,44 +443,11 @@ def resolve_location(
                 loc.lat, loc.lon, loc.county_fips,
                 address=assessor_address(loc.matched_address, address))
 
-        def _structure():
-            # Building structure (USACE NSI, live keyless API): what kind of
-            # building sits here — single-family, multi-family, unit count,
-            # stories.
-            try:
-                return structure_for_point(loc.lat, loc.lon, allow_network=True), False
-            except NSIUnavailable:
-                # Transient NSI outage — reported to the caller below so the API
-                # doesn't cache this degraded "single-family defaults" label onto
-                # the coordinate for the whole TTL.
-                return None, True
-
-        def _footprint_candidates():
-            # The footprint's own requests, at the same time as NSI's. Choosing
-            # among the buildings they return needs NSI's floor area, so that
-            # choice is made below, once both are back, from memoized candidates.
-            footprint_warm(loc.lat, loc.lon)
-
-        def _water():
-            # Which public water system serves this point, if any (EPA ORD
-            # service-area boundaries). This is the parcel->utility join the Water
-            # Quality dimension was missing: without it, county community-water-
-            # system compliance was broadcast onto homes that are on a private well
-            # and no system at all. Best effort — an unreachable service leaves
-            # water_system None (unknown), deliberately distinct from a mapped
-            # "outside".
-            try:
-                return water_system_for_point(loc.lat, loc.lon,
-                                              allow_network=allow_network), False
-            except ServiceAreaUnavailable:
-                return None, True
-
         # `want_assessor` is False when the caller already knows it will discard
         # the result — scoring a hypothetical preset skips the construction
         # autofill entirely, so the hops would be paid and thrown away.
-        tasks = ([_structure, _water, _footprint_candidates]
-                 + ([_assessor] if want_assessor else []))
-        futures = utils.fan_out(*tasks)
+        if want_assessor:
+            futures.extend(utils.fan_out(_assessor))
 
     # Bundled reference lookups (offline, keyed on county FIPS).
     if loc.county_fips:

@@ -195,54 +195,51 @@ def test_us_fallback_is_noted_when_it_really_happens():
     assert "US typical" in (loc.notes or {}).get("year_built", "")
 
 
-def test_get_pga_prefers_true_nshm_hazard_curve():
-    """Primary path: get_pga returns the TRUE 2%/50yr AND 10%/50yr read off the NSHM
-    hazard curve — not a 10%/50yr derived from the 0.43 ratio."""
-    import housing_label.enrich.seismic_lookup as sl
-    orig = sl._nshm_hazard_pga
-    sl._nshm_hazard_pga = lambda lat, lon: (0.90, 0.45)   # true both (ratio 0.5, ≠ 0.43)
-    try:
-        pga2, pga10, source = sl.get_pga(34.0, -118.0)
-        assert pga2 == 0.90 and pga10 == 0.45
+def test_seismic_grid_matches_the_live_usgs_service():
+    """Pinned from the live USGS NSHM service (conus-2023.R2, vs30 760) on 2026-12-29.
+    The bundled map is a 0.05° grid, so between points it may differ a little; both
+    return periods must come from USGS, not from a ratio."""
+    from housing_label.enrich.seismic_lookup import get_pga
+    for lat, lon, p2, p10 in ((34.052, -118.244, 0.879, 0.446),    # Los Angeles
+                              (47.669, -122.384, 0.674, 0.341),    # Seattle
+                              (35.149, -90.049, 0.801, 0.287),     # Memphis
+                              (40.713, -74.006, 0.319, 0.091)):    # New York
+        got2, got10, source = get_pga(lat, lon, allow_network=False)
+        assert abs(got2 / p2 - 1) < 0.02 and abs(got10 / p10 - 1) < 0.02, (lat, lon, got2, got10)
         assert "NSHM" in source
-    finally:
-        sl._nshm_hazard_pga = orig
 
 
-def test_get_pga_ratio_fallback_when_nshm_unavailable():
-    """Fallback path (non-CONUS / NSHM outage): design-maps 2%/50yr × the 0.43 ratio."""
+def test_seismic_outside_the_grid_asks_usgs_and_never_guesses(monkeypatch):
     import housing_label.enrich.seismic_lookup as sl
-    sl._usgs_pga.cache_clear()
-    orig_hz, orig_usgs = sl._nshm_hazard_pga, sl._usgs_pga
-    sl._nshm_hazard_pga = lambda lat, lon: None           # force the fallback
-    sl._usgs_pga = lambda lat, lon: 0.80
-    try:
-        pga2, pga10, source = sl.get_pga(34.0, -118.0)
-        assert pga2 == 0.8
-        assert abs(pga10 - 0.8 * sl.PGA_10_2_RATIO) < 1e-9
-        assert "ratio" in source
-    finally:
-        sl._nshm_hazard_pga, sl._usgs_pga = orig_hz, orig_usgs
-        sl._usgs_pga.cache_clear()
+    honolulu = (21.307, -157.858)
+    monkeypatch.setattr(sl, "_usgs_pga", lambda lat, lon: 0.80)
+    pga2, pga10, source = sl.get_pga(*honolulu)
+    assert (pga2, pga10) == (0.8, round(0.8 * sl.PGA_10_2_RATIO, 3)) and "ratio" in source
+    assert sl.get_pga(*honolulu, allow_network=False) is None
+
+    def down(lat, lon):
+        raise sl.SeismicDataUnavailable("down")
+    monkeypatch.setattr(sl, "_usgs_pga", down)
+    assert sl.get_pga(*honolulu) is None
 
 
-def test_gm_at_rate_interpolates_and_clamps():
-    """Log-log interpolation of the hazard curve: exact hits, monotonicity, clamps."""
-    import housing_label.enrich.seismic_lookup as sl
-    xs, ys = [0.1, 0.2, 0.4], [1e-2, 1e-3, 1e-4]   # xs ascending, ys descending
-    assert abs(sl._gm_at_rate(xs, ys, 1e-3) - 0.2) < 1e-9        # exact node
-    assert sl._gm_at_rate(xs, ys, 5e-4) > sl._gm_at_rate(xs, ys, 5e-3)  # rarer → stronger
-    assert sl._gm_at_rate(xs, ys, 1.0) == 0.1                    # very frequent → low end
-    assert sl._gm_at_rate(xs, ys, 1e-9) == 0.4                   # very rare → high end
-
-
-def test_get_pga_offline_no_grid_is_none():
-    """With network off and no bundled grid, get_pga returns None (caller then
-    falls back), never a fabricated value."""
-    import housing_label.enrich.seismic_lookup as sl
-    if sl._GRID_CSV.exists():
-        return  # a bundled grid is present; offline would interpolate, skip
-    assert sl.get_pga(34.0, -118.0, allow_network=False) is None
+def test_point_lookups_do_not_wait_for_the_county(monkeypatch):
+    """The footprint, water and building services need only the point. Behind the
+    county lookup, they added its whole wait to every cold label."""
+    import threading
+    from housing_label.enrich import footprint, structure, water_system
+    from housing_label.simulate import location
+    started = [threading.Event() for _ in range(3)]
+    for event, (module, name) in zip(started, ((footprint, "warm"),
+                                               (structure, "structure_for_point"),
+                                               (water_system, "water_system_for_point"))):
+        monkeypatch.setattr(module, name, lambda *a, _e=event, **k: _e.set())
+    monkeypatch.setattr(footprint, "footprint_for_point", lambda *a, **k: None)
+    seen = []
+    monkeypatch.setattr(location, "geographies_for_coords",
+                        lambda lat, lon: seen.extend(e.wait(2) for e in started))
+    location.resolve_location(lat=35.1, lon=-90.0, want_assessor=False)
+    assert seen == [True, True, True]
 
 
 def test_supplied_geography_resolves_offline_without_geocoding():
