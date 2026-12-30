@@ -57,10 +57,10 @@ public record served without a key. Confirm them before a commercial launch:
 
 - **California.** San Diego publishes only a two-digit "effective" year, and its own metadata says not to use it for age. Orange's year built is a snapshot frozen around 1997. Alameda, Sacramento, Fresno, Kern and San Mateo publish nothing public.
 - **Texas.** StratMap, the statewide TxGIO parcel layer, has year built for about 92 more counties, about 28% more of Texas's homes. Its `query` operation is disabled, though. The one operation that works, `identify`, returns owner names and mailing addresses, which this project does not fetch. If TxGIO re-enabled `query`, a statewide adapter would be possible. Separately, El Paso, Williamson, Galveston, Bell, McLennan, Hays, Smith, Webb and Ellis were not looked for at their own appraisal districts.
-- **Illinois outside Cook.** DuPage, Lake, Will, Kane, Winnebago, McHenry, St. Clair, Sangamon and Champaign publish none. Township assessors hold those records, and none has a keyless API. Madison's server could not be reached through the proxy because of a TLS error.
+- **Illinois outside Cook.** DuPage, Will, Kane, Winnebago, McHenry, St. Clair, Sangamon and Champaign publish none. Township assessors hold those records, and none has a keyless API. Madison's server could not be reached through the proxy because of a TLS error.
 - **Pennsylvania.** Bucks, Delaware, Chester, Lancaster, Westmoreland, Luzerne, Dauphin and Erie publish none. PASDA has no statewide layer with year built.
 - **Ohio.** Hamilton's regional GIS (CAGIS) has none; its footprint layer's year column is entirely empty. Lucas publishes the year only in an Access download. Stark has none. Mahoning's covers commercial buildings only. Warren's old auditor host now redirects to an unrelated site and must not be used. Lake was unreachable all day; re-check it.
-- **Georgia.** DeKalb's year-built columns are empty in every row. Cherokee, Hall, Muscogee, Macon-Bibb, Paulding, Columbia and Clarke have none. No public parcel service was found for Henry, Douglas or Houston.
+- **Georgia.** DeKalb's year-built columns are empty in every row. Cherokee, Hall, Muscogee, Macon-Bibb, Paulding and Clarke have none. No public parcel service was found for Henry, Douglas or Houston.
 - **Michigan outside SEMCOG.** Kent, Genesee, Ingham, Ottawa, Kalamazoo and Saginaw have no county-wide source. Flint, Grand Rapids and Kalamazoo publish city-only data, which is too partial to register for a whole county.
 
 ## Follow-ups worth doing
@@ -140,7 +140,37 @@ Also checked that day, by layer metadata:
 - **King County, WA (Seattle):** no year built on the property or parcel services.
 - **Pierce County, WA (Tacoma):** none on the parcel layer. The assessor publishes it
   only in bulk text files.
-- **New Mexico:** the State Engineer's 2025 county parcels layer now needs a token.
+- **New Mexico:** the State Engineer's 2025 county parcels layer now needs a token, and its
+  portal has self-signup turned off. Doña Ana County publishes its own; see below.
+
+## Finding the rest: the source catalog (2026-12-30)
+
+`scripts/find_sources.py` asks every uncovered county's listed map service whether it has
+a year built, and keeps the answers in `research/source_catalog.csv`. A candidate there is
+a lead: the terms, the meaning of the year and the address match still need a person.
+
+Seven leads were checked by hand. The first six were also run end to end: 150 homes each,
+drawn at random, geocoded and looked up as the product does, with a prototype of `ca.py`'s
+lookup. In 900 homes no lookup returned another house. None has an adapter yet.
+
+| County | Homes | Right record | Terms found | What an adapter must handle |
+|---|---:|---:|---|---|
+| Tulsa, OK | 298k | 118/150 | no license text; "Tulsa County Assessor" | addresses are written "425 S 50 AV W" for 425 S 50th West Ave; the description says February 2025, but the rows include homes built in 2026 |
+| Lake, IL | 271k | 118/150 | no license text | `improve_eff_year_built` is the effective year; read `improve_year_built` |
+| Sonoma, CA | 208k | 125/150 | attribution to "County of Sonoma" required; general reference only. The description also mentions attributes "licensed for internal use ONLY" and does not say which: ask the county | parcels with two homes carry one year |
+| Solano, CA | 165k | 129/150 | warranty disclaimer only | `use_desc` is sometimes a tax exclusion, not a use |
+| Santa Barbara, CA | 161k | 137/150 | liability disclaimer only | nothing unusual |
+| Doña Ana, NM | 92k | 106/150 | no license text; official 2026 roll | no site city or ZIP |
+| Lane, OR | 170k | not run | no license text | the parcel layer has no address (layer 0 has, joined on `maptaxlot`), and 1,908 of 92,342 residential years are a carport's or paving's (`STATCLDES` "Accessory Structure(s)") |
+
+Solano and Santa Barbara do not say whether the year is the actual one. In parcel-map pages
+built all at once in 1950-1975, 3.7% and 1.9% of their homes carry a year 10 or more later
+than the page's. Actual years give 1.8% in Sonoma and 2.9% in Lake; effective years give
+17.9% and 6.2%. Santa Barbara's is an actual year; Solano's very likely is.
+
+The search also contradicts entries above. Lake, IL; Columbia, GA; Westmoreland, PA; Lucas,
+OH; Henrico, VA; and Hidalgo, TX all have a layer with recent years filled in. Only Lake's
+has been checked by hand.
 
 ### Indiana
 
