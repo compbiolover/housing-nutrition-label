@@ -194,7 +194,7 @@ Scores and table figures use tabular numerals.
 
 Skies, roads, and footers run the full width; reading content is centered in a 76rem column. Sections have 4rem of vertical padding, 2.25rem on phones. Documentation pages add a sticky 13rem contents column, which becomes a scrolling row at 900px.
 
-On the home page the finished label stands at the right, across sky, road, and lots. It moves into the single column below 1240px. The navigation collapses to a menu at 1100px.
+On the home and score pages the label stands at the right, across sky, road, and map ground. It moves into the single column below 1240px. The navigation collapses to a menu at 1100px.
 
 Wide things scroll inside their own box: tables in `.table-scroll`, and the home street on phones. The page itself never scrolls sideways.
 
@@ -220,10 +220,13 @@ Paper fill, hairline border, 2px radius, and a visible label above. On the road 
 Set directly on the page's sky and sticky. Bold links; hover and the current page get a thick underline.
 
 ### Sky masthead
-The page title over two bands of sky, with the repeating street (`frieze.svg`) at its foot and a thick ink line below. The score page uses individual houses instead.
+The page title over two bands of sky, with the repeating street (`frieze.svg`) at its foot and a thick ink line below. The home and score pages use individual houses instead.
 
 ### Street and house tags
-A row of houses with white tags that share borders. Each links to its method, and lifts slightly on hover. On the score page windows are dark until a home is scored, then light up in turn.
+A row of houses with white tags that share borders. Each links to its method, and lifts slightly on hover. On the score page they light up in turn when a home is scored.
+
+### Dawn
+The score page's one big moment. Before a home is scored it is not yet dawn (`body.predawn`): the night sky, dark windows, and a blank label standing where the finished one will. While a score is out the sun starts up and the blank's grades shimmer. When it lands the sky turns marigold, the city's name fills it, and the houses light up in turn. In dark mode the sky stays night and the moon rises. An error takes the label's place on the street.
 
 ### Lots
 The same buildings from above, divided by dashed lines and grouped under named streets. The river separates neighborhood context, which counts toward neither headline grade.

@@ -298,23 +298,21 @@ window.LabelForm = (function () {
       + '<div class="lf-density-result"></div></div>';
   }
 
-  // The in-place "a label is coming" panel: a shimmering outline of the card
-  // being built, shown wherever there's no previous card to keep on screen. It
-  // carries no words — the status banner right above it says what's happening,
-  // and repeating the sentence twice in a row just read as noise.
-  function loadingHtml() {
-    var rows = [96, 88, 92, 80, 90].map(function (w) {
-      return '<span class="lf-skel-row" style="width:' + w + '%"></span>';
-    }).join("");
-    return '<div class="lf-loading" aria-hidden="true">'
-      + '<div class="lf-skel">'
-      + '<div class="lf-skel-head"><span class="lf-skel-num"></span><span class="lf-skel-grade"></span></div>'
-      + rows + '</div></div>';
+  // The label before there is anything on it: what will be scored, and empty grades. While
+  // a score is out the same blank stays up and its grades shimmer, so the finished label
+  // fills in a form the reader has already seen.
+  var BLANK_ROWS = ["Energy Efficiency", "Durability", "Environmental Footprint", "Disaster Resilience",
+    "Infrastructure Burden", "Air Quality", "Noise", "Walkability", "Climate Projections", "Solar Potential",
+    "Water Quality", "Health Impact", "Socioeconomic"];
+  function blankLabel(prompt) {
+    function row(n, big) { return '<div class="blank-row' + (big ? " big" : "") + '">' + n + '<i></i></div>'; }
+    return '<div class="label-blank' + (prompt ? '">' : ' lf-loading" aria-hidden="true">')
+      + '<div class="blank-mast" translate="no" aria-hidden="true">Housing Nutrition Label&trade;</div>'
+      + (prompt ? '<p class="label-prompt">' + prompt + '</p>' : '<p class="label-prompt">Filling in this label&hellip;</p>')
+      + '<div aria-hidden="true">' + row("The building", true) + row("The site", true)
+      + BLANK_ROWS.map(function (n) { return row(n); }).join("") + '</div></div>';
   }
-
-  // The density panel's own waiting state: a ghost of the table that's coming,
-  // shown only when there's no previous table to keep on screen. Same shimmer
-  // pieces as the card skeleton, arranged as rows of a comparison table.
+  function loadingHtml() { return blankLabel(); }
   function densitySkeleton() {
     var rows = [92, 84, 88, 80, 86, 78].map(function (w) {
       return '<span class="lf-skel-row" style="width:' + w + '%"></span>';
@@ -572,7 +570,7 @@ window.LabelForm = (function () {
     // What the banner says as the wait drags on, and when.
     var WAITS = [
       [6000, "Still working — pulling federal datasets for this location."],
-      [15000, "Still working. A new address often takes 15 to 30 seconds."],
+      [15000, "Still working. One of the datasets is slow to answer right now."],
       [30000, "This one is slower than usual. We stop at 45 seconds and let you try again."]];
     var DONE_MS = 7000;    // how long the confirmation stays before fading out
     var CANCEL = '<button type="button" class="reset lf-cancel">Cancel</button>';
@@ -1029,7 +1027,7 @@ window.LabelForm = (function () {
       try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
       el.setAttribute("tabindex", "-1");
       el.focus({ preventScroll: true });
-      (el.closest(".label-card") || el).scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      (opts.landing || el.closest(".label-card") || el).scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
     }
     var RETRY = '<button type="button" class="reset lf-retry">Try again</button>';
     // [what happened, what to do], without the transport's own words for it.
@@ -1065,8 +1063,8 @@ window.LabelForm = (function () {
         // re-described the "Use my location" button, and re-described what "Score
         // this address" does. What survives is what the controls don't say — that
         // the result lands here, and that a business name resolves too.
-        paintApp('<div class="insight label-prompt">Your label will appear here. '
-          + 'Residential addresses only. You can also search for an apartment building by name.</div>');
+        paintApp(blankLabel('Your label will appear here. '
+          + 'Residential addresses only. You can also search for an apartment building by name.'));
         if (densWrap) densWrap.hidden = true;
         return;
       }
@@ -1082,6 +1080,7 @@ window.LabelForm = (function () {
           paintApp(toggleBar() + '<div class="insight warn label-notice" role="alert"><strong>' + et[0]
             + '</strong> ' + et[1] + '<br>' + RETRY + '</div>');
         }
+        app.querySelector('[role="alert"]').scrollIntoView({ block: "nearest" });
         if (densWrap) densWrap.hidden = true;
         syncActions();
         return;
@@ -1623,7 +1622,7 @@ window.LabelForm = (function () {
       mainStatus.busy(rescore ? "Re-scoring with your details…" : "Scoring this address…",
         rescore ? "Applying your edits to " + placeText() + "."
                 : "Reading flood, climate, energy, and neighborhood data for " + placeText()
-                  + ". This often takes 15 to 30 seconds.");
+                  + ". This usually takes a second or two.");
       setFormBusy(true);
       var built = buildDetectedParams(), edits = getEdits();
       var url = API_BASE + "/label" + built.qs;
@@ -1711,15 +1710,17 @@ window.LabelForm = (function () {
       });
     }
     // Pages can follow the label on screen (label.html's street does): its payload, or
-    // null when there isn't exactly one, as when two builds are compared.
+    // null when there isn't one. Two builds compared share only their location.
     var announced = null;
     function announceShown() {
       var shown = state.idle ? null
         : state.mode === "detected" || state.mode === "timeline" ? state.detected
-        : state.mode === "single" ? (state.presets || [])[state.idx] : null;
+        : state.mode === "single" ? (state.presets || [])[state.idx]
+        : state.mode === "compare" ? state.presets : null;
       if ((shown || null) === announced) return;
       announced = shown || null;
-      root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: announced }));
+      root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: Array.isArray(announced)
+        ? { location: (announced[0] || {}).location } : announced }));
     }
     // Everything scored for the last location. One list, used by both ways of
     // leaving it: a cache missed here shows one home's data under another's address.
