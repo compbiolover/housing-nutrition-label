@@ -32,6 +32,9 @@ dist/
 .claude/*
 !.claude/settings.json
 
+# Impeccable working files: captures, sketches, reviews (PRODUCT.md and DESIGN.md are tracked)
+.impeccable/
+
 # Auth / credential files
 *.txt
 !requirements-api.txt

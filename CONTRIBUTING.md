@@ -92,6 +92,15 @@ The deployed API (Dockerfile, `render.yaml`) installs from the hash-pinned
 `pyproject.toml`, regenerate it with the `uv pip compile` command in its header;
 CI fails while the lock no longer satisfies `pyproject.toml`.
 
+## Product and design docs
+
+Read these before changing what the site or the label says or looks like, and update
+them in the same pull request when a change makes them wrong:
+
+- **[PRODUCT.md](PRODUCT.md)**: who the label is for, and what must not change (the
+  building/site split, the disclaimer on every label, no invented claims).
+- **[DESIGN.md](DESIGN.md)**: the site's colors, type, drawings, and rules.
+
 ## Docs stay in sync with the code
 
 The README's dimension roster and the website's Setup / Reference pages
