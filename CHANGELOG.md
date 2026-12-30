@@ -9,6 +9,13 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.25](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.24...v0.2.25) (2026-12-30)
+
+
+### Bug Fixes
+
+* **label:** say when the building lookup is down, and stop refusing apartments ([#358](https://github.com/compbiolover/housing-nutrition-label/issues/358)) ([8174f00](https://github.com/compbiolover/housing-nutrition-label/commit/8174f00398a8c3fbcb30c64f664d1108e8903eb7))
+
 ## [0.2.24](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.23...v0.2.24) (2026-12-30)
 
 
