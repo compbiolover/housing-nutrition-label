@@ -9,6 +9,13 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.28](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.27...v0.2.28) (2026-12-30)
+
+
+### Features
+
+* **assessor:** search for county sources and add five counties, 0.99M homes ([#367](https://github.com/compbiolover/housing-nutrition-label/issues/367)) ([23de2ad](https://github.com/compbiolover/housing-nutrition-label/commit/23de2ad575e0859dd17b4378b24feef5e0db7d8e))
+
 ## [0.2.27](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.26...v0.2.27) (2026-12-30)
 
 
