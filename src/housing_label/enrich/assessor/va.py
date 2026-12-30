@@ -202,7 +202,6 @@ sent, and nothing from either source is written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -210,12 +209,11 @@ from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    address_key, deadline_from, guarded_lookup, norm_unit, num, select_parcel,
+    unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Virginia local assessors"
 ATTRIBUTION = ("Virginia local assessors' records (Chesterfield County Open GIS "
@@ -536,8 +534,7 @@ LOOKUP_TIMEOUT = max(c.timeout for c in COUNTIES.values())
 
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (a direct call). The registry always says.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-              "/TIGERweb/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── reading one record ─────────────────────────────────────────────────────────
@@ -572,10 +569,6 @@ def _stories(cfg: County, row: dict) -> int | None:
     return int(floors) if 1 <= floors <= _MAX_STORIES else None
 
 
-def _norm_unit(unit) -> str:
-    return "".join(ch for ch in str(unit or "").upper() if ch.isalnum())
-
-
 def _area(cfg: County, row: dict, typed_unit: str | None) -> float | None:
     """The record's floor area, where the record is the one dwelling being scored.
 
@@ -584,7 +577,7 @@ def _area(cfg: County, row: dict, typed_unit: str | None) -> float | None:
     """
     if row["use"] not in cfg.one_dwelling_uses:
         return None
-    if row.get("unit") and _norm_unit(row["unit"]) != _norm_unit(typed_unit):
+    if row.get("unit") and norm_unit(row["unit"]) != norm_unit(typed_unit):
         return None
     area = num(row.get("area"))
     return area if area and area > 0 else None
@@ -612,9 +605,9 @@ def _candidates(rows: list[dict], typed_unit: str | None) -> list[dict]:
     address as its units. Merging the two would demote a unit the reader named to
     "a building", and lose the unit's own area, so the unit wins there.
     """
-    want = _norm_unit(typed_unit)
+    want = norm_unit(typed_unit)
     if want:
-        rows = [r for r in rows if not r.get("unit") or _norm_unit(r["unit"]) == want]
+        rows = [r for r in rows if not r.get("unit") or norm_unit(r["unit"]) == want]
     groups: dict[tuple, list[dict]] = {}
     out = []
     for r in rows:
@@ -624,7 +617,7 @@ def _candidates(rows: list[dict], typed_unit: str | None) -> list[dict]:
         else:
             groups.setdefault(key, []).append(r)
     for group in groups.values():
-        named = [r for r in group if want and _norm_unit(r.get("unit")) == want]
+        named = [r for r in group if want and norm_unit(r.get("unit")) == want]
         out.append({"address": group[0].get("address"), "rows": named or group})
     return out
 
@@ -633,24 +626,6 @@ def _identity(row: dict) -> tuple:
     """What makes two normalized rows the same record, for de-duplication."""
     return (row.get("pid"), row.get("address"), row.get("unit"), row.get("year"),
             row.get("area"))
-
-
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the covered locality this point is in, from TIGERweb.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on to an adapter whose ``lookup`` accepts it, so in the product this request
-    is never made.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, _shared._READ_SLICE_S) or {}
-    found = {str((f or {}).get("attributes", {}).get("GEOID") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
 
 
 def _parcel_at(lat: float, lon: float, address: str | None = None,
@@ -666,7 +641,7 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
         deadline = deadline_from(deadline, COUNTIES[fips].timeout)
     else:
         deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
         if fips is None:
             return None
     cfg = COUNTIES[fips]
@@ -756,21 +731,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the locality's assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (carrying the reader's unit, if
-    they typed one), used only to confirm the record. ``county_fips`` is the
-    county the registry routed on; without it the county is looked up from the
-    point (one extra request).
-
-    Fails open on everything — a timeout, a 500, a truncated page
-    (``_shared.TruncatedResponse``), a renamed column, a moved service.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Virginia assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Virginia", _lookup_cached, takes_county=True)

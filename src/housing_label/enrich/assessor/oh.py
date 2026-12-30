@@ -285,22 +285,18 @@ record's ``source`` names its county office.
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, address_key, cache_bucket, deadline_from, num, same_address,
-    select_parcel, unit_of,
+    SUFFIXES, address_key, bare_unit, deadline_from, guarded_lookup, iso_date, num,
+    same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Ohio county auditors"
 ATTRIBUTION = ("Ohio county auditors' parcel records (Franklin, Cuyahoga, Summit, "
@@ -332,8 +328,7 @@ COLUMBUS_URL = ("https://maps.columbus.gov/arcgis/rest/services"
                 "/CityServices/KeyLayers/MapServer/3/query")
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (a direct call). The registry always says.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-              "/TIGERweb/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── Ohio's shared land-use codes ───────────────────────────────────────────────
@@ -441,22 +436,10 @@ class County:
         return ",".join(self.fields)
 
 
-def _date_of(ms) -> str | None:
-    """An ArcGIS epoch-milliseconds date as YYYY-MM-DD, or None if implausible."""
-    value = num(ms)
-    if not value:
-        return None
-    try:
-        day = datetime.fromtimestamp(value / 1000, tz=timezone.utc).date()
-    except (OverflowError, OSError, ValueError):
-        return None
-    return day.isoformat() if 1990 <= day.year <= 2100 else None
-
-
 def _dated(base: str, column: str, wording: str) -> Callable[[dict], str]:
     """A vintage read off the row's own date column, falling back to ``base``."""
     def vintage(row: dict) -> str:
-        day = _date_of(row.get(column))
+        day = iso_date(row.get(column))
         return f"{base}, {wording} {day}" if day else base
     return vintage
 
@@ -954,14 +937,10 @@ def _parcels(cfg: County, rows: list[dict]) -> list[dict]:
     return out
 
 
-def _norm_unit(unit: str | None) -> str:
-    return str(unit or "").strip().lstrip("#").casefold()
-
-
 def _could_be_unit(parcel: dict, unit: str) -> bool:
     """Whether this parcel could be the typed unit's: it names that unit, or none."""
     units = parcel["_units"]
-    return not units or _norm_unit(unit) in {_norm_unit(u) for u in units}
+    return not units or bare_unit(unit) in {bare_unit(u) for u in units}
 
 
 _QUADRANTS = frozenset({"nw", "ne", "sw", "se"})
@@ -1026,24 +1005,6 @@ def _address_for(cfg: County, query: str | None):
 # ── which county ───────────────────────────────────────────────────────────────
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the covered Ohio county this point is in, from TIGERweb.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on to an adapter whose ``lookup`` accepts it, so in the product this request
-    is never made. Measured at nine Ohio points, 0.06-0.08 s warm.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, _shared._READ_SLICE_S) or {}
-    found = {str((f or {}).get("attributes", {}).get("GEOID") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _parcel_at(lat: float, lon: float, address: str | None = None,
                county_fips: str | None = None,
                *, deadline: float | None = None) -> tuple[County, dict] | None:
@@ -1057,7 +1018,7 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
         deadline = deadline_from(deadline, COUNTIES[fips].timeout)
     else:
         deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
         if fips is None:
             return None
     cfg = COUNTIES[fips]
@@ -1130,22 +1091,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county auditor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on; without it the
-    county is looked up from the point (one extra request).
-
-    Fails open on everything — a timeout, a 500, a truncated page
-    (``_shared.TruncatedResponse``), a renamed column, a moved service. The caller
-    then keeps whatever it had, which is the behavior that existed before this
-    adapter.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Ohio assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Ohio", _lookup_cached, takes_county=True)

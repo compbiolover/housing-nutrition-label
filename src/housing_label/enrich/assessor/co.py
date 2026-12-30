@@ -239,22 +239,18 @@ written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, same_address, select_parcel,
-    unit_of,
+    address_key, bare_unit, deadline_from, guarded_lookup, iso_date, num,
+    same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Colorado county assessors (Denver metro)"
 ATTRIBUTION = ("Colorado county assessors' parcel records (Denver via the City of "
@@ -292,8 +288,7 @@ BOULDER_BUILDINGS_URL = ("https://maps.bouldercounty.org/arcgis/rest/services"
                          "/CamaView/PropSearch_BLDG_ATTRIBUTES/MapServer/1/query")
 #: Census TIGERweb counties, asked only when the caller did not say which county
 #: the point is in (a direct call). The registry always says.
-COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-              "/TIGERweb/State_County/MapServer/1/query")
+COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── small readers ──────────────────────────────────────────────────────────────
@@ -329,22 +324,6 @@ def _street(*parts) -> str | None:
     tokens = [" ".join(str(p).split()) for p in parts if p is not None]
     joined = " ".join(t for t in tokens if t)
     return joined or None
-
-
-def _date_of(ms) -> str | None:
-    """An ArcGIS epoch-milliseconds date as YYYY-MM-DD, or None if implausible."""
-    value = num(ms)
-    if not value:
-        return None
-    try:
-        day = datetime.fromtimestamp(value / 1000, tz=timezone.utc).date()
-    except (OverflowError, OSError, ValueError):
-        return None
-    return day.isoformat() if 1990 <= day.year <= 2100 else None
-
-
-def _norm_unit(unit) -> str:
-    return str(unit or "").strip().lstrip("#").strip().casefold()
 
 
 @dataclass(frozen=True)
@@ -515,7 +494,7 @@ def _denver_read(row: dict, _buildings=None) -> Facts:
     # parcels record two units (a carriage house); none of them is "one home".
     sqft = None
     if (cls.startswith("SFR") and num(row.get("TOT_UNITS")) == 1
-            and not _norm_unit(row.get("SITUS_UNIT_IDENT"))):
+            and not bare_unit(row.get("SITUS_UNIT_IDENT"))):
         sqft = _area(row.get("RES_ABOVE_GRADE_AREA"))
     return Facts(year_built=year, sqft=sqft)
 
@@ -565,7 +544,7 @@ def _jefferson_read(row: dict, _buildings=None) -> Facts:
     if second in _JEFFERSON_DWELLINGS and _year(row.get("STTYRBLT2")) != year:
         year = None
     one_home = (_text(row.get("STTSTRC")) == "SINGLE FAMILY" and not second
-                and not _norm_unit(row.get("PRPSTRUNT")))
+                and not bare_unit(row.get("PRPSTRUNT")))
     sqft = _area(row.get("STTGRSAREA")) if one_home else None
     code = _text(row.get("STTTYPCNS")).split(" - ")[0]
     construction = _JEFFERSON_WALL.get(code) if not second else None
@@ -610,7 +589,7 @@ def _adams_read(parcel: dict, buildings: list | None) -> Facts:
 
 def _adams_unit(row: dict) -> str | None:
     """STREETALP holds the unit as "#A", "#12" (blank is a single space)."""
-    return _norm_unit(row.get("STREETALP")) or None
+    return bare_unit(row.get("STREETALP")) or None
 
 
 # Douglas's CONDITION, measured on 151,440 rows: Good 93,183; Average 56,269;
@@ -644,7 +623,7 @@ def _douglas_read(parcel: dict, buildings: list | None) -> Facts:
         home = homes[0]
         if (_text(home.get("PROPERTY_TYPE_CODE")) == "RESIDENTIAL"
                 and num(home.get("NO_OF_UNIT")) == 1
-                and not _norm_unit(parcel.get("UNIT_NO"))):
+                and not bare_unit(parcel.get("UNIT_NO"))):
             sqft = _area(home.get("IMPROVEMENT_SF"))
         construction = _WALL.get(_text(home.get("EXTERIOR_CONSTRUCTION_TYPE")))
         condition = _DOUGLAS_CONDITION.get(_text(home.get("CONDITION")))
@@ -697,7 +676,7 @@ def _boulder_read(parcel: dict, buildings: list | None) -> Facts:
     # basement excluded (checked against the county's BLDG_AREA breakdown).
     if (len(homes) == 1
             and _text(homes[0].get("ClassCodeDscr")) == "SINGLE FAM RES IMPROVEMENTS"
-            and not _norm_unit(parcel.get("StrUnit"))):
+            and not bare_unit(parcel.get("StrUnit"))):
         sqft = _area(homes[0].get("FinishedSqft"))
     return Facts(year_built=year, sqft=sqft)
 
@@ -709,7 +688,7 @@ COUNTIES: dict[str, County] = {
         fields=_DENVER_FIELDS,
         pid="SCHEDNUM",
         street=_denver_street,
-        unit=lambda row: _norm_unit(row.get("SITUS_UNIT_IDENT")) or None,
+        unit=lambda row: bare_unit(row.get("SITUS_UNIT_IDENT")) or None,
         no_home=lambda row: _denver_read(row).empty(),
         read=_denver_read,
         address_fields=tuple(f for f in _DENVER_FIELDS if f.startswith("SITUS_")),
@@ -726,7 +705,7 @@ COUNTIES: dict[str, County] = {
         fields=_JEFFERSON_FIELDS,
         pid="PIN",
         street=_jefferson_street,
-        unit=lambda row: _norm_unit(row.get("PRPSTRUNT")) or None,
+        unit=lambda row: bare_unit(row.get("PRPSTRUNT")) or None,
         no_home=lambda row: _jefferson_read(row).empty(),
         read=_jefferson_read,
         address_fields=tuple(f for f in _JEFFERSON_FIELDS if f.startswith("PRP")),
@@ -775,7 +754,7 @@ COUNTIES: dict[str, County] = {
                                    row.get("PRE_DIRECTION_CODE"), row.get("STREET_NAME"),
                                    row.get("STREET_TYPE_CODE"),
                                    row.get("POST_DIRECTION_CODE")),
-        unit=lambda row: _norm_unit(row.get("UNIT_NO")) or None,
+        unit=lambda row: bare_unit(row.get("UNIT_NO")) or None,
         # ACCOUNT_TYPE_CODE "Vacant Land" (11,307) and "HOA" (4,487, common
         # areas laid around townhomes), and PARCEL_TYPE "RIGHT_OF_WAY" (6,063).
         no_home=lambda row: (_text(row.get("ACCOUNT_TYPE_CODE")) in ("VACANT LAND",
@@ -802,7 +781,7 @@ COUNTIES: dict[str, County] = {
                 "StrUnit", "AcctType", "CreatedDate"),
         pid="AccountNo",
         street=_boulder_street,
-        unit=lambda row: _norm_unit(row.get("StrUnit")) or None,
+        unit=lambda row: bare_unit(row.get("StrUnit")) or None,
         no_home=lambda row: _text(row.get("AcctType")) in _BOULDER_LAND,
         read=_boulder_read,
         address_fields=("StrNum", "StrPrx", "Street", "StrSuf", "StrUnit"),
@@ -827,14 +806,14 @@ LOOKUP_TIMEOUT = max(c.timeout for c in COUNTIES.values())
 
 def _douglas_vintage(buildings: list | None) -> str:
     base = "Douglas County Assessor property improvements"
-    days = sorted(d for d in (_date_of(b.get("etl_write_date"))
+    days = sorted(d for d in (iso_date(b.get("etl_write_date"))
                               for b in buildings or []) if d)
     return f"{base}, extract of {days[-1]}" if days else f"{base}, queried live"
 
 
 def _boulder_vintage(row: dict) -> str:
     base = "Boulder County Assessor parcels and building attributes"
-    day = _date_of(row.get("CreatedDate"))
+    day = iso_date(row.get("CreatedDate"))
     return f"{base}, parcel layer of {day}" if day else f"{base}, queried live"
 
 
@@ -970,24 +949,6 @@ def _offer(cfg: County, query: str | None) -> Callable[[dict], str | None]:
     return address_of
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the covered Colorado county this point is in, from TIGERweb.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on to an adapter whose ``lookup`` accepts it, so in the product this request
-    is never made.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "GEOID", "returnGeometry": "false", "f": "json",
-    }, deadline, _shared._READ_SLICE_S) or {}
-    found = {str((f or {}).get("attributes", {}).get("GEOID") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _parcel_at(lat: float, lon: float, address: str | None, cfg: County,
                *, deadline: float) -> dict | None:
     """The county's record of the parcel this point belongs to, or None.
@@ -995,7 +956,7 @@ def _parcel_at(lat: float, lon: float, address: str | None, cfg: County,
     The choice itself is ``_shared.select_parcel``'s; see it for why the nearest
     parcel is never taken. What is local is which rows reach it.
     """
-    unit = _norm_unit(unit_of(address)) or None
+    unit = bare_unit(unit_of(address)) or None
     key = address_key(address)
     number = key[0] if key else None
     fetched: dict[float, list[dict]] = {}
@@ -1074,7 +1035,7 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
         deadline = deadline_from(None, COUNTIES[fips].timeout)
     else:
         deadline = deadline_from(None, LOOKUP_TIMEOUT)
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
         if fips is None:
             return None
     cfg = COUNTIES[fips]
@@ -1109,22 +1070,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county assessor says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on; without it the
-    county is looked up from the point (one extra request).
-
-    Fails open on everything — a timeout, a 500, a truncated page
-    (``_shared.TruncatedResponse``), a renamed column, a moved service. The caller
-    then keeps whatever it had, which is the behavior that existed before this
-    adapter.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Colorado assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Colorado", _lookup_cached, takes_county=True)

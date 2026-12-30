@@ -254,7 +254,6 @@ sources is written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 import time
 from dataclasses import dataclass
@@ -264,13 +263,11 @@ from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SEARCH_RADIUS_M, address_key, cache_bucket, deadline_from, num, same_address,
+    SEARCH_RADIUS_M, address_key, deadline_from, guarded_lookup, num, same_address,
     select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "California county assessors (Contra Costa, San Joaquin, Riverside)"
 ATTRIBUTION = ("California county assessors: Contra Costa (CCMap parcels), San Joaquin "
@@ -988,21 +985,4 @@ def url_for(county_fips: str) -> str | None:
     return county.layers[0][1] if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, carrying the reader's unit
-    where they gave one (``location.assessor_address``). ``county_fips`` is the
-    county the registry routed on; without it the county is chosen from the
-    layers' extents.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    roll has no record for. The caller then keeps whatever it had.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("California assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("California", _lookup_cached, takes_county=True)

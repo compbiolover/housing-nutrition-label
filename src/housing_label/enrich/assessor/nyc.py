@@ -221,17 +221,14 @@ written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, arcgis_parcels, cache_bucket, deadline_from, num, select_parcel,
+    SUFFIXES, arcgis_parcels, deadline_from, guarded_lookup, num, select_parcel,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # The five boroughs, each its own county. Listed rather than computed: five codes
 # with no pattern between them, and a test checks them against the county table
@@ -544,22 +541,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     return record if record.fields() else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What New York City's tax-lot records say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address. It is used only to confirm the
-    lot, and the lookup still works without one wherever the coordinate lands
-    inside a boundary.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a lot the city
-    has no record for. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a lot, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("NYC assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("NYC", _lookup_cached)

@@ -259,18 +259,15 @@ takes regardless — query live, cache in process, bundle nothing.
 
 from __future__ import annotations
 
-import logging
-from datetime import datetime, timezone
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    address_key, deadline_from, guarded_lookup, iso_date, num, select_parcel,
+    unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 _ORG = "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services"
 
@@ -700,25 +697,6 @@ def _same_unit_or_none(parcel: dict, unit: str) -> bool:
     return own is None or own.lower() == unit.lower()
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the Utah county this point is in, from UGRC's boundaries.
-
-    Needed because the registry hands an adapter a coordinate and an address but
-    not the county it routed on, and Utah's records are 29 separate services. One
-    small request against a 29-polygon layer; skipped entirely when the caller
-    passes the county.
-    """
-    body = _shared.get_json(COUNTY_URL, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "FIPS_STR", "returnGeometry": "false", "f": "json",
-    }, deadline, READ_SLICE_S) or {}
-    found = {str((f or {}).get("attributes", {}).get("FIPS_STR") or "").strip()
-             for f in (body.get("features") or [])}
-    found &= COUNTY_FIPS
-    return found.pop() if len(found) == 1 else None
-
-
 def _parcel_at(lat: float, lon: float, address: str | None = None,
                county_fips: str | None = None,
                *, deadline: float | None = None) -> dict | None:
@@ -731,7 +709,8 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
     deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
     fips = str(county_fips).strip().zfill(5) if county_fips else None
     if fips not in COUNTY_FIPS:
-        fips = _county_at(lat, lon, deadline=deadline)
+        fips = _shared.county_at(
+            lat, lon, COUNTY_FIPS, deadline=deadline, url=COUNTY_URL, field="FIPS_STR")
     if fips is None:
         return None
     url = PARCEL_URL.format(service=COUNTY_SERVICES[fips])
@@ -781,15 +760,8 @@ def _vintage(parcel: dict) -> str:
     2025, and Box Elder's as of July 2020. A hard-coded year would present a
     six-year-old roll at the confidence of this year's.
     """
-    ms = num(parcel.get("CURRENT_ASOF"))
-    if ms:
-        try:
-            day = datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date()
-        except (OverflowError, OSError, ValueError):
-            return DATA_VINTAGE
-        if 1990 <= day.year <= 2100:
-            return f"{DATA_VINTAGE}, current as of {day.isoformat()}"
-    return DATA_VINTAGE
+    day = iso_date(parcel.get("CURRENT_ASOF"))
+    return f"{DATA_VINTAGE}, current as of {day}" if day else DATA_VINTAGE
 
 
 @lru_cache(maxsize=4096)
@@ -827,21 +799,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What Utah's county rolls say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on, which it passes
-    to adapters that accept it; without it the county is looked up from the point
-    (one extra request).
-
-    Fails open on everything. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              county_fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Utah assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Utah", _lookup_cached, takes_county=True)

@@ -326,20 +326,17 @@ requested by name — the shared helper refuses ``*`` for precisely this reason.
 
 from __future__ import annotations
 
-import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import date
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, arcgis_parcels, cache_bucket, deadline_from, num, select_parcel,
-    unit_of,
+    address_key, arcgis_parcels, deadline_from, guarded_lookup, iso_date, num,
+    range_high, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # All 21 New Jersey counties: the odd codes 34001 to 34041. Written as a rule
 # because every county clears the bar (see "Which counties" in the module
@@ -452,22 +449,12 @@ def _stories(row: dict) -> int | None:
 _GLUED_UNIT_RE = re.compile(r"\s*-\s*(UNIT|APT)\b")
 # "65-67 WESTFIELD AVE", "3509-11 CENTRAL AVE": a house-number range.
 _RANGE_RE = re.compile(r"^(\d+)-(\d+)(\s+\S.*)$")
-_MAX_RANGE_SPAN = 200
 
 
 def _street_of(row: dict) -> str:
     """``PROP_LOC`` with the glued unit separated; see "Where the street address
     lives" in the module docstring."""
     return _GLUED_UNIT_RE.sub(r" \1", _text(row.get("PROP_LOC")))
-
-
-def _range_high(low: str, ext: str) -> int | None:
-    """The top of a "3509-11" range, or None if the range is malformed."""
-    lo = int(low)
-    high = int(ext) if len(ext) >= len(low) else int(low[:-len(ext)] + ext)
-    if high <= lo or high - lo > _MAX_RANGE_SPAN:
-        return None
-    return high
 
 
 def _address_of(row: dict, asked: str | None = None) -> str | None:
@@ -484,7 +471,7 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     if not m:
         return street
     low, ext, rest = m.groups()
-    high = _range_high(low, ext)
+    high = range_high(low, ext)
     key = address_key(asked) if asked else None
     if high is not None and key:
         n, lo = int(key[0]), int(low)
@@ -627,15 +614,8 @@ def _parcel_id(row: dict) -> str | None:
 def _vintage(row: dict) -> str:
     """Dated from the row: the day NJOGIS last published this county's parcels.
     See "Vintage" in the module docstring for why the tax year is not here."""
-    ms = num(row.get("PCL_PBDATE"))
-    if ms and ms > 0:
-        try:
-            day = datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date()
-        except (OverflowError, OSError, ValueError):
-            return DATA_VINTAGE
-        if 2000 <= day.year <= 2100:
-            return f"{DATA_VINTAGE}, county parcels published {day.isoformat()}"
-    return DATA_VINTAGE
+    day = iso_date(row.get("PCL_PBDATE"), earliest=2000)
+    return f"{DATA_VINTAGE}, county parcels published {day}" if day else DATA_VINTAGE
 
 
 @lru_cache(maxsize=4096)
@@ -660,22 +640,5 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What New Jersey's MOD-IV roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address (carrying the reader's unit,
-    which is ignored: every unit line of a building agrees on its year). It
-    confirms the parcel, and the lookup still works without one wherever the
-    coordinate lands inside a parcel that can answer.
-
-    Fails open on everything — a timeout, a 500, a truncated page, a renamed
-    column. The caller then keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("New Jersey assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+# A unit in the address is ignored: every unit line of a building agrees on its year.
+lookup = guarded_lookup("New Jersey", _lookup_cached)

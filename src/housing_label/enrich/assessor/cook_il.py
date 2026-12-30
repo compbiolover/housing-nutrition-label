@@ -53,16 +53,13 @@ are not requested; when an HVAC input appears they are already here.
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 
 from housing_label.enrich.assessor._shared import (
-    arcgis_parcels, cache_bucket, deadline_from, get_json, num, select_parcel,
+    arcgis_parcels, deadline_from, get_json, guarded_lookup, num, select_parcel,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 COUNTY_FIPS = frozenset({"17031"})          # Cook County, IL
 NAME = "Cook County Assessor"
@@ -198,22 +195,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Cook County says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm a parcel
-    when the point itself lands off-parcel; see :func:`_pin_at`. Without it the
-    lookup still works wherever the geocode falls inside a polygon.
-
-    Fails open on everything: a timeout, a 500, a reorganized layer, a PIN with
-    no characteristics row. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Cook County assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Cook County", _lookup_cached)

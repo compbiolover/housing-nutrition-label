@@ -29,9 +29,11 @@ import json
 import logging
 import re
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from housing_label import utils
+from housing_label.enrich.assessor.base import AssessorRecord
 
 log = logging.getLogger(__name__)
 
@@ -629,3 +631,103 @@ def select_parcel(fetch, address: str | None, address_of, locality=frozenset()):
     hits = [a for a in fetch(SEARCH_RADIUS_M)
             if same_address(address, address_of(a), locality)]
     return hits[0] if len(hits) == 1 else None
+
+
+#: Census TIGERweb's county polygons, for an adapter called without a county.
+TIGER_COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
+                    "/TIGERweb/State_County/MapServer/1/query")
+
+
+def county_at(lat: float, lon: float, counties, *, deadline: float,
+              url: str = TIGER_COUNTY_URL, field: str = "GEOID") -> str | None:
+    """The FIPS of the one county in ``counties`` this point is in, or None.
+
+    Only for a caller that did not say: the registry passes the county it routed
+    on to an adapter whose ``lookup`` accepts it, so in the product this request
+    is never made.
+    """
+    body = get_json(url, {
+        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
+        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
+        "outFields": field, "returnGeometry": "false", "f": "json",
+    }, deadline, _READ_SLICE_S) or {}
+    found = {str(((f or {}).get("attributes") or {}).get(field) or "").strip()
+             for f in (body.get("features") or [])}
+    found &= counties
+    return found.pop() if len(found) == 1 else None
+
+
+def norm_unit(unit) -> str:
+    """A unit for comparison: letters and digits only, uppercased. Leading zeros
+    are kept, because "01" and "1" can be two units in one building."""
+    return "".join(ch for ch in str(unit or "").upper() if ch.isalnum())
+
+
+def same_unit(a, b) -> bool:
+    """Whether two unit designators name the same unit. Two blanks do not."""
+    return bool(norm_unit(a)) and norm_unit(a) == norm_unit(b)
+
+
+def bare_unit(unit) -> str:
+    """A unit without its "#", casefolded, punctuation kept — for rolls where
+    "4-B" and "4B" are not known to be the same unit."""
+    return str(unit or "").strip().lstrip("#").strip().casefold()
+
+
+#: A "1622-1624" address wider than this is a typo or not a range at all.
+MAX_RANGE_SPAN = 200
+
+
+def range_high(low: str, ext: str) -> int | None:
+    """The top of a "1622-1624" (or "1622-24") range, or None if malformed."""
+    lo = int(low)
+    high = int(ext) if len(ext) >= len(low) else int(low[:-len(ext)] + ext)
+    if high <= lo or high - lo > MAX_RANGE_SPAN:
+        return None
+    return high
+
+
+def iso_date(ms, *, earliest: int = 1990) -> str | None:
+    """An ArcGIS epoch-milliseconds date as YYYY-MM-DD, or None if implausible."""
+    value = num(ms)
+    if not value:
+        return None
+    try:
+        day = datetime.fromtimestamp(value / 1000, tz=timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+    return day.isoformat() if earliest <= day.year <= 2100 else None
+
+
+def guarded_lookup(name: str, cached, *, takes_county: bool = False):
+    """Build an adapter's public ``lookup`` from its ``_lookup_cached``.
+
+    ``address`` is the geocoder's matched address, carrying the reader's unit
+    where they typed one (``location.assessor_address``). It confirms the parcel
+    and, for a condominium, picks the unit. ``county_fips`` (``takes_county``
+    adapters only) is the county the registry routed on.
+
+    Fails open on everything — a timeout, a 500, a truncated page, a renamed
+    column, a parcel with no record — so the caller keeps whatever it had.
+    """
+    def run(lat, lon, *rest) -> AssessorRecord | None:
+        try:
+            # Round before the cache so two clicks on the same rooftop share an entry.
+            # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
+            return cached(round(float(lat), 5), round(float(lon), 5), *rest,
+                          cache_bucket())
+        except Exception as exc:  # noqa: BLE001
+            log.debug("%s assessor lookup failed at %s,%s: %s", name, lat, lon, exc)
+            return None
+
+    # Two signatures, because the registry reads this one to decide what to pass.
+    if takes_county:
+        def lookup(lat: float, lon: float, address: str | None = None,
+                   county_fips: str | None = None) -> AssessorRecord | None:
+            fips = str(county_fips).strip().zfill(5) if county_fips else None
+            return run(lat, lon, address, fips)
+    else:
+        def lookup(lat: float, lon: float,
+                   address: str | None = None) -> AssessorRecord | None:
+            return run(lat, lon, address)
+    return lookup

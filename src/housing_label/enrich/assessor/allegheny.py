@@ -352,20 +352,17 @@ requested. Nothing from either source is written into the repository.
 from __future__ import annotations
 
 import json
-import logging
 import re
 from datetime import datetime
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    TruncatedResponse, address_key, arcgis_parcels, cache_bucket, deadline_from,
-    num, same_address, select_parcel, unit_of,
+    TruncatedResponse, address_key, arcgis_parcels, deadline_from, guarded_lookup,
+    norm_unit, num, range_high, same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 COUNTY_FIPS = frozenset({"42003"})          # Allegheny County, PA
 
@@ -469,7 +466,6 @@ _UNIT_MARKERS = frozenset({"UNIT", "APT", "STE", "SUITE", "TRLR", "LOT", "#"})
 
 # "-1624": the rest of a house-number range ("1622-1624 FORBES AVE").
 _RANGE_RE = re.compile(r"^-(\d+)$")
-_MAX_RANGE_SPAN = 200
 
 
 # --- hop 1: the parcel layer ---------------------------------------------------
@@ -548,15 +544,6 @@ def _records(pins: list[str], known: dict, *, deadline: float) -> list[dict]:
 # --- addresses and units ---------------------------------------------------------
 
 
-def _range_high(low: str, ext: str) -> int | None:
-    """The top of a "1622-1624" range, or None if the range is malformed."""
-    lo = int(low)
-    high = int(ext) if len(ext) >= len(low) else int(low[:-len(ext)] + ext)
-    if high <= lo or high - lo > _MAX_RANGE_SPAN:
-        return None
-    return high
-
-
 def _address_of(row: dict, asked: str | None = None) -> str | None:
     """The record's street address, as the comparison should see it.
 
@@ -578,7 +565,7 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     m = _RANGE_RE.match(fraction)
     if not m:
         return f"{low} {fraction} {street}"
-    high = _range_high(low, m.group(1))
+    high = range_high(low, m.group(1))
     key = address_key(asked) if asked else None
     if high is not None and key:
         n, lo = int(key[0]), int(low)
@@ -587,17 +574,13 @@ def _address_of(row: dict, asked: str | None = None) -> str | None:
     return f"{low} {street}"
 
 
-def _norm_unit(value) -> str:
-    return "".join(ch for ch in str(value or "").upper() if ch.isalnum())
-
-
 def _unit(row: dict) -> str:
     """The record's own unit designator, marker stripped and normalized; ""
     when it has none."""
     tokens = str(row.get("PROPERTYUNIT") or "").upper().split()
     if len(tokens) > 1 and tokens[0] in _UNIT_MARKERS:
         tokens = tokens[1:]
-    return _norm_unit("".join(tokens))
+    return norm_unit("".join(tokens))
 
 
 def _candidates(rows: list[dict], address: str | None) -> list[dict]:
@@ -607,7 +590,7 @@ def _candidates(rows: list[dict], address: str | None) -> list[dict]:
     never let a wrong record through: the address confirmation in
     ``select_parcel`` still runs on whatever is left.
     """
-    typed = _norm_unit(unit_of(address))
+    typed = norm_unit(unit_of(address))
     if typed:
         mine = [r for r in rows if _unit(r) == typed]
         if any(same_address(address, _address_of(r, address)) for r in mine):
@@ -751,23 +734,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Allegheny County's assessment roll says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address with the reader's unit carried
-    over (``_shared.with_unit``). It confirms the parcel and, for a condominium,
-    picks the unit; without one the lookup still answers wherever the point lands
-    in exactly one home's parcel.
-
-    Fails open on everything — a timeout, a firewall 403, a CKAN error body, a
-    renamed column, too many candidates. The caller keeps whatever it had.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Allegheny County assessor lookup failed at %s,%s: %s",
-                  lat, lon, exc)
-        return None
+lookup = guarded_lookup("Allegheny County", _lookup_cached)

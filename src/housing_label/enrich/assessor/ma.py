@@ -272,19 +272,16 @@ fetched. Nothing from this source is written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    address_key, cache_bucket, deadline_from, num, same_address, select_parcel,
-    unit_of,
+    address_key, deadline_from, guarded_lookup, num, same_address, same_unit,
+    select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # All 14 Massachusetts counties: the odd numbers 25001 (Barnstable) to 25027
 # (Worcester). Massachusetts abolished eight of its county governments between
@@ -522,16 +519,6 @@ def _row_unit(row: dict) -> str | None:
     return unit_of(row.get("SITE_ADDR"))
 
 
-def _norm_unit(v) -> str:
-    return "".join(ch for ch in str(v or "").upper() if ch.isalnum())
-
-
-def _same_unit(a, b) -> bool:
-    """Case and punctuation aside, the same unit. Leading zeros stay significant —
-    unit 01 and unit 1 can both exist — the District's rule."""
-    return bool(_norm_unit(a)) and _norm_unit(a) == _norm_unit(b)
-
-
 def _house_number(row: dict) -> str | None:
     for raw in (row.get("ADDR_NUM"), row.get("SITE_ADDR")):
         m = _LEADING_NUMBER_RE.match(str(raw or ""))
@@ -732,10 +719,10 @@ def _resolve(candidate: dict, address: str | None) -> AssessorRecord | None:
     unit = unit_of(address)
     if len(members) == 1:
         row = members[0]
-        return _row_record(row, unit_matched=bool(unit) and _same_unit(unit, _row_unit(row)),
+        return _row_record(row, unit_matched=bool(unit) and same_unit(unit, _row_unit(row)),
                            siblings=candidate["all"])
     if unit:
-        hits = [r for r in members if _same_unit(unit, _row_unit(r))]
+        hits = [r for r in members if same_unit(unit, _row_unit(r))]
         if len(hits) == 1:
             return _row_record(hits[0], unit_matched=True, siblings=candidate["all"])
     return _building_record(candidate)
@@ -750,21 +737,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     return _resolve(candidate, address)
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What Massachusetts's municipal rolls say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, carrying the reader's unit
-    where they typed one (``_shared.with_unit``). It confirms the parcel, and the
-    unit picks the record on a stacked condominium polygon.
-
-    Fails open on everything — a timeout, a 500, a truncated response, a renamed
-    column, a parcel with no record.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Massachusetts assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("Massachusetts", _lookup_cached)

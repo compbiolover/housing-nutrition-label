@@ -252,19 +252,15 @@ reason.
 
 from __future__ import annotations
 
-import logging
 import re
-from datetime import datetime, timezone
 from functools import lru_cache
 
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, address_key, arcgis_parcels, cache_bucket, deadline_from, num,
-    select_parcel,
+    SUFFIXES, address_key, arcgis_parcels, deadline_from, guarded_lookup, iso_date,
+    num, select_parcel,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # The 46 North Carolina counties whose parcel files carry a year built. Listed
 # rather than computed, because the list IS the measurement: see "Why 46 counties
@@ -634,15 +630,8 @@ def _vintage(row: dict) -> str:
     per-record, and a hard-coded one would go stale silently and present old data
     at the same confidence as fresh data.
     """
-    ms = num(row.get("transfdate"))
-    if ms and ms > 0:
-        try:
-            day = datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date()
-        except (OverflowError, OSError, ValueError):
-            return DATA_VINTAGE
-        if 2000 <= day.year <= 2100:
-            return f"{DATA_VINTAGE}, county file of {day.isoformat()}"
-    return DATA_VINTAGE
+    day = iso_date(row.get("transfdate"), earliest=2000)
+    return f"{DATA_VINTAGE}, county file of {day}" if day else DATA_VINTAGE
 
 
 def _says_it_is_not_a_home(row: dict) -> bool:
@@ -702,22 +691,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What North Carolina's county tax records say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address. It is used only to confirm the
-    parcel, and the lookup still works without one wherever the coordinate lands
-    inside a boundary.
-
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    county has no year for. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a parcel, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("North Carolina assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("North Carolina", _lookup_cached)

@@ -276,19 +276,16 @@ written into the repository.
 
 from __future__ import annotations
 
-import logging
 import re
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    DIRECTIONS, address_key, arcgis_parcels, cache_bucket, deadline_from, num,
+    DIRECTIONS, address_key, arcgis_parcels, deadline_from, guarded_lookup, num,
     same_address, select_parcel,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # The seven counties SEMCOG's inventory covers, each in full — so no county is
 # claimed for a part of it. A test checks them against the repository's own
@@ -619,22 +616,6 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What SEMCOG's building inventory says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address. Here it is close to required:
-    without it only a point that lands on a building's own footprint can answer,
-    which a rooftop coordinate does and a Census street geocode almost never does.
-
-    Fails open on everything — a timeout, a 500, a truncated response, a renamed
-    column, a building SEMCOG has no record of. The caller then keeps whatever it
-    had, which is the behavior that existed before this adapter.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        # 5 dp is ~1 m — finer than a building, coarse enough to be a useful key.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("SEMCOG assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+# The address is close to required here: without it only a point on a building's own
+# footprint can answer, which a Census street geocode almost never is.
+lookup = guarded_lookup("SEMCOG", _lookup_cached)

@@ -232,18 +232,15 @@ shared helper refuses ``*`` for precisely this reason.
 
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, address_key, arcgis_parcels, cache_bucket, deadline_from, num,
+    SUFFIXES, address_key, arcgis_parcels, deadline_from, guarded_lookup, num,
     same_address, select_parcel, unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 # The 33 counties outside New York City that the layer actually serves. Derived
 # from the data on 2026-10-03, not from the state's list: the layer grouped on
@@ -612,17 +609,4 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     )
 
 
-def lookup(lat: float, lon: float, address: str | None = None) -> AssessorRecord | None:
-    """What New York's assessment rolls say is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, carrying the reader's unit.
-    Fails open on everything — a timeout, a 500, a renamed column, a parcel the
-    roll has no record for.
-    """
-    try:
-        # Round before the cache so two clicks on the same rooftop share an entry.
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("New York State assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+lookup = guarded_lookup("New York State", _lookup_cached)

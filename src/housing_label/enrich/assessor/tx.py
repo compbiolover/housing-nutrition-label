@@ -472,7 +472,6 @@ in process, bundle nothing; a legal read before a commercial launch is prudent.
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 from dataclasses import dataclass
@@ -481,12 +480,11 @@ from typing import Callable
 
 from housing_label.enrich.assessor import _shared
 from housing_label.enrich.assessor._shared import (
-    SUFFIXES, address_key, cache_bucket, deadline_from, num, select_parcel, unit_of,
+    SUFFIXES, address_key, deadline_from, guarded_lookup, num, select_parcel,
+    unit_of,
 )
 from housing_label.enrich.assessor.base import AssessorRecord
 from housing_label.enrich.durability import EARLIEST_PLAUSIBLE_YEAR
-
-log = logging.getLogger(__name__)
 
 NAME = "Texas county appraisal districts"
 ATTRIBUTION = ("Texas county appraisal districts (Harris, Fort Bend, Montgomery, "
@@ -1501,22 +1499,5 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-def lookup(lat: float, lon: float, address: str | None = None,
-           county_fips: str | None = None) -> AssessorRecord | None:
-    """What the county appraisal district says is standing at this point, or None.
-
-    ``address`` is the geocoder's matched address, used only to confirm the
-    parcel. ``county_fips`` is the county the registry routed on, which it passes
-    to adapters that accept it; it picks the county's service. Without one the
-    lookup answers None rather than guess which of seven services to ask.
-
-    Fails open on everything. The caller then keeps whatever it had, which is the
-    behavior that existed before this adapter.
-    """
-    try:
-        fips = str(county_fips).strip().zfill(5) if county_fips else None
-        return _lookup_cached(round(float(lat), 5), round(float(lon), 5), address,
-                              fips, cache_bucket())
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Texas assessor lookup failed at %s,%s: %s", lat, lon, exc)
-        return None
+# Without a county this answers None rather than guess which service to ask.
+lookup = guarded_lookup("Texas", _lookup_cached, takes_county=True)
