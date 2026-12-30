@@ -630,20 +630,22 @@ def test_owner_occupied_is_part_of_the_cache_key():
         api._result_cache.clear()
 
 
-def test_degraded_detection_is_not_cached():
+def test_degraded_detection_is_cached_only_briefly():
     """When NSI structure detection was unavailable (a transient outage), the label
-    falls back to generic building defaults and must NOT be cached — otherwise a
-    bookmarked/shared coordinate would serve a wrong single-family label for the
-    whole TTL (the cache-poisoning bug this guards against)."""
+    falls back to generic building defaults. It is kept for a minute, so a reload is
+    instant, and no longer: a bookmarked/shared coordinate must not serve a wrong
+    single-family label for the whole TTL (the cache-poisoning bug this guards
+    against)."""
+    import time
     try:
         from fastapi.testclient import TestClient
     except ImportError:
-        print("  skip test_degraded_detection_is_not_cached (fastapi not installed)")
+        print("  skip test_degraded_detection_is_cached_only_briefly (fastapi not installed)")
         return
     import housing_label.api as api
 
     if not api._result_cache.enabled:
-        print("  skip test_degraded_detection_is_not_cached (result cache disabled)")
+        print("  skip test_degraded_detection_is_cached_only_briefly (result cache disabled)")
         return
 
     calls = {"n": 0}
@@ -660,16 +662,25 @@ def test_degraded_detection_is_not_cached():
 
     api._result_cache.clear()
     api.build_label_parts = degraded
+    ttl = api._INCOMPLETE_TTL
     try:
         client = TestClient(api.app)
         params = {"lat": 35.13, "lon": -89.99, "preset": "baseline"}
+        first = client.get("/label", params=params)
+        assert first.status_code == 200
+        assert first.headers["cache-control"] == "private, max-age=60"
         assert client.get("/label", params=params).status_code == 200
-        assert client.get("/label", params=params).status_code == 200
-        # Not cached → the second identical request re-scores rather than replaying
-        # the degraded result.
-        assert calls["n"] == 2, (
-            f"degraded (NSI-unavailable) label must not be cached; got {calls['n']} passes")
+        assert calls["n"] == 1, "a reload during an outage should not re-score"
+        # …but it must not outlive its minute, or a passing outage is pinned to a
+        # bookmarked address for the whole TTL.
+        api._result_cache.clear()
+        api._INCOMPLETE_TTL = 0.05
+        client.get("/label", params=params)
+        time.sleep(0.1)
+        client.get("/label", params=params)
+        assert calls["n"] == 3, f"degraded label outlived its TTL; got {calls['n']} passes"
     finally:
+        api._INCOMPLETE_TTL = ttl
         api.build_label_parts = real
         api._result_cache.clear()
 

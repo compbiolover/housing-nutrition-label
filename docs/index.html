@@ -251,7 +251,16 @@
       document.getElementById("find-note").textContent = "Heads up: addresses you enter (including partial text typed for "
         + "suggestions) are sent to the API at " + host + " (set via this link\u2019s ?api= parameter).";
     }
-    var ac = AddrSuggest.attach({ input: input, box: document.getElementById("addr-list"), apiBase: api });
+    var ac = AddrSuggest.attach({ input: input, box: document.getElementById("addr-list"), apiBase: api,
+      // Start scoring at the pick. The score page then asks the same question and gets
+      // the answer that is already on its way, instead of starting from nothing.
+      onPick: function (s) {
+        if (!s || !api || s.residential === false) return;
+        ac.resolvePicked().then(function (p) {
+          if (ac.picked() !== s || p.residential === false || p.lat == null || p.lon == null) return;
+          fetch(api + "/label?lat=" + encodeURIComponent(p.lat) + "&lon=" + encodeURIComponent(p.lon)).catch(function () {});
+        });
+      } });
     form.addEventListener("submit", function (e) {
       var p = ac.picked();
       if (!p || p.label !== input.value.trim()) return;

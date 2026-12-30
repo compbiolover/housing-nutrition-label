@@ -123,6 +123,7 @@ def _query(lat: float, lon: float) -> list[dict]:
             return [f.get("attributes") or {} for f in (data.get("features") or [])]
         except Exception as exc:  # noqa: BLE001
             if attempt == RETRIES:
+                utils.gave_up(_URL, exc)
                 raise ServiceAreaUnavailable(
                     f"EPA service-area query failed after {RETRIES} attempts: {exc}"
                 ) from exc

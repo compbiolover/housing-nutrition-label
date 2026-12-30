@@ -191,6 +191,7 @@ def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
             return [f.get("properties") or {} for f in feats]
         except Exception as exc:  # noqa: BLE001
             if attempt == RETRIES:
+                utils.gave_up(NSI_URL, exc)
                 raise NSIUnavailable(
                     f"NSI query failed after {RETRIES} attempts: {exc}") from exc
             utils.retry_wait(attempt, BACKOFF)
