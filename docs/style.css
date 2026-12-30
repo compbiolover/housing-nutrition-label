@@ -99,7 +99,6 @@ nav ul a:hover, nav ul a.active { text-decoration: underline; text-decoration-th
 .masthead h1 { font-size: clamp(2.6rem, 7.6vw, 6.5rem); margin-bottom: 0; text-wrap: balance; }
 .masthead::after { content: ""; display: block; height: clamp(84px, 11vw, 150px); margin: 1.75rem -2rem 0;
   background: url("img/frieze.svg") repeat-x 50% 100% / auto 100%; }
-.masthead.has-street::after { content: none; }
 @media (max-width: 600px) { .masthead { padding-inline: 1rem; } .sky::before { width: 8rem; right: 5%; } }
 
 /* A row of houses with their paint-chip tags. */
@@ -135,6 +134,7 @@ section > ul, section > ol, main > ul, details.tech ul, .acc-body ul, .notes { p
 .report { max-width: 76rem; margin: 0 auto; padding: 2.5rem 2rem 1rem; }
 .report > h2 { margin-top: 4rem; }
 .report > p, .report > ul { max-width: 70ch; }
+.footnote { color: var(--muted); font-size: 0.85rem; }
 .lede { font-size: 1.25rem; line-height: 1.5; max-width: 44rem; }
 
 /* Score bars (inside the label) */
@@ -178,7 +178,6 @@ section > ul, section > ol, main > ul, details.tech ul, .acc-body ul, .notes { p
 .comparison td:first-child { white-space: normal; }
 .comparison tbody tr:hover, .data-table tbody tr:hover { background: var(--bg); }
 .data-table .free { color: #166534; font-weight: 600; }
-.data-table .key-needed { color: #9a3412; font-weight: 600; }
 
 /* Badge box for every grade chip (was scoped to .comparison, so the grade legends
    on the home/examples pages rendered as unstyled colored letters). */
@@ -314,7 +313,6 @@ footer code { background: rgba(255, 255, 255, 0.12); color: #fff; }
   .acc > summary:hover h2, .acc > summary:hover .acc-chev { color: #fff; }
   .doc-toc a.active, .tabs .tablist [role="tab"][aria-selected="true"] { background: var(--accent-on-dark); color: #1d3461; }
   .data-table .free { color: #4ade80; }
-  .data-table .key-needed { color: #fb923c; }
   .insight { background: #1d2f57; }
   .insight.warn { background: #4a3714; }
 }
@@ -335,7 +333,7 @@ footer code { background: rgba(255, 255, 255, 0.12); color: #fff; }
   @page { margin: 14mm; }
 
   html, body { background: #fff !important; color: #000; font-size: 11pt; }
-  nav, footer, .back-to-top, .skip-link, .hamburger, .doc-toc, .addr-ac-list {
+  nav, footer, .back-to-top, .skip-link, .hamburger, .doc-toc {
     display: none !important;
   }
   .home-block .sky, .home-block .road, .home-block .plan, .masthead .street, .place, .sky::before, .masthead::after { display: none !important; }

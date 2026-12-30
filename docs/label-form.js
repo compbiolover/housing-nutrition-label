@@ -263,11 +263,11 @@ window.LabelForm = (function () {
     var sh = uid + "go-h", stt = "Looks up the address in the box and scores it across all thirteen dimensions.";
     return '<form class="label-addr-form lf-form">'
       + '<label class="lf-addr-label" for="' + uid + 'addr">Home address</label><div class="addr-primary">'
-      + '<div class="addr-ac" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-owns="' + lb + '">'
+      + '<div class="addr-ac">'
       + '<input type="text" class="lf-addr" id="' + uid + 'addr" autocomplete="off" '
-      + 'role="textbox" aria-autocomplete="list" aria-controls="' + lb + '" aria-activedescendant="" '
+      + 'role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' + lb + '" aria-activedescendant="" '
       + 'placeholder="e.g. 111 S Grand Ave, Los Angeles">'
-      + '<ul class="addr-suggest lf-suggest" id="' + lb + '" role="listbox" hidden></ul></div>'
+      + '<ul class="addr-suggest lf-suggest" id="' + lb + '" role="listbox" aria-label="Suggested addresses" hidden></ul></div>'
       + '<button type="submit" class="go" title="' + esc(stt) + '" aria-describedby="' + sh + '">Score this address</button></div>'
       + (secondary ? '<div class="addr-actions">' + secondary + '</div>' : '')
       + hint(sh, stt) + hints
