@@ -45,7 +45,7 @@ Success is **public adoption**: people score homes, share labels, and embed the 
 - Disaster Resilience is displayed under the site but depends on both location and construction, and it contributes to both headline grades.
 - **Grades:** A ≥ 80, B ≥ 60, C ≥ 40, D ≥ 20, F < 20, on the same thresholds everywhere.
 - **Composite:** the mean of all scored dimensions, including the two neighborhood-context ones. The building and site grades exclude those two.
-- Residential addresses only; non-residential addresses are refused.
+- Residential addresses by default; explicit API/CLI overrides may score positively identified non-residential buildings.
 - A score is a modeled estimate for a home like this one at this location. It is not a finding about the condition, safety, value, or insurability of a particular property.
 - Current implementation: hand-written HTML, CSS, and JavaScript in `docs/`, published to GitHub Pages with no build step, calling a Python scoring API hosted on Render. This describes today's setup; it is not a binding constraint.
 - Source-available under PolyForm Shield 1.0.0.
