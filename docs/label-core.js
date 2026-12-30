@@ -68,12 +68,17 @@ window.LabelCore = (function () {
 
   // ── Confidence (data quality, separate from the grade) ─────────────────────
   var CONFIDENCE = {
-    high: { glyph: "●", label: "High" },
-    moderate: { glyph: "◐", label: "Moderate" },
-    low: { glyph: "○", label: "Low" }
+    high: { label: "High" },
+    moderate: { label: "Moderate" },
+    low: { label: "Low" }
   };
   var CONF_RANK = { low: 1, moderate: 2, high: 3 };
   function confInfo(t) { return CONFIDENCE[t] || null; }
+  // Drawn, not typed: the half-filled character shrinks to a speck in some fonts.
+  function confMark(t) {
+    return '<svg class="conf-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75"/>'
+      + (t === "low" ? "" : '<path d="M6 1.25a4.75 4.75 0 0 0 0 9.5' + (t === "high" ? "a4.75 4.75 0 0 0 0-9.5" : "") + 'z"/>') + '</svg>';
+  }
 
   // Coverage-penalized composite confidence: average the scored tiers, cap one
   // tier above the weakest, drop a tier when ≥2 dimensions are missing (≤⅓ → Low).
@@ -99,7 +104,7 @@ window.LabelCore = (function () {
     return { tier: ["low", "moderate", "high"][rank - 1], nScored: nScored, nTotal: nTotal };
   }
 
-  // ●/◐/○ differ by a few pixels of ink at row size, so the glyph alone can't
+  // The three marks differ by a few pixels of ink at row size, so the glyph alone can't
   // carry the tier — it's paired with its word ("High data", "Low data") and a
   // per-tier weight. Shape, text, and value, so it survives small type and
   // grayscale. No tabindex here: the row's own panel repeats the provenance in
@@ -107,7 +112,7 @@ window.LabelCore = (function () {
   function confDot(data, key) {
     var t = (data.confidence || {})[key], i = confInfo(t);
     if (!i) return "";
-    return '<span class="conf-dot conf-' + t + '" aria-hidden="true">' + i.glyph + '</span> ' + esc(i.label) + ' data';
+    return confMark(t) + ' ' + esc(i.label) + ' data';
   }
 
   // ── Lifetime "cost over a mortgage" (delta vs. a typical comparable) ───────
@@ -146,7 +151,7 @@ window.LabelCore = (function () {
   // present value of a modeled running-cost gap — around $90 a year — so the
   // referent ("than a typical home here"), the scope, and the per-year figure sit
   // with the number instead of two smaller lines below it.
-  function costStrip(house, baseline, secondary, monthly) {
+  function costStrip(house, baseline, secondary, monthly, subject) {
     if (!house || !baseline) return "";
     var pv = costPv(house, baseline, 0.04);
     if (pv == null) return "";
@@ -154,8 +159,9 @@ window.LabelCore = (function () {
     var lo = Math.min.apply(null, pvs), hi = Math.max.apply(null, pvs);
     var same = Math.abs(pv) < 1, cheaper = pv > 0;
     var dir = same ? "about the same" : (cheaper ? "less" : "more");
-    var head = same ? "About the same to run"
-      : fmtMoney(roundMoney(pv)) + ' <span class="' + (cheaper ? "cheaper" : "pricier") + '">' + dir + '</span> to run';
+    // Beside a comparison the figure needs a subject: which of the two is cheaper.
+    var head = (subject ? esc(subject) + " costs " : "") + (same ? (subject ? "about" : "About") + " the same to run"
+      : fmtMoney(roundMoney(pv)) + ' <span class="' + (cheaper ? "cheaper" : "pricier") + '">' + dir + '</span> to run');
     var perYear = Math.round(Math.abs(pv / annuityFactor(30, 0.04)) / 10) * 10;
     var secLine = "";
     if (secondary) {
@@ -232,7 +238,7 @@ window.LabelCore = (function () {
     var ci = confInfo((data.confidence || {})[d.key]);
     if (ci) {
       var note = (data.confidence_notes || {})[d.key];
-      html += '<p class="dim-prov"><span class="conf-dot" aria-hidden="true">' + ci.glyph + '</span> Data quality: '
+      html += '<p class="dim-prov">' + confMark((data.confidence || {})[d.key]) + ' Data quality: '
         + '<strong>' + esc(ci.label) + '</strong>' + (note ? ' &mdash; ' + esc(note) : '') + '</p>';
     }
     return html;
@@ -248,8 +254,8 @@ window.LabelCore = (function () {
   // the percentile gets to be a sentence — "17th US" reads as a rank *from the
   // top* (i.e. excellent) when it means the opposite — and where the data-quality
   // tier can carry its own word instead of an 11px glyph nobody can resolve.
+  var CHEVRON = '<svg class="dim-chevron" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg>';
   function dimRow(d, data) {
-    var chev = '<span class="dim-chevron" aria-hidden="true">&#9656;</span>';
     var right, bar, notes = [];
     if (d.score == null) {
       right = '<span class="na">Not scored here</span>';
@@ -263,10 +269,11 @@ window.LabelCore = (function () {
       if (band && isFinite(band.low) && isFinite(band.high)) {
         var wlo = Math.max(0, Math.min(100, band.low)), whi = Math.max(0, Math.min(100, band.high));
         whisker = '<div class="ci-whisker" style="left:' + wlo + '%;width:' + Math.max(0, whi - wlo)
-          + '%"><div class="ci-line"></div></div>';
+          + '%"></div>';
       }
       var rank = rankText(d, data);
       if (rank) notes.push(esc(rank));
+      if (whisker) notes.push("Bracket: range across emissions scenarios");
       if (d.key === "resilience") notes.push("Counts toward both Building and Site");
       var g = gradeOf(d);
       // Score and grade, not "48.5 / C" — a slash between them reads as a
@@ -279,10 +286,10 @@ window.LabelCore = (function () {
     }
     var dot = confDot(data, d.key);
     if (dot) notes.push(dot);
-    return '<details class="score-bar-container dim-row"><summary class="dim-summary">'
-      + '<div class="score-bar-label"><span class="dim-name">' + esc(d.label) + '</span>' + right + '</div>'
+    return '<details class="score-bar-container dim-row" data-dim="' + esc(d.key) + '"><summary class="dim-summary">'
+      + '<div class="score-bar-label"><span class="dim-name">' + CHEVRON + esc(d.label) + '</span>' + right + '</div>'
       + bar
-      + '<div class="dim-meta"><span class="dim-notes">' + notes.join(" &middot; ") + '</span>' + chev + '</div>'
+      + '<div class="dim-meta"><span class="dim-notes">' + notes.join(" &middot; ") + '</span></div>'
       + '</summary><div class="dim-detail">' + dimDetail(d, data) + '</div></details>';
   }
 
@@ -343,27 +350,46 @@ window.LabelCore = (function () {
       + (missing.length ? ' Not scored: ' + esc(missing.join(", ")) + '.' : "") + '</div>'
       + '<div class="cc-conf tip" tabindex="0" aria-label="' + esc(ccLbl) + '" data-tip="' + esc(data.confidence_legend || "") + '">'
       + 'Data quality: ' + tiers.map(function (t) {
-          return '<span class="cc-tier">' + t.name + ' <span class="conf-dot conf-' + t.tier + '" aria-hidden="true">' + t.info.glyph + '</span> '
+          return '<span class="cc-tier">' + t.name + ' ' + confMark(t.tier) + ' '
             + esc(t.info.label) + '</span>';
         }).join(" &middot; ") + '</div></div>';
     return { html: html, cc: cc };
   }
 
-  // The instruction for the card's core interaction, placed *above* the rows it
-  // describes. It used to sit below all thirteen — two-and-a-half phone screens
-  // past the first row it was explaining — and only when confidence data existed,
-  // even though the rows expand either way.
-  function scaleNote() {
-    return '<p class="scale-note"><strong>Rows are graded on their score out of 100.</strong> The Building and '
-      + 'Site grades above are ranks against US homes, so rows graded C can still add up to a low rank.</p>';
-  }
-  function tapHint() {
-    return '<p class="dim-hint"><strong>Tap any row</strong> to see what it measures and the numbers behind it.</p>';
+  // What the rows are measured in, above the rows: the column head a nutrition
+  // panel has, then the grade key, then why rows and headline grades can differ.
+  var GRADE_RANGE = { A: "80+", B: "60–79", C: "40–59", D: "20–39", F: "0–19" };
+  function rowsHead(ranked) {
+    return '<div class="rows-head"><span class="dim-hint">Tap a row for the details</span>'
+      + '<strong>Score out of 100</strong></div>'
+      + '<div class="legend">' + ["A", "B", "C", "D", "F"].map(function (g) {
+          return '<span><span class="swatch" style="background:' + GRADE_COLORS[g] + '"></span>'
+            + '<b>' + g + '</b> ' + GRADE_RANGE[g] + '</span>';
+        }).join("") + '</div>'
+      + (ranked ? '<p class="scale-note">Rows are graded on this score. The Building and Site grades above are '
+          + 'ranks against US homes, so rows graded C can still add up to a low rank.</p>' : "");
   }
   function legendHtml() {
-    return '<div class="conf-legend">&nbsp;●&nbsp;High &nbsp;◐&nbsp;Moderate &nbsp;○&nbsp;Low &mdash; '
-      + 'the dot shows how solid the data is (not how good the score is); the whisker shows the climate range</div>';
+    return '<div class="conf-legend">' + ["high", "moderate", "low"].map(function (t) {
+        return '<span class="cc-tier">' + confMark(t) + ' ' + CONFIDENCE[t].label + '</span>';
+      }).join(" ") + ' How solid the data is, not how good the score is.</div>';
   }
+
+  // One labeled bar, for the views that set scores side by side. `text` replaces
+  // the number when it isn't a plain score (a percentile).
+  function barRow(label, score, grade, text) {
+    var ok = typeof score === "number", g = ok ? (grade || gradeFor(score)) : "";
+    return '<div class="bar-row"><span class="bar-lab">' + esc(label) + '</span>'
+      + '<div class="score-bar">' + (ok ? '<div class="fill" style="width:' + Math.max(0, Math.min(100, score))
+          + '%;background:' + (GRADE_COLORS[g] || "#64748b") + '"></div>' : "") + '</div>'
+      + '<span class="dim-score">' + (ok ? esc(text || score.toFixed(1)) : "N/A")
+      + (GRADE_COLORS[g] ? '<span class="grade grade-' + g.toLowerCase() + '">' + g + '</span>' : "") + '</span></div>';
+  }
+  function barGroup(title, aside, rows) {
+    return '<div class="bar-group"><div class="bar-head"><span class="dim-name">' + esc(title) + '</span>'
+      + (aside || "") + '</div>' + rows + '</div>';
+  }
+  function masthead() { return '<div class="label-mast" translate="no">Housing Nutrition Label&trade;</div>'; }
 
   // ── The disclaimer ─────────────────────────────────────────────────────────
   // Wording comes from the payload (`housing_label.legal` is the source of truth,
@@ -405,11 +431,11 @@ window.LabelCore = (function () {
         { year: "numeric", month: "long", day: "numeric" });
     } catch (e) { return new Date().toDateString(); }
   }
+  // The whole link, so paper leads back to this label and not just to the site.
+  function pageLink() { try { return location.href; } catch (e) { return "housinglabel.dev"; } }
   function printStamp() {
-    var where = "housinglabel.dev";
-    try { where = location.origin + location.pathname; } catch (e) {}
-    return '<p class="print-stamp">Printed from ' + esc(where)
-      + ' on <span class="print-date">' + esc(printDate()) + '</span>'
+    return '<p class="print-stamp">Printed from <span class="print-link">' + esc(pageLink())
+      + '</span> on <span class="print-date">' + esc(printDate()) + '</span>'
       + ' &middot; scores are recomputed from live public data, so re-score before'
       + ' relying on a printed copy.</p>';
   }
@@ -420,6 +446,8 @@ window.LabelCore = (function () {
     window.addEventListener("beforeprint", function () {
       var d = printDate(), nodes = document.querySelectorAll(".print-date");
       for (var i = 0; i < nodes.length; i++) nodes[i].textContent = d;
+      nodes = document.querySelectorAll(".print-link");
+      for (i = 0; i < nodes.length; i++) nodes[i].textContent = pageLink();
     });
   }
 
@@ -440,10 +468,10 @@ window.LabelCore = (function () {
     var axes = [
       { cap: "The building", score: data.construction_score,
         grade: data.construction_national_grade,
-        blurb: "how it is built \u2014 envelope, materials, how it stands up to hazard" },
+        blurb: "How it is built: envelope, materials, and how it stands up to hazards" },
       { cap: "The site", score: data.location_score,
         grade: data.location_national_grade,
-        blurb: "what surrounds it \u2014 air, noise, water, hazard, services" }
+        blurb: "What surrounds it: air, noise, water, hazards, and services" }
     ];
     if (axes.every(function (a) { return a.score == null; })) return "";
 
@@ -451,20 +479,16 @@ window.LabelCore = (function () {
       var g = a.grade || "\u2014";
       var bg = GRADE_COLORS[g] || "#64748b", ink = GRADE_INK[g] || "#ffffff";
       var pct = a.score == null ? null : Math.round(a.score);
-      return '<div class="axis-cell"><div class="axis-top">'
-        + '<span class="grade-xl" style="background:' + bg + ';color:' + ink + '">'
-        + esc(g) + '</span><div>'
-        + '<div class="axis-cap">' + a.cap + '</div>'
+      return '<div class="axis-cell"><div><div class="axis-cap">' + a.cap + '</div>'
+        + '<div class="axis-blurb">' + a.blurb + '</div></div>'
         + '<div class="axis-num">' + (pct == null ? "N/A" : pct)
         + (pct == null ? "" : '<span class="axis-pct">' + ordSuffix(pct) + ' percentile</span>') + '</div>'
-        + '</div></div>'
-        + '<div class="axis-blurb">' + a.blurb + '</div>'
-        + '</div>';
+        + '<span class="grade-xl" style="background:' + bg + ';color:' + ink + '">' + esc(g) + '</span></div>';
     }).join("");
 
     var note = axisNote(axes[0].score, axes[1].score);
-    return '<div class="axis-pair">' + cells + '</div>'
-      + '<div class="axis-note">Ranked against US homes.' + (note ? " " + note : "") + '</div>';
+    return '<div class="axis-pair"><div class="axis-lead">Ranked against US homes</div>' + cells + '</div>'
+      + (note ? '<div class="axis-note">' + note + '</div>' : "");
   }
 
   // Two grades that disagree are the whole point of splitting them, but a reader
@@ -552,7 +576,7 @@ window.LabelCore = (function () {
       structLine = "Detected here: " + esc(sbits.join(" · ")) + " (" + esc(st.source || "NSI") + ")";
     }
 
-    var html = '<div class="label-card"><div class="label-head"><div>'
+    var html = '<div class="label-card">' + masthead() + '<div class="label-head"><div>'
       + '<h2 class="label-title">' + esc(heading) + '</h2>'
       + (metaParts.length ? '<div class="meta">' + metaParts.join(" &middot; ") + '</div>' : "")
       + (subline ? '<div class="build-line">' + subline + '</div>' : '')
@@ -565,10 +589,10 @@ window.LabelCore = (function () {
     // "59.9" alone is not a quantity — readers guess percent, price, or index.
     // The denominator and the caption say what it is before the grade chip has to.
     var confLine = compositeConfLine(data);
-    html += '<div class="overall"><span class="grade-lg" style="background:' + color + ';color:' + ink + '">'
-      + esc(compGrade) + '</span><div><span class="composite-cap">Overall</span> <span class="composite-num">'
+    html += '<div class="overall"><div><span class="composite-cap">Overall</span> <span class="composite-num">'
       + (comp == null ? "N/A" : comp.toFixed(1)) + (comp == null ? "" : '<span class="of100">/100</span>') + '</span>'
-      + confLine.html + '</div></div>';
+      + confLine.html + '</div><span class="grade-lg" style="background:' + color + ';color:' + ink + '">'
+      + esc(compGrade) + '</span></div>';
     // Caveats change how a specific row should be read ("Infrastructure Burden
     // falls back to the pilot cost model"), so they land before the numbers they
     // qualify rather than below all thirteen.
@@ -576,8 +600,7 @@ window.LabelCore = (function () {
       html += '<div class="insight warn card-caveat">' + esc(c) + '</div>';
     });
     html += strip;
-    if (data.construction_score != null || data.location_score != null) html += scaleNote();
-    html += tapHint();
+    html += rowsHead(data.construction_score != null || data.location_score != null);
     html += dimRows(data.dimensions || [], data);
     if (metricBits.length) html += '<p class="meta card-metrics">' + esc(metricBits.join("  ·  ")) + '</p>';
     if (confLine.cc) html += legendHtml();
@@ -585,128 +608,125 @@ window.LabelCore = (function () {
     return html + '</div>';
   }
 
-  // Per-dimension A→B delta table for compare mode.
-  function deltaTable(a, b) {
-    var dims = a.dimensions || [];
-    var bScore = {};
-    (b.dimensions || []).forEach(function (d) { bScore[d.key] = d.score; });
-    function cell(v) { return typeof v === "number" ? v.toFixed(1) : "N/A"; }
-    function deltaCell(va, vb) {
-      if (typeof va !== "number" || typeof vb !== "number") return { txt: "—", cls: "flat" };
-      var dd = vb - va;
-      return { txt: (dd > 0 ? "+" : "") + dd.toFixed(1), cls: dd > 0.05 ? "up" : dd < -0.05 ? "down" : "flat" };
+  // Two builds, leading with what differs. `a` is the baseline; every change reads
+  // from a to b. The full labels are the caller's to append.
+  function compareCard(a, b) {
+    function delta(d) {
+      return '<span class="' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + '</span>';
     }
-    var rows = dims.map(function (d) {
-      var va = d.score, vb = bScore[d.key], dc = deltaCell(va, vb);
-      return '<tr><td>' + esc(d.label) + '</td><td>' + cell(va) + '</td><td>' + cell(vb)
-        + '</td><td class="' + dc.cls + '">' + dc.txt + '</td></tr>';
-    }).join("");
-    var cd = deltaCell(a.composite_score, b.composite_score);
-    rows += '<tr><td><strong>Composite</strong></td><td><strong>' + cell(a.composite_score)
-      + '</strong></td><td><strong>' + cell(b.composite_score) + '</strong></td>'
-      + '<td class="' + cd.cls + '"><strong>' + cd.txt + '</strong></td></tr>';
-    return '<table class="delta-table"><thead><tr><th>Dimension</th><th>'
-      + esc(a._name || "A") + '</th><th>' + esc(b._name || "B") + '</th><th>&Delta;</th></tr></thead>'
-      + '<tbody>' + rows + '</tbody></table>';
+    function pct(v) { return typeof v === "number" ? Math.round(v) + ordSuffix(Math.round(v)) : ""; }
+    // One bar when the two agree: the same bar twice reads as a comparison to make.
+    function pair(title, va, vb, ga, gb, fmt) {
+      var same = !(typeof va === "number" && typeof vb === "number") ? va === vb : Math.abs(vb - va) < 0.05;
+      return same
+        ? barGroup(title, '<span class="flat">No change</span>', barRow("Both", va, ga, fmt && fmt(va)))
+        : barGroup(title, typeof va === "number" && typeof vb === "number" ? delta(vb - va) : "",
+            barRow(a.name, va, ga, fmt && fmt(va)) + barRow(b.name, vb, gb, fmt && fmt(vb)));
+    }
+    var other = {}, changed = [], same = [];
+    (b.dimensions || []).forEach(function (d) { other[d.key] = d; });
+    (a.dimensions || []).forEach(function (d) {
+      var o = other[d.key] || {}, both = typeof d.score === "number" && typeof o.score === "number";
+      if (both ? Math.abs(o.score - d.score) >= 0.05 : d.score !== o.score) changed.push([d, o, both ? Math.abs(o.score - d.score) : 0]);
+      else same.push(d);
+    });
+    changed.sort(function (x, y) { return y[2] - x[2]; });
+    var cost = null;
+    if (a.cost) { cost = {}; for (var k in a.cost) cost[k] = a.cost[k]; cost.label = a.name; }
+    var html = '<div class="label-card compare-card">' + masthead()
+      + '<div class="label-head"><div><h2 class="label-title">' + esc(b.name) + ' compared with ' + esc(a.name) + '</h2>'
+      + [a, b].map(function (p) {
+          return '<div class="build-line"><strong>' + esc(p.name) + '</strong> &middot; ' + esc(p.description) + '</div>';
+        }).join("") + '</div></div>'
+      + '<div class="bar-section"><div class="axis-lead">Building and Site ranked against US homes</div>'
+      + pair("The building", a.construction_score, b.construction_score, a.construction_national_grade, b.construction_national_grade, pct)
+      + pair("The site", a.location_score, b.location_score, a.location_national_grade, b.location_national_grade, pct)
+      + pair("Overall, out of 100", a.composite_score, b.composite_score, a.composite_national_grade, b.composite_national_grade)
+      + '</div>' + costStrip(b.cost, cost, null, null, b.name)
+      + '<h3 class="dim-group">What changes<span>Scores out of 100, biggest change first</span></h3>'
+      + (changed.length ? changed.map(function (c) {
+          return pair(c[0].label, c[0].score, c[1].score, gradeOf(c[0]), gradeOf(c[1]));
+        }).join("") : '<p class="scale-note">Nothing. These two builds score the same here.</p>');
+    if (same.length) {
+      html += '<details class="fold"><summary>' + CHEVRON + same.length + (same.length === 1 ? " score stays" : " scores stay")
+        + ' the same</summary>' + same.map(function (d) { return barRow(d.label, d.score, gradeOf(d)); }).join("") + '</details>';
+    }
+    return html + legalNote(b) + '</div>';
   }
 
-  // Plain-language name for what kind of "over time" a series is. The distinction
-  // is the whole point of the view — a reader who can't tell a measurement from a
-  // forecast from an arithmetic aging curve has been misled, not informed — so it
-  // is stated in words on every row rather than implied by styling.
-  var BASIS_LABELS = {
-    observed: "measured",
-    projection: "projected",
-    aging: "modeled aging"
-  };
+  // ── Over time ──────────────────────────────────────────────────────────────
+  // What kind of "over time" a series is. A reader who can't tell a measurement
+  // from a forecast from an aging curve has been misled, so it is said in words.
+  var BASIS_LABELS = { observed: "measured", projection: "projected", aging: "modeled as the home ages" };
 
-  // How a trajectory moves. Deliberately NOT the up/down coloring deltaTable
-  // uses: there, green means "the option you're considering wins". Here a rising
-  // score is simply the place or the building getting better, which is a claim
-  // about the world rather than about a choice, so the word carries it and the
-  // glyph is decorative.
-  function trajDir(delta) {
-    if (typeof delta !== "number" || Math.abs(delta) < 0.05) {
-      return { cls: "flat", word: "about the same", glyph: "→" };
-    }
-    return delta > 0
-      ? { cls: "up", word: "improving", glyph: "↗" }
-      : { cls: "down", word: "declining", glyph: "↘" };
-  }
-
-  // Per-dimension time series. Reuses .delta-table's CSS (and its up/down/flat
-  // classes) but not deltaTable() itself, which takes two whole payloads and
-  // carries A/B-choice semantics that would be a false caption here.
-  function trajTable(data) {
-    var series = (data && data.series) || {};
+  // One address with the clock moved. The takeaway leads; the dimensions with no
+  // series keep their reasons, folded away.
+  function timelineCard(data, heading) {
+    var series = data.series || {}, labels = data.labels || {}, aging = data.as_of || [];
     var keys = Object.keys(series);
-    if (!keys.length) {
-      return '<p class="conf-legend">No dimension at this address carries a '
-        + 'time series yet.</p>';
+    function name(k) { return labels[k] || k.replace(/_/g, " "); }
+    function change(d) {
+      if (typeof d !== "number") return "";
+      return Math.abs(d) < 0.05 ? '<span class="flat">No change</span>'
+        : '<span class="' + (d > 0 ? "up" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + '</span>';
     }
-    // Every series may have its own point count and its own point labels, so each
-    // gets its own small table rather than one grid with ragged columns.
-    var labels = data.labels || {};
-    var html = "";
-    keys.forEach(function (key) {
-      var s = series[key], pts = s.points || [];
-      var dir = trajDir(s.delta);
-      var conf = (data.confidence || {})[key];
-      html += '<table class="delta-table traj-table"><thead><tr>'
-        + '<th>' + esc(labels[key] || key.replace(/_/g, " ")) + '<br><small>'
-        + esc(BASIS_LABELS[s.basis] || s.basis) + '</small></th>'
-        + '<th>Score</th><th>vs US homes</th></tr></thead><tbody>';
-      pts.forEach(function (p) {
-        // A percentile is only shown at the point its reference distribution was
-        // calibrated for — the API decides that, and omits the key elsewhere.
-        // "—" here means "not comparable", not "unknown".
-        var pct = typeof p.national_percentile === "number"
-          ? "Beats " + p.national_percentile + "%" : "—";
-        html += '<tr><td>' + esc(p.label || p.t) + '</td><td>'
-          + (typeof p.score === "number" ? p.score.toFixed(1) : "N/A")
-          + '</td><td>' + pct + '</td></tr>';
-      });
-      html += '<tr><td><strong>Change</strong></td><td class="' + dir.cls + '"><strong>'
-        + (typeof s.delta === "number" ? (s.delta > 0 ? "+" : "") + s.delta.toFixed(1) : "—")
-        + '</strong></td><td class="' + dir.cls + '">'
-        + '<span aria-hidden="true">' + dir.glyph + '</span> ' + dir.word
-        + '</td></tr></tbody></table>';
-      if (s.caveat) {
-        html += '<p class="conf-legend traj-caveat">' + esc(s.caveat) + '</p>';
+    var says = keys.filter(function (k) { return typeof series[k].delta === "number"; }).map(function (k) {
+      var d = series[k].delta, n = Math.abs(d).toFixed(1);
+      return name(k) + (Math.abs(d) < 0.05 ? " holds steady" : (d > 0 ? " rises " : " falls ") + n + " points")
+        + " (" + (BASIS_LABELS[series[k].basis] || series[k].basis) + ").";
+    });
+    var graded = aging.filter(function (p) { return typeof p.building_score === "number"; });
+    if (graded.length > 1) {
+      var g0 = graded[0].building_national_grade, g1 = graded[graded.length - 1].building_national_grade;
+      says.push(g0 === g1 ? "The Building grade stays " + g0 + "." : "The Building grade goes from " + g0 + " to " + g1 + ".");
+    }
+    var html = '<div class="label-card time-card">' + masthead()
+      + '<div class="label-head"><div><h2 class="label-title">' + esc(heading) + '</h2>'
+      + '<div class="build-line">How this address changes over time</div></div></div>'
+      + '<p class="takeaway">' + esc(says.length ? says.join(" ") : "Nothing scored at this address has a time series yet.") + '</p>'
+      + (keys.length ? '<p class="scale-note">' + esc(data.legend || "") + '</p>' : "");
+    keys.forEach(function (k) {
+      var s = series[k], ci = confInfo((data.confidence || {})[k]);
+      html += '<h3 class="dim-group">' + esc(name(k)) + '<span>Score out of 100, ' + esc(BASIS_LABELS[s.basis] || s.basis) + '</span></h3>'
+        + barGroup("Change", change(s.delta), (s.points || []).map(function (p) {
+            return barRow(p.label || p.t, p.score);
+          }).join(""));
+      // The Building grade moves only because Durability does, so it sits here.
+      if (k === "durability" && graded.length) {
+        html += barGroup("What that does to the Building grade", '<span class="flat">Rank against US homes</span>',
+          graded.map(function (p) {
+            var r = Math.round(p.building_score);
+            return barRow("As of " + p.year, p.building_score, p.building_national_grade, r + ordSuffix(r));
+          }).join(""))
+          + '<p class="scale-note">Only Durability moves with the calendar. Energy Efficiency follows the era the '
+          + 'home was built in, and the embodied carbon in Environmental Footprint was fixed at construction.</p>';
       }
-      if (s.source || conf) {
-        html += '<p class="conf-legend traj-src">'
-          + (conf ? esc(confInfo(conf).label) + " confidence · " : "")
-          + esc(s.source || "") + '</p>';
+      if (s.caveat || s.source || ci) {
+        html += '<details class="fold"><summary>' + CHEVRON + 'About this data</summary>'
+          + (s.caveat ? '<p>' + esc(s.caveat) + '</p>' : "")
+          + '<p>' + (ci ? confMark(data.confidence[k]) + ' ' + esc(ci.label) + ' data. ' : "") + esc(s.source || "") + '</p></details>';
       }
     });
-    return html;
-  }
-
-  // The dimensions that have no series, each with the sentence explaining why.
-  // Rendered in the shared renderer so "we have no history for this" can never
-  // become a per-page convention that one page forgets.
-  function trajPointInTime(data) {
-    var pit = (data && data.point_in_time) || {};
-    var labels = (data && data.labels) || {};
-    var keys = Object.keys(pit);
-    if (!keys.length) return "";
-    var rows = keys.map(function (k) {
-      return '<tr><td>' + esc(labels[k] || k.replace(/_/g, " "))
-        + '</td><td>' + esc(pit[k]) + '</td></tr>';
-    }).join("");
-    return '<table class="delta-table traj-pit"><thead><tr><th>Dimension</th>'
-      + '<th>Why there is no trend</th></tr></thead><tbody>' + rows
-      + '</tbody></table>';
+    var pit = data.point_in_time || {}, still = Object.keys(pit);
+    if (still.length) {
+      html += '<details class="fold fold-major"><summary>' + CHEVRON + 'Why ' + still.length
+        + (still.length === 1 ? " score has" : " scores have") + ' no trend</summary><dl class="why">'
+        + still.map(function (k) {
+            // Every reason opens with the same words, which the heading now says once.
+            var why = String(pit[k]).replace(/^Point-in-time only( for now)? — /, "");
+            return '<dt>' + esc(name(k)) + '</dt><dd>' + esc(why.charAt(0).toUpperCase() + why.slice(1)) + '</dd>';
+          }).join("") + '</dl></details>';
+    }
+    return html + legalNote(data) + '</div>';
   }
 
   return {
     GRADE_COLORS: GRADE_COLORS, gradeFor: gradeFor, gradeOf: gradeOf, esc: esc,
     WALL_LABELS: WALL_LABELS, UPGRADE_LABELS: UPGRADE_LABELS,
     CONFIDENCE: CONFIDENCE, confInfo: confInfo, compositeConfidence: compositeConfidence,
-    confDot: confDot, dimRow: dimRow, dimRows: dimRows, costStrip: costStrip,
-    renderCard: renderCard, buildSummary: buildSummary, axisNote: axisNote, rowPlace: rowPlace, deltaTable: deltaTable, legendHtml: legendHtml, tapHint: tapHint,
+    CHEVRON: CHEVRON, confDot: confDot, dimRow: dimRow, dimRows: dimRows, costStrip: costStrip,
+    renderCard: renderCard, buildSummary: buildSummary, axisNote: axisNote, rowPlace: rowPlace, compareCard: compareCard,
     legalNote: legalNote, DISCLAIMER_FALLBACK: DISCLAIMER_FALLBACK,
-    trajTable: trajTable, trajPointInTime: trajPointInTime, trajDir: trajDir
+    timelineCard: timelineCard
   };
 })();

@@ -297,8 +297,8 @@ p code { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 3px; font-
 p code, li code { overflow-wrap: anywhere; }
 
 /* Insight callouts */
-.insight { border-left: 4px solid var(--blue); background: #eff6ff; padding: 1rem 1.5rem; border-radius: 0 var(--radius) var(--radius) 0; margin: 1.5rem 0; }
-.insight.warn { border-color: var(--orange); background: #fff7ed; }
+.insight { border: 1px solid #b9d3f5; background: #eff6ff; padding: 1rem 1.5rem; border-radius: var(--radius); margin: 1.5rem 0; }
+.insight.warn { border-color: #f3c592; background: #fff7ed; }
 .insight strong { color: var(--navy); }
 details.insight > summary { cursor: pointer; }
 details.insight[open] > summary { margin-bottom: 1rem; }
@@ -392,8 +392,8 @@ footer code { background: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
 
   /* Hardcoded light backgrounds → dark equivalents */
   .formula, p code, .data-table th, .comparison tr:hover { background: #0b1220; }
-  .insight { background: #172033; }
-  .insight.warn { background: #2a2014; }
+  .insight { background: #172033; border-color: #33486b; }
+  .insight.warn { background: #2a2014; border-color: #6b4d24; }
   .source-tag { background: #0c2a3a; color: #7dd3fc; }
   pre { background: #0b1220; }
   /* --navy nearly matches the dark page, so lift the button to a card surface

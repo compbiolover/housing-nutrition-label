@@ -4,27 +4,33 @@
  * may still add a more specific container rule (e.g. #addr-result) for layout.
  * Uses the design tokens from style.css. */
 
-/* ── Card container ─────────────────────────────────────────────────────────*/
-.label-card { background: var(--card); border: 2px solid var(--navy); border-radius: var(--radius);
-  padding: 1.25rem 1.5rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
-/* A long single-token address must not squeeze the score block on a phone. */
-.label-card .label-head { display: flex; justify-content: space-between; align-items: center;
-  border-bottom: 2px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.6rem; gap: 1rem; }
-.label-card .label-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.label-card .overall { display: flex; align-items: flex-start; gap: 0.75rem;
-  border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 0.75rem; }
-.label-card .composite-cap { font-size: 0.95rem; color: var(--navy); font-weight: 700; }
-.label-card .composite-num { font-size: 1.15rem; font-weight: 800; color: var(--navy); line-height: 1.2; }
-.label-card .of100 { font-size: 0.9rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.label-card .label-title { font-size: inherit; line-height: inherit; margin: 0; font-weight: 700; color: var(--navy); }
-.label-card .grade-lg { flex: 0 0 auto; width: 36px; height: 36px; line-height: 36px; text-align: center;
-  border-radius: var(--radius); color: #fff; font-weight: 800; font-size: 1.15rem; }
-.label-card .build-line { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
-.label-card .build-line strong { color: var(--navy); }
-.label-card .na { color: var(--muted); font-style: italic; }
-.label-card .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.75rem; }
-.label-card .card-metrics { margin: 1rem 0 0; }
-.label-card .card-caveat { margin: 0.75rem 0; font-size: 0.85rem; padding: 0.7rem 1rem; }
+/* ── The panel ──────────────────────────────────────────────────────────────*/
+/* Built like a Nutrition Facts panel, because that is a form people already know
+   how to read: square corners, one heavy frame, a masthead across the full width,
+   and rules that carry the structure. A thick bar opens a new kind of information,
+   a medium one closes the headline, a hairline separates rows. Nothing inside is
+   boxed or shaded; the only color is the grades. */
+.label-card { --ink: var(--navy); --hair: rgba(19, 35, 61, 0.28);
+  container-type: inline-size; max-width: 640px; margin-inline: auto; text-align: left;
+  background: var(--card); color: var(--text); border: 2px solid var(--ink); padding: 0.6rem 1rem 1rem; }
+/* Sized to the panel, not the window: it has to span a 340px compare column too. */
+.label-mast { font-size: 1.5rem; font-size: clamp(1.1rem, 7.6cqi, 3rem); font-weight: 900; line-height: 1.12;
+  letter-spacing: -0.03em; white-space: nowrap; color: var(--ink); padding-bottom: 0.15rem; border-bottom: 1px solid var(--ink); }
+.label-card .label-head { padding: 0.5rem 0 0.65rem; overflow-wrap: anywhere; }
+.label-card .label-title { font-size: 1.25rem; line-height: 1.25; margin: 0; font-weight: 800; color: var(--ink); text-wrap: balance; }
+.label-card .build-line, .label-card .meta { color: var(--muted); font-size: 0.85rem; line-height: 1.45; margin: 0.2rem 0 0; }
+.label-card .build-line strong { color: var(--ink); }
+.label-card .overall { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  border-top: 1px solid var(--hair); padding: 0.6rem 0; }
+.label-card .composite-cap { font-size: 1.1rem; color: var(--ink); font-weight: 800; }
+.label-card .composite-num { font-size: 1.1rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.label-card .of100 { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.label-card .grade-lg { flex: 0 0 auto; width: 38px; height: 38px; line-height: 38px; text-align: center;
+  color: #fff; font-weight: 800; font-size: 1.25rem; }
+.label-card .grade, .label-card .grade-lg, .label-card .grade-xl { border-radius: 2px; }
+.label-card .na { color: var(--muted); font-weight: 600; }
+.label-card .card-metrics { margin: 0; padding: 0.6rem 0; border-top: 5px solid var(--ink); }
+.label-card .card-caveat { margin: 0.6rem 0; font-size: 0.85rem; padding: 0.6rem 0.8rem; border-radius: 0; }
 
 /* ── The disclaimer ─────────────────────────────────────────────────────────*/
 /* Small and quiet, but inside the card's border and above its bottom edge, so it
@@ -33,61 +39,52 @@
    about the label, not another line of it. Not italic — the confidence legend
    above it already owns that voice, and fine print set in italic at this size is
    the shape readers have learned to skip. */
-.label-legal { margin: 1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--border);
+.label-legal { margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--hair, var(--border));
   font-size: 0.75rem; line-height: 1.5; color: var(--muted); }
 
 
 /* ── The two headline axes ───────────────────────────────────────────────────*/
 /* A buyer asks two questions, not one: is it a good house, and is it a good
-   place? The composite averages them into a number that answers neither — a
-   well-built home on a hard site and a poor one on an easy site land within a
-   point of each other. These sit directly under the title because they are the
-   headline; the composite follows, smaller.
-
-   Both are national percentiles, so the two letters mean the same thing and can
-   be compared directly. Grid rather than flex so the two cells stay equal width
-   and the eye reads them as a pair, not a ranking. */
-.label-card .axis-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;
-  margin: 0.9rem 0 0.25rem; }
-.label-card .axis-cell { border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 0.7rem 0.85rem; background: var(--bg); }
-.label-card .axis-top { display: flex; align-items: center; gap: 0.75rem; }
-.label-card .axis-cap { font-size: 0.95rem; color: var(--navy); font-weight: 700; line-height: 1.3; }
-.label-card .axis-num { font-size: 1.75rem; font-weight: 800; color: var(--navy);
-  line-height: 1.1; font-variant-numeric: tabular-nums; }
+   place? So these two lead, at the size a food label gives Calories, and the
+   composite that averages them away follows smaller. Both are national
+   percentiles, so the two letters can be compared directly. */
+.label-card .axis-pair { border-top: 12px solid var(--ink); }
+.axis-lead { font-size: 0.85rem; font-weight: 700; color: var(--ink); text-align: right; padding: 0.3rem 0; }
+.label-card .axis-cell { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0.2rem 0.9rem;
+  border-top: 1px solid var(--hair); padding: 0.5rem 0; }
+.label-card .axis-cap { font-size: 1.6rem; color: var(--ink); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.label-card .axis-num { font-size: 1.9rem; font-weight: 900; color: var(--ink);
+  line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
 /* "80" alone reads as a percent or a price. The unit says which. */
-.label-card .axis-pct { font-size: 0.85rem; font-weight: 600; color: var(--muted);
-  letter-spacing: 0; margin-left: 0.1rem; }
-.label-card .grade-xl { flex: 0 0 auto; width: 60px; height: 60px; line-height: 60px;
-  text-align: center; border-radius: var(--radius); font-weight: 800; font-size: 2rem; }
-.label-card .axis-blurb { color: var(--muted); font-size: 0.78rem; margin-top: 0.35rem;
-  line-height: 1.35; }
-/* Always says what the pair is ranked against; adds a sentence when the two
-   grades differ by a band or more, since an unexplained "A" beside a "D" reads as
-   a bug. */
-.label-card .axis-note { font-size: 0.82rem; color: var(--muted); margin: 0 0 0.5rem; max-width: 54ch; }
-/* On a phone the pair stacks; equal width stops mattering and the blurbs need
-   the full measure. */
-@media (max-width: 520px) { .label-card .axis-pair { grid-template-columns: 1fr; } }
+.label-card .axis-pct { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.label-card .grade-xl { width: 60px; height: 60px; line-height: 60px; text-align: center; font-weight: 900; font-size: 2.1rem; }
+.label-card .axis-blurb { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; line-height: 1.35; text-wrap: pretty; }
+/* Only when the two grades differ by a band or more: an unexplained "A" beside a
+   "D" reads as a bug. */
+.label-card .axis-note { font-size: 0.85rem; color: var(--text); border-top: 1px solid var(--hair); padding: 0.45rem 0; text-wrap: pretty; }
+/* In a narrow panel the percentile's unit drops under its number. */
+@container (max-width: 430px) {
+  .label-card .axis-cell { column-gap: 0.65rem; }
+  .label-card .axis-cap { font-size: 1.35rem; }
+  .label-card .axis-num { font-size: 1.6rem; }
+  .label-card .axis-pct { display: block; font-size: 0.75rem; margin-top: 0.15rem; }
+  .label-card .grade-xl { width: 52px; height: 52px; line-height: 52px; font-size: 1.8rem; }
+}
 @media (prefers-color-scheme: dark) {
-  .label-card .axis-cell { background: #0f172a; }
-  .label-card .axis-num, .label-card .axis-cap, .label-card .composite-cap,
-  .scale-note strong { color: #e2e8f0; }
+  .label-card { --ink: #e8e6e0; --hair: rgba(232, 230, 224, 0.28); }
 }
 
 /* ── Confidence (data-quality) channel — neutral, separate from the grade ────*/
-/* ●/◐/○ differ by a few pixels of ink at this size, so the tier is carried by
-   its word (rendered beside the glyph) plus weight/value here — never by the
-   glyph alone, and never by hue, which belongs to the grade. */
-.conf-dot { font-size: 1em; }
+/* The three marks differ by little ink at this size, so the word beside each one
+   carries the tier. Never hue, which belongs to the grade. */
+.conf-dot { width: 0.8em; height: 0.8em; vertical-align: -0.04em; color: var(--text); }
+.conf-dot circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.conf-dot path { fill: currentColor; }
 .cc-tier { white-space: nowrap; }
-.conf-dot.conf-high { color: var(--text); }
-.conf-dot.conf-moderate { color: var(--muted); }
-.conf-dot.conf-low { color: var(--muted); opacity: 0.65; }
 .composite-conf { font-size: 0.8rem; color: var(--muted); margin: 0.15rem 0 0; }
-.composite-conf .cc-avg { margin-bottom: 0.15rem; }
 .composite-conf .cc-conf { display: inline-block; cursor: help; }
-.conf-legend { font-size: 0.75rem; color: var(--muted); margin-top: 0.75rem; font-style: italic; }
+.conf-legend { font-size: 0.75rem; color: var(--muted); margin: 0; padding-bottom: 0.5rem; }
+.conf-legend .cc-tier { margin-right: 0.5rem; }
 
 /* Accessible tooltip. Native `title` only appears on mouse hover; this bubble also
    shows on keyboard focus (the trigger carries tabindex + aria-label). Touch users
@@ -106,20 +103,19 @@
 
 /* ── Climate scenario-band whisker over the score bar ───────────────────────*/
 .score-bar { position: relative; }
-.ci-whisker { position: absolute; top: 0; bottom: 0; }
-.ci-whisker::before, .ci-whisker::after {
-  content: ""; position: absolute; top: 1px; bottom: 1px; width: 1.5px; background: var(--text); }
-.ci-whisker::before { left: 0; }
-.ci-whisker::after { right: 0; }
-.ci-whisker .ci-line {
-  position: absolute; top: 50%; left: 0; right: 0; height: 1.5px; background: var(--text); transform: translateY(-50%); }
+/* Taller than the bar, so both ends show against the fill and the track alike. */
+.label-card .score-bar:has(.ci-whisker) { overflow: visible; }
+.ci-whisker { position: absolute; top: -4px; bottom: -4px; border: solid var(--ink); border-width: 0 2px; }
 
 /* ── Expandable per-dimension rows (tap/click to reveal the numbers) ─────────*/
 /* Each row is a native <details>; the summary is the score bar, the panel holds
    what the category measures + the real numbers behind the score. */
-.dim-row { margin: 0.5rem 0; }
-.dim-row > summary { cursor: pointer; list-style: none; padding: 3px 6px; margin: 0 -6px;
-  border-radius: 6px; -webkit-tap-highlight-color: transparent; }
+.label-card .dim-row { margin: 0; border-top: 1px solid var(--hair); }
+.label-card .dim-group + .dim-row { border-top: none; }
+.label-card .score-bar-label { align-items: center; font-size: 0.95rem; margin-bottom: 0.2rem; }
+.label-card .score-bar { height: 7px; border-radius: 0; }
+.label-card .score-bar .fill { border-radius: 0; }
+.dim-row > summary { cursor: pointer; list-style: none; padding: 0.4rem 0 0.45rem; -webkit-tap-highlight-color: transparent; }
 /* iOS Safari only toggles a <details> when the tap lands on the <summary> itself,
    not on a descendant. This summary is filled with nested divs/spans (the bar,
    score, dot), so without this a tap always hits a child and nothing opens on
@@ -135,50 +131,79 @@
 .dim-row > summary:hover { background: var(--bg); }
 .dim-row > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 /* The expand affordance has to work on a phone, where there is no hover state to
-   reveal it: a chevron at readable size, in the link ink so it reads as a
-   control, on its own baseline beside the row's caption. */
-.dim-chevron { display: inline-block; flex: 0 0 auto; font-size: 1.15em; line-height: 1;
-  color: var(--link); margin-left: 0.5rem; transition: transform 0.15s ease; }
-.dim-row[open] > summary .dim-chevron { transform: rotate(90deg); }
-.dim-name { font-weight: 600; }
+   reveal it: a chevron at readable size beside the name it opens, in the link
+   ink so it reads as a control. */
+.dim-chevron { width: 18px; height: 18px; vertical-align: -4px; margin: 0 0.15rem 0 -5px;
+  fill: none; stroke: var(--link); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform 0.15s ease; }
+[open] > summary .dim-chevron { transform: rotate(90deg); }
+.dim-name { font-weight: 700; }
 .dim-score { display: inline-flex; align-items: center; gap: 0.4rem; flex: 0 0 auto;
   font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Everything that used to crowd the score line — the percentile, the data-quality
    tier — reads as a caption under the bar, where each has room to be words. */
-.dim-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-  margin-top: 0.3rem; font-size: 0.75rem; color: var(--muted); }
-.dim-notes { min-width: 0; }
+.dim-meta { margin-top: 0.3rem; font-size: 0.75rem; color: var(--muted); }
 /* Section headings over the rows: is the problem the house, or the block? */
-.dim-group { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em;
-  font-weight: 700; color: var(--navy); margin: 1.1rem 0 0.2rem;
-  padding-top: 0.6rem; border-top: 1px solid var(--border); }
-.dim-group span { display: block; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
-.scale-note { font-size: 0.82rem; color: var(--muted); margin: 0.9rem 0 0; max-width: 54ch; }
-.scale-note strong { color: var(--navy); }
-.dim-hint { font-size: 0.8rem; color: var(--muted); margin: 0.75rem 0 0; }
-.dim-hint strong { color: var(--navy); }
-.dim-detail { background: var(--bg); border-radius: 6px; padding: 0.6rem 0.8rem;
-  margin: 0.4rem 0 0.2rem; font-size: 0.85rem; }
+.dim-group { font-size: 1.1rem; font-weight: 900; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink);
+  margin: 0.5rem 0 0; padding: 0.4rem 0 0.15rem; border-top: 5px solid var(--ink); }
+.dim-group span { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.rows-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  border-top: 12px solid var(--ink); padding: 0.3rem 0; font-size: 0.85rem; }
+.rows-head strong { color: var(--ink); margin-left: auto; }
+.dim-hint { color: var(--muted); }
+.scale-note { font-size: 0.8rem; color: var(--muted); margin: 0; padding: 0.35rem 0; line-height: 1.45; text-wrap: pretty; }
+
+/* ── Bars set side by side (Compare, Over time) ─────────────────────────────*/
+.bar-section { border-top: 12px solid var(--ink); }
+.bar-section .dim-name { font-size: 1.15rem; font-weight: 900; color: var(--ink); }
+.bar-group { border-top: 1px solid var(--hair); padding: 0.45rem 0 0.55rem; }
+.dim-group + .bar-group { border-top: none; }
+.bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.15rem; }
+.bar-head .up, .bar-head .down { font-weight: 800; font-variant-numeric: tabular-nums; }
+.bar-head .up { color: #166534; }
+.bar-head .down { color: #b91c1c; }
+.bar-head .flat { font-size: 0.8rem; color: var(--muted); }
+.bar-row { display: grid; grid-template-columns: 10.5rem 1fr 4.6rem; align-items: center; gap: 0.75rem;
+  font-size: 0.85rem; padding: 0.15rem 0; }
+.bar-row .dim-score { justify-content: flex-end; }
+@container (max-width: 430px) {
+  .bar-row { grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; padding: 0.25rem 0; }
+  .bar-row .score-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+.takeaway { font-size: 1.05rem; font-weight: 600; line-height: 1.45; color: var(--ink); margin: 0;
+  border-top: 12px solid var(--ink); padding: 0.6rem 0 0.4rem; text-wrap: pretty; }
+/* Detail most readers skip, one tap away. */
+.fold > summary { cursor: pointer; list-style: none; font-size: 0.9rem; font-weight: 700; color: var(--link); padding: 0.55rem 0; }
+.fold > summary::-webkit-details-marker { display: none; }
+.label-card .fold { border-top: 1px solid var(--hair); font-size: 0.85rem; }
+.label-card .fold p { color: var(--muted); margin: 0 0 0.6rem; }
+.label-card .fold-major { border-top: 5px solid var(--ink); margin-top: 0.5rem; }
+.why { margin: 0 0 0.75rem; }
+.why dt { font-weight: 700; margin-top: 0.6rem; }
+.why dd { color: var(--muted); }
+.both-labels { margin-top: 1rem; text-align: center; }
+.both-labels .compare-grid { margin-top: 0.5rem; }
+
+.dim-detail { padding: 0.1rem 0 0.8rem 1rem; font-size: 0.85rem; }
 .dim-about { color: var(--text); margin: 0 0 0.5rem; line-height: 1.5; }
-.dim-nums { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; margin: 0.4rem 0 0; }
+.dim-nums { display: grid; grid-template-columns: minmax(40%, 1fr) minmax(0, auto); gap: 0.2rem 1rem; margin: 0.4rem 0 0; }
 .dim-num { display: contents; }
 .dim-num dt { color: var(--muted); }
 .dim-num dd { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 /* Two columns in a ~250px-wide panel wraps both sides to ribbons; stack the
    label over its value instead. */
 @media (max-width: 520px) {
-  .dim-nums { grid-template-columns: 1fr; gap: 0.5rem; }
-  .dim-num dt { font-size: 0.8rem; }
+  .dim-nums { grid-template-columns: 1fr; gap: 0; }
+  .dim-num dt { font-size: 0.8rem; margin-top: 0.45rem; }
   .dim-num dd { text-align: left; }
 }
 .dim-prov { margin: 0.55rem 0 0; font-size: 0.75rem; color: var(--muted); }
 .dim-prov .conf-dot { cursor: default; margin-left: 0; }
 
 /* ── Lifetime "cost over a mortgage" strip ──────────────────────────────────*/
-.cost-strip { border-top: 2px solid var(--border); border-bottom: 2px solid var(--border);
-  padding: 0.7rem 0; margin: 0.75rem 0; }
-.cost-cap { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-.cost-delta { font-size: 1.3rem; font-weight: 800; color: var(--navy); line-height: 1.15; }
+.cost-strip { border-top: 5px solid var(--ink); padding: 0.45rem 0 0.7rem; }
+.cost-cap { font-size: 0.85rem; font-weight: 700; color: var(--ink); }
+.cost-delta { font-size: 1.5rem; font-weight: 900; letter-spacing: -0.02em; color: var(--ink); line-height: 1.2; }
 .cost-delta .cheaper { color: #166534; }
 .cost-delta .pricier { color: #b91c1c; }
 .cost-band, .cost-vs, .cost-note { font-size: 0.78rem; color: var(--muted); }
@@ -186,9 +211,9 @@
 .cost-vs { margin-top: 0.1rem; color: var(--text); font-size: 0.85rem; }
 .cost-note { margin-top: 0.35rem; }
 .cost-energy { font-size: 0.85rem; color: var(--text); margin-top: 0.35rem; }
-.cost-energy strong { color: var(--navy); }
+.cost-energy strong { color: var(--ink); }
 /* Density-dividend line for multi-unit buildings (vs. a detached house). */
-.cost-secondary { font-size: 0.92rem; font-weight: 700; color: var(--navy); margin-top: 0.35rem; }
+.cost-secondary { font-size: 0.92rem; font-weight: 700; color: var(--ink); margin-top: 0.35rem; }
 .cost-secondary .cheaper { color: #166534; }
 .cost-secondary .pricier { color: #b91c1c; }
 
@@ -227,7 +252,7 @@
 .mode-help { max-width: 560px; text-align: center; color: var(--muted);
   font-size: 0.85rem; line-height: 1.45; }
 .compare-grid { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: center; align-items: flex-start; }
-.compare-grid .label-card { flex: 1 1 340px; max-width: 460px; margin: 0; }
+.compare-grid .label-card { flex: 1 1 340px; width: 100%; max-width: 460px; margin: 0; }
 .compare-pickers { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-bottom: 1rem; }
 .picker { text-align: center; margin: 0 auto 1rem; }
 .picker label { font-weight: 600; color: var(--navy); margin-right: 0.5rem; }
@@ -240,9 +265,9 @@
    color overrides on index) stays inline on that page. */
 .addr-details { margin: 0 0 0.5rem; }
 .addr-details summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 0.9rem; padding: 0.3rem 0; }
-.addr-fields { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.6rem 0; }
+.addr-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); gap: 0.75rem; margin: 0.6rem 0; }
 .addr-fields label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem;
-  color: var(--muted); flex: 1 1 140px; }
+  color: var(--muted); justify-content: flex-end; min-width: 0; }
 .addr-fields input, .addr-fields select { font: inherit; padding: 0.45rem 0.6rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); }
 .field-tag { font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 999px;
@@ -273,37 +298,9 @@
 .addr-upgrades legend { font-size: 0.85rem; font-weight: 600; color: var(--navy); padding: 0 0.3rem; }
 .addr-upgrades label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
 .addr-upgrades input { width: auto; }
-
-/* ── Per-dimension A→B delta table (compare mode) ───────────────────────────*/
-.delta-table { max-width: 640px; margin: 1.25rem auto 0; border-collapse: collapse; width: 100%; font-size: 0.85rem; }
-.delta-table th, .delta-table td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border); text-align: right; }
-.delta-table th:first-child, .delta-table td:first-child { text-align: left; }
-.delta-table thead th { color: var(--navy); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
-.delta-table .up { color: #166534; font-weight: 700; }
-.delta-table .down { color: #b91c1c; font-weight: 700; }
-.delta-table .flat { color: var(--muted); }
-
-/* ── Trajectory tables (the "Over time" view) ───────────────────────────────*/
-/* Same table skeleton as .delta-table, which is why they share the class —
-   the up/down/flat colors mean "the world moved this way" here rather than
-   "this option wins", and that difference is carried by the words beside them
-   (LabelCore.trajDir), not by the palette. */
-.traj-table { margin-top: 1.5rem; }
-.traj-table thead th small { display: block; font-size: 0.75rem; font-weight: 400; text-transform: none;
-  letter-spacing: 0; color: var(--muted); }
-.traj-table tbody tr:last-child td { border-bottom: none; }
-.traj-caveat, .traj-src { max-width: 640px; margin: 0.4rem auto 0; text-align: left;
-  font-size: 0.78rem; }
-/* The fixed-yardstick sentence. It leads the view because every number under it
-   depends on the claim, so it reads as a statement rather than a footnote. */
-.traj-legend { max-width: 640px; margin: 1rem auto 0; text-align: left; }
-.traj-src { color: var(--muted); }
-/* The "why there is no trend" table is prose, so it reads left-aligned and full
-   width rather than as a column of right-aligned figures. */
-.traj-pit { margin-top: 2rem; }
-.traj-pit td, .traj-pit th { text-align: left; }
-.traj-pit td:last-child { font-size: 0.78rem; color: var(--muted); }
-.traj-pit td:first-child { white-space: nowrap; vertical-align: top; }
+@media (pointer: coarse) {
+  .addr-fields input, .addr-fields select, .addr-upgrades label { min-height: 44px; }
+}
 
 /* ── Address autocomplete (shared: addr-suggest.js) ─────────────────────────*/
 .addr-ac { position: relative; flex: 1 1 320px; }
@@ -316,12 +313,11 @@
 .addr-suggest li.active, .addr-suggest li:hover { background: #f1f5f9; }
 .addr-suggest[hidden] { display: none; }
 
-/* ── Grade legend + page states ─────────────────────────────────────────────*/
-/* A legend without the scale is decoration: the thresholds ride along, since
-   they appear nowhere else a reader of the card will look. */
-.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: center; margin-top: 1.5rem; font-size: 0.8rem; color: var(--muted); }
-.legend .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 3px; margin-right: 0.35rem; vertical-align: -3px; }
-.legend .range { font-variant-numeric: tabular-nums; }
+/* ── Grade key + page states ────────────────────────────────────────────────*/
+.legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.8rem; color: var(--muted);
+  border-top: 1px solid var(--hair); padding: 0.4rem 0 0.1rem; font-variant-numeric: tabular-nums; }
+.legend b { color: var(--text); }
+.legend .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 0.35rem; vertical-align: -1px; }
 
 /* Visually hidden, still announced — one-line descriptions of what a button
    does, paired to it with aria-describedby. */
@@ -332,16 +328,12 @@
 .error { text-align: center; color: #b91c1c; padding: 2rem; }
 
 @media (prefers-color-scheme: dark) {
-  .label-card { border-color: #475569; }
-  .label-card .composite-num, .label-card .label-title, .label-card .build-line strong,
-  .cost-delta, .cost-secondary, .cost-energy strong, .dim-group, .dim-hint strong, .scale-note strong,
-  .delta-table thead th, .picker label { color: #e2e8f0; }
-  .cost-delta .cheaper, .cost-secondary .cheaper, .delta-table .up { color: #4ade80; }
-  .cost-delta .pricier, .cost-secondary .pricier, .delta-table .down { color: #f87171; }
+  .picker label { color: #e2e8f0; }
+  .cost-delta .cheaper, .cost-secondary .cheaper, .bar-head .up { color: #4ade80; }
+  .cost-delta .pricier, .cost-secondary .pricier, .bar-head .down { color: #f87171; }
   .addr-suggest li.active, .addr-suggest li:hover { background: #334155; }
   .error { color: #f87171; }
   .field-err { color: #f87171; }
-  .conf-dot.conf-high { color: #e2e8f0; }
   .field-tag.confirmed { background: #14532d; color: #bbf7d0; }
   .field-tag.observed  { background: #134e4a; color: #99f6e4; }
   .field-tag.estimated { background: #312e81; color: #c7d2fe; }
@@ -361,6 +353,7 @@
    actions, subordinate to the primary CTA. This replaces a single wrap row where
    a third button orphan-wrapped under the field once the trio outgrew 640px. */
 .label-addr-form { max-width: 640px; margin: 0 auto 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.lf-addr-label { font-size: 0.9rem; font-weight: 600; margin-bottom: -0.25rem; }
 .label-addr-form .addr-primary { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: stretch; }
 .label-addr-form .addr-ac { flex: 1 1 260px; }
 .label-addr-form .addr-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
@@ -404,8 +397,7 @@
    The banner is the widget's one aria-live region, so the same start/finish
    beats reach screen readers. */
 .lf-status { max-width: 640px; margin: 0 auto 1rem; padding: 0.7rem 0.9rem;
-  border: 1px solid var(--border); border-left: 4px solid var(--cta);
-  border-radius: 0 var(--radius) var(--radius) 0; background: #eef5fb;
+  border: 1px solid #9cc3da; border-radius: var(--radius); background: #eef5fb;
   display: flex; flex-direction: column; gap: 0.55rem; text-align: left; }
 .lf-status[hidden] { display: none; }
 /* Sticky under the site nav while there is something to report, so progress on an
@@ -414,16 +406,17 @@
 .lf-status-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .label-notice .lf-retry { margin-top: 0.7rem; }
 /* Where handoff() lands: clear of the nav and the "Label ready" banner. */
-.label-card .label-title, .label-loc { scroll-margin-top: 10rem; }
+.label-card, .label-loc { scroll-margin-top: 10.25rem; }
+.label-notice { max-width: 640px; margin-inline: auto; }
 .label-card .label-title:focus, .label-loc:focus { outline: none; }
 .lf-status-row { display: flex; align-items: center; gap: 0.65rem; }
 .lf-status-text { font-size: 0.9rem; color: var(--text); }
 .lf-status-text strong { color: var(--navy); }
 .lf-status-sub { display: block; font-size: 0.8rem; color: var(--muted); }
 .lf-status-sub:empty { display: none; }
-.lf-status.done { border-left-color: #16a34a; background: #ecfdf5; }
+.lf-status.done { border-color: #86c79b; background: #ecfdf5; }
 .lf-status.done .lf-status-text strong { color: #14532d; }
-.lf-status.error { border-left-color: var(--red); background: #fef2f2; }
+.lf-status.error { border-color: #f0a3a3; background: #fef2f2; }
 .lf-status.error .lf-status-text strong { color: #991b1b; }
 /* The confirmation retires itself after a few seconds; the tick on the caption
    above the card is what carries the finished state from then on. */
@@ -509,7 +502,7 @@
   .lf-tick { color: #4ade80; }
   .lf-status { background: #172033; border-color: #334155; }
   .lf-status-text strong { color: #e2e8f0; }
-  .lf-status.done { background: #10241c; border-left-color: #22c55e; }
+  .lf-status.done { background: #10241c; border-color: #2f6b47; }
   .lf-status.done .lf-status-text strong { color: #bbf7d0; }
   .lf-status.error { background: #2a1618; }
   .lf-status.error .lf-status-text strong { color: #fecaca; }
@@ -582,23 +575,25 @@
   /* 1. Nothing that only exists to be operated. */
   .lf-form, .lf-refine, .lf-status, .lf-privacy, .lf-note, .lf-warn,
   .lf-poi-hint, .lf-geo, .lf-loading, .mode-toggle, .mode-help, .picker,
-  .compare-pickers, .addr-ac-list, .dim-hint, .dim-chevron, .lf-spinner {
+  .compare-pickers, .addr-ac-list, .dim-hint, .dim-chevron, .lf-spinner,
+  .lf-yb-note, .lf-pending, .lf-retry, .label-loc, .mode-cap, .both-labels:not([open]), .fold:not([open]),
+  /* With a label on the page, the label is the printout: everything beside the
+     widget and beside its ancestors goes. */
+  :has(.lf-app .label-mast) > :not(:has(.lf-app .label-mast), .lf-app) {
     display: none !important;
   }
-  .print-stamp { display: block; margin: 0.5rem 0 0; font-size: 8pt; color: #555;
+  .print-stamp { display: block; overflow-wrap: anywhere; margin: 0.5rem 0 0; font-size: 8pt; color: #555;
     line-height: 1.45; }
   /* Fine print that only just clears the paper is fine print nobody can read.
      The notice keeps its quiet position and gives up its light gray. */
   .label-legal, .conf-legend { color: #333 !important; }
 
   /* 4. Ink on white, whatever the screen was set to, with the grade fills kept. */
-  .label-card, .dim-detail, .cost-strip, .axis-cell, .row-highlight {
+  .label-card, .row-highlight {
     background: #fff !important; color: #000; box-shadow: none !important;
   }
-  .label-card { border: 1.5pt solid #13233d; padding: 12pt; max-width: none;
-    font-size: 10pt; }
-  .label-card .label-title, .label-card .composite-num, .label-card .axis-num,
-  .label-card .axis-cap, .label-card .composite-cap, .scale-note strong, .cost-delta { color: #13233d !important; }
+  .label-card { --ink: #13233d; --hair: #aaa; --text: #000; --muted: #444; border-width: 1.5pt; padding: 8pt 12pt; max-width: 6.4in; }
+  .lf-app .label-card { zoom: 0.8; }
   .grade, .grade-lg, .grade-xl, .score-bar .fill, .conf-dot, .cost-delta .cheaper,
   .cost-delta .pricier {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -610,14 +605,13 @@
   /* 3. Where it breaks. */
   .label-card { break-inside: auto; }
   .dim-row, .axis-cell, .overall, .cost-strip, .label-legal, .composite-conf, .card-caveat,
-  .delta-table tr, .density-table tr { break-inside: avoid; }
+  .bar-group, .density-table tr { break-inside: avoid; }
   .label-head, .dim-group, .axis-note { break-after: avoid; }
   .label-legal { break-before: avoid; }
 
   /* An expanded row is content, not a control, so it prints as plain text
      rather than as the tinted panel it wears on screen. */
   .dim-row > summary { cursor: auto; }
-  .dim-detail { border-left: 0.5pt solid #bbb; border-radius: 0; padding-left: 8pt; }
 
   /* Nothing animates on paper; a mid-transition opacity would print faded. */
   .lf-app, .lf-density-result, .label-card { opacity: 1 !important; transition: none !important; }

@@ -304,6 +304,57 @@ def test_the_renderer_reads_both_axes():
         assert f"data.{field}" in js, f"{field} is emitted but never rendered"
 
 
+def _node(expr, *args):
+    """Evaluate ``expr`` against the shipped label-core.js; ``args`` arrive as A."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not available")
+    script = """
+      global.document = { createElement: () => ({ set textContent(v) { this.innerHTML = String(v); } }) };
+      global.window = {};
+      eval(require("fs").readFileSync(process.argv[1], "utf8"));
+      const A = JSON.parse(process.argv[2]), L = window.LabelCore;
+      process.stdout.write(%s);
+    """ % expr
+    return subprocess.run([node, "-e", script, str(_LABEL_JS), json.dumps(args)],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def test_compare_leads_with_what_differs():
+    def build(name, energy, durability):
+        return {"name": name, "description": "d", "construction_score": energy, "location_score": 59.0,
+                "composite_score": 50.0, "dimensions": [
+                    {"key": "noise", "label": "Noise", "score": 25.0},
+                    {"key": "energy", "label": "Energy", "score": energy},
+                    {"key": "durability", "label": "Durability", "score": durability},
+                    {"key": "solar", "label": "Solar", "score": None}]}
+    html = _node("L.compareCard(A[0], A[1])", build("Old", 60.0, 40.0), build("New", 50.0, 90.0))
+    changes, same = html.split("What changes")[1].split("<details")
+    assert changes.index("Durability") < changes.index("Energy"), "biggest change first"
+    assert "+50.0" in changes and "−10.0" in changes
+    assert "2 scores stay the same" in same and "Noise" in same and "Noise" not in changes
+    assert "Nothing. These two builds" in _node("L.compareCard(A[0], A[0])", build("Old", 60.0, 40.0))
+
+
+def test_the_timeline_says_what_moved_and_keeps_the_reasons_the_rest_did_not():
+    html = _node('L.timelineCard(A[0], "1 Main St")', {
+        "labels": {"durability": "Durability", "noise": "Noise"},
+        "series": {"durability": {"basis": "aging", "delta": -5.4, "points": [
+            {"label": "As of 2001", "score": 38.4}, {"label": "As of 2041", "score": 33.0}]}},
+        "as_of": [{"year": 2001, "building_score": 21.0, "building_national_grade": "D"},
+                  {"year": 2041, "building_score": 14.0, "building_national_grade": "F"}],
+        "point_in_time": {"noise": "Point-in-time only — one snapshot."}})
+    assert "Durability falls 5.4 points (modeled as the home ages)." in html
+    assert "The Building grade goes from D to F." in html
+    assert "Why 1 score has no trend" in html and "One snapshot." in html
+    assert "Point-in-time only" not in html
+
+
 def _render(payload):
     """Run the real renderer under node and return its HTML.
 
