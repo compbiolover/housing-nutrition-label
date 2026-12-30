@@ -556,13 +556,24 @@ def test_a_redirect_to_a_downtime_page_is_a_failure():
     """PVGIS closes by redirecting its API to a web page that answers 200."""
     import pytest
     page = _Answer(url="https://elsewhere.example.eu/unavailable", kind="text/html; charset=UTF-8")
+    url, asked = "https://down.example.gov/q", []
     utils._down.clear()
+
+    def label():
+        """One label's fetcher: two attempts, then it reports its last error."""
+        utils.begin(budget=30, per_host=12)
+        for _ in range(2):
+            with pytest.raises(requests.exceptions.RequestException) as err:
+                requests.sessions.Session().send(_sent(url))
+        utils.gave_up(url, err.value)
+        assert utils.went_without()
+        utils.drain()
+
     try:
-        with _seam(lambda self, request, **kw: page):
-            utils.begin(budget=30, per_host=12)
-            with pytest.raises(requests.exceptions.ConnectionError):
-                requests.sessions.Session().send(_sent("https://down.example.gov/q"))
-            assert utils.went_without()
+        with _seam(lambda self, request, **kw: asked.append(1) or page):
+            for _ in range(4):
+                label()
+        assert len(asked) == 2, "after two labels failed, the rest should not have asked"
     finally:
         utils.drain()
         utils._down.clear()

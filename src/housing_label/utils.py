@@ -329,7 +329,9 @@ def _check_answer(host: str, response) -> None:
         return
     kind = str((getattr(response, "headers", None) or {}).get("content-type", ""))
     if "text/html" in kind and host_of(getattr(response, "url", "") or "") != host:
-        getattr(_timings, "failed", set()).add(host)
+        # Counted here, not by the fetcher: its retry is refused, so the last error
+        # it reports is our own refusal, which gave_up rightly does not count.
+        gave_up(f"https://{host}/")
         raise requests.exceptions.ConnectionError(
             f"{host} redirected to a web page instead of answering")
     with _down_lock:
