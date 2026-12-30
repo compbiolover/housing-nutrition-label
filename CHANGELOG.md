@@ -9,6 +9,14 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.23](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.22...v0.2.23) (2026-12-30)
+
+
+### Performance Improvements
+
+* bundle the USGS seismic map and look up the point before the county ([#353](https://github.com/compbiolover/housing-nutrition-label/issues/353)) ([dd6fa91](https://github.com/compbiolover/housing-nutrition-label/commit/dd6fa910b766b8723fce8a41172e2cc48bc88c29))
+* stop re-asking services that are down, and start scoring at the pick ([#352](https://github.com/compbiolover/housing-nutrition-label/issues/352)) ([b525e4c](https://github.com/compbiolover/housing-nutrition-label/commit/b525e4cb3bfb9a422ca6291b0ea92dc496abb1d1))
+
 ## [0.2.22](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.21...v0.2.22) (2026-12-30)
 
 
