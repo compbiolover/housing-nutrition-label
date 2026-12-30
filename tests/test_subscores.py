@@ -454,6 +454,7 @@ def test_only_a_figure_for_this_home_claims_to_beat_us_homes():
     """Tract, county and utility figures are not facts about the parcel. The notes
     are the ones simulate/dimensions.py writes; rewording them there without
     teaching rowPlace() here would quietly restore the claim."""
+    from housing_label.label_svg import _rank_text
     for note, want in (
             ("", "Beats 40% of US homes"),
             ("PVGIS-NSRDB rooftop yield, queried at this parcel rather than at the county's centroid", "Beats 40% of US homes"),
@@ -464,10 +465,13 @@ def test_only_a_figure_for_this_home_claims_to_beat_us_homes():
             ("PVGIS-NSRDB rooftop yield (county 47157) — PVGIS unavailable, so this is the county centroid's yield, not this parcel's", "County figure"),
             ("EPA SDWIS record for MLGW (TN0000450) — no health-based violation", "Water utility figure"),
             ("CMIP6-LOCA2 (national-average fallback)", "National average")):
-        html = _render({"dimensions": [{"key": "k", "label": "K", "score": 40.0, "national_percentile": 40,
-                                        "national_grade": "C", "kind": "location"}],
-                        "location_notes": {"k": note}})
+        payload = {"dimensions": [{"key": "k", "label": "K", "score": 40.0, "national_percentile": 40,
+                                   "national_grade": "C", "kind": "location"}],
+                   "location_notes": {"k": note}}
+        html = _render(payload)
         assert want in html, (note, want)
+        # The saved sheet mirrors the rule, so it has to say exactly the same thing.
+        assert _rank_text(payload["dimensions"][0], payload) in html, note
         assert ("of US homes" in html) == (want.endswith("US homes")), note
     src = (_ROOT / "src/housing_label/simulate/dimensions.py").read_text(encoding="utf-8")
     for phrase in ("refined to this ", "queried at this parcel", "EPA SDWIS record for",

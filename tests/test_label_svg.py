@@ -131,6 +131,24 @@ def test_a_full_label_still_fits_one_letter_page():
     assert int(h) <= label_svg.PAGE_H, f"sheet is {h}px tall, one page is {label_svg.PAGE_H}"
 
 
+def test_a_label_that_says_everything_still_fits_one_letter_page():
+    """Everything optional at once: an address that wraps, building facts marked as
+    assumed, grades far enough apart to need a sentence, and the longest captions."""
+    where = {k: "Census Tract 47157006600" for k, *_ in _DIMS if k != "resilience"}
+    dims = [{**d, "kind": "location" if d["key"] in ("resilience", "infrastructure") else d["kind"]}
+            for d in _payload()["dimensions"]]
+    svg = label_svg.render_sheet(
+        _payload(dimensions=dims, location_notes=where, construction_score=15.0,
+                 building={"construction": {"value": "frame", "status": "assumed"},
+                           "sqft": {"value": 1400, "status": "estimated"},
+                           "year_built": {"value": 1955, "status": "assumed",
+                                          "typical_range": [1932, 1996]}}),
+        address="12345 North Martin Luther King Junior Boulevard, Unit 1204, Winston-Salem, "
+                "North Carolina 27101", generated="2026-08-22")
+    assert int(re.search(r'viewBox="0 0 816 (\d+)"', svg).group(1)) <= label_svg.PAGE_H
+    assert "wood frame (assumed)" in svg and "1,400 sqft (estimated)" in svg
+
+
 def test_the_root_carries_physical_units():
     """``width="8.5in"`` is what makes the file import and print at true size
     instead of at whatever a consumer decides 816 user units mean."""
@@ -174,9 +192,10 @@ def test_an_unscored_dimension_is_never_given_a_letter():
         location_score=None, location_national_grade=None,
         composite_score=None, composite_national_grade=None))
     drawn = " ".join(_texts(svg))
-    assert "F" not in drawn.replace("Footprint", "")
+    # The grade key names every letter once; nothing else may.
+    assert "F" not in drawn.replace("F 0–19", "")
     assert "Not scored" in drawn or "No data here" in drawn
-    assert badge.GRADE_COLORS["F"] not in svg
+    assert svg.count(badge.GRADE_COLORS["F"]) == 1
 
 
 def test_caller_text_cannot_reach_the_markup():
