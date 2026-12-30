@@ -66,7 +66,7 @@ Success is **public adoption**: people score homes, share labels, and embed the 
 
 - **Live product:** <https://housinglabel.dev>; example label image at `docs/img/label-example.png`.
 - **Accuracy:** `docs/accuracy.html`, generated from `research/accuracy/results.json`. Results are per jurisdiction. They are not comparable with one another and are not a national accuracy figure.
-- **Coverage:** `docs/coverage.html`. As of December 2026 it reports 28 assessor sources reaching 60.0M homes, 41.7% of U.S. housing units, across 312 counties in 21 states and DC. Read the page for current figures before quoting them.
+- **Coverage:** `docs/coverage.html`. As of December 2026 it reports 33 assessor sources reaching 61.0M homes, 42.4% of U.S. housing units, across 317 counties in 23 states and DC. Read the page for current figures before quoting them.
 - **Methodology and citations:** `docs/methodology.html` and `research/`.
 - **Worked examples:** `docs/examples.html`. Some of its tables are marked illustrative.
 - **Not in the repository; do not invent:** testimonials, user counts, customers, press, partner logos, endorsements, or validation against real-world losses. Using federal data does not imply an agency's endorsement.

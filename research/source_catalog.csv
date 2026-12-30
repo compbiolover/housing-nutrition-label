@@ -227,13 +227,13 @@ fips,county,state,homes,status,filled,recent,rows,year_field,url,checked,decisio
 06077,San Joaquin,CA,260151,covered,,,,,,,,
 06079,San Luis Obispo,CA,125669,no_year,,,,,,2026-12-30,,
 06081,San Mateo,CA,287184,partial,707,4,235544,OFFICEYEARBUILT,https://gis.smcgov.org/maps/rest/services/Common/ACTIVE_PARCELS_APN/FeatureServer/0,2026-12-30,,
-06083,Santa Barbara,CA,160592,candidate,102116,905,133602,YearBuilt,https://services.arcgis.com/KkJhFbLnXVqahKz2/arcgis/rest/services/Assessor_Parcels_Public1/FeatureServer/0,2026-12-30,vetted: ready,0 wrong of 150
+06083,Santa Barbara,CA,160592,covered,,,,,,,,
 06085,Santa Clara,CA,698837,covered,,,,,,,,
 06087,Santa Cruz,CA,106977,no_year,,,,,,2026-12-30,,
 06089,Shasta,CA,80068,no_year,,,,,,2026-12-30,,
 06091,Sierra,CA,2120,unlisted,,,,,,,,
 06093,Siskiyou,CA,23088,no_year,,,,,,2026-12-30,,
-06095,Solano,CA,164693,candidate,134604,2946,153935,yrbuilt,https://services2.arcgis.com/SCn6czzcqKAFwdGU/ArcGIS/rest/services/Parcels_Public_Aumentum/FeatureServer/0,2026-12-30,vetted: ready,0 wrong of 150
+06095,Solano,CA,164693,covered,,,,,,,,
 06097,Sonoma,CA,207699,candidate,158033,1772,189308,BuildingPrimaryYearBuilt,https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0,2026-12-30,vetted: ask first,0 wrong of 150; terms mention attributes licensed for internal use
 06099,Stanislaus,CA,185149,no_year,,,,,,2026-12-30,,
 06101,Sutter,CA,34798,no_year,,,,,,2026-12-30,,
@@ -644,7 +644,7 @@ fips,county,state,homes,status,filled,recent,rows,year_field,url,checked,decisio
 17091,Kankakee,IL,45415,no_year,,,,,,2026-12-30,,
 17093,Kendall,IL,46589,candidate,49633,2726,50238,year_built,https://maps.co.kendall.il.us/server/rest/services/Hosted/CAMA__query_/FeatureServer/0,2026-12-30,,
 17095,Knox,IL,23758,token,,,,,,2026-12-30,,
-17097,Lake,IL,270618,candidate,218864,1134,279269,improve_year_built,https://maps.lakecountyil.gov/arcgis/rest/services/GISMapping/WABParcels/MapServer/12,2026-12-30,vetted: ready,0 wrong of 150; use improve_year_built
+17097,Lake,IL,270618,covered,,,,,,,,
 17099,LaSalle,IL,49843,no_year,,,,,,2026-12-30,,
 17101,Lawrence,IL,6407,no_year,,,,,,2026-12-30,,
 17103,Lee,IL,14995,candidate,6984,4,28941,year_built,https://gis.leecountyil.gov/leecogis/rest/services/Parcels_Sales2/MapServer/0,2026-12-30,,
@@ -1802,7 +1802,7 @@ fips,county,state,homes,status,filled,recent,rows,year_field,url,checked,decisio
 35007,Colfax,NM,9607,unlisted,,,,,,,,
 35009,Curry,NM,21426,unlisted,,,,,,,,
 35011,De Baca,NM,1260,unlisted,,,,,,,,
-35013,Doña Ana,NM,92436,candidate,61731,2939,96814,RESIDENTIAL_YEAR_BUILT,https://services7.arcgis.com/JMIoqakAkedEx0oU/arcgis/rest/services/DAC_Parcels/FeatureServer/0,2026-12-30,vetted: ready,0 wrong of 150
+35013,Doña Ana,NM,92436,covered,,,,,,,,
 35015,Eddy,NM,26839,partial,0,0,0,resyrblt,https://services8.arcgis.com/jT60P9xoPbrtgXey/arcgis/rest/services/TaxParcel_0f566/FeatureServer/0,2026-12-30,,
 35017,Grant,NM,14755,unlisted,,,,,,,,
 35019,Guadalupe,NM,2029,unlisted,,,,,,,,
@@ -2202,7 +2202,7 @@ fips,county,state,homes,status,filled,recent,rows,year_field,url,checked,decisio
 40137,Stephens,OK,20323,unlisted,,,,,,,,
 40139,Texas,OK,8461,unlisted,,,,,,,,
 40141,Tillman,OK,3748,unlisted,,,,,,,,
-40143,Tulsa,OK,297882,candidate,238950,7017,285168,YearBuilt,https://map11.incog.org/arcgis11wa/rest/services/Parcels_TulsaCo/FeatureServer/0,2026-12-30,vetted: ready,0 wrong of 150
+40143,Tulsa,OK,297882,covered,,,,,,,,
 40145,Wagoner,OK,34178,no_year,,,,,,2026-12-30,,
 40147,Washington,OK,23741,unlisted,,,,,,,,
 40149,Washita,OK,5140,unlisted,,,,,,,,

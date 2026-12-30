@@ -151,7 +151,9 @@ a lead: the terms, the meaning of the year and the address match still need a pe
 
 Seven leads were checked by hand. The first six were also run end to end: 150 homes each,
 drawn at random, geocoded and looked up as the product does, with a prototype of `ca.py`'s
-lookup. In 900 homes no lookup returned another house. None has an adapter yet.
+lookup. In 900 homes no lookup returned another house. Tulsa, Lake, Solano, Santa Barbara
+and Doña Ana then became adapters the same day (0.99M homes; the country goes from 41.7%
+to 42.4%); their modules hold the final measurements. Sonoma and Lane are still open.
 
 | County | Homes | Right record | Terms found | What an adapter must handle |
 |---|---:|---:|---|---|

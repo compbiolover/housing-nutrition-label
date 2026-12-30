@@ -8,8 +8,8 @@ Utah's adapter uses for its 28 layers: each county supplies its endpoints, its
 field names and its own vocabulary, and the lookup is shared. Los Angeles has its
 own adapter (``la.py``), whose condominium unit matching and "every dwelling
 agrees" rule this module follows, and San Francisco is a separate Socrata adapter.
-Santa Clara (``santa_clara.py``) publishes a year and nothing else, and runs on this
-module's lookup.
+Santa Clara (``santa_clara.py``), Solano, Santa Barbara and, outside California, Tulsa,
+Lake (IL) and Doña Ana are modules of their own that run on this module's lookup.
 
   ==============  =====  =========  ========================================
   county          FIPS   homes      source (all keyless, verified 2026-10-03)
@@ -353,9 +353,10 @@ def _unit_key(raw) -> str | None:
 # so it can make two spellings of one street agree and nothing else: the folded
 # words stay name tokens, so "AVE XIMINO" still does not match "XIMINO AVE".
 _LEADING_SPANISH_RE = re.compile(
-    r"^(?P<head>\d+(?:\s+\d+/\d+)?\s+(?:[NSEW]\s+)?)(?P<word>CAMINO|AVENIDA)\s+(?=\S)")
+    r"^(?P<head>\d+(?:\s+\d+/\d+)?\s+(?:[NSEW]\s+)?)(?P<word>CAMINO|AVENIDA|CALLE)\s+(?=\S)")
 _TRAILING_VISTA_RE = re.compile(r"\s+VISTA(?=\s*(?:#|\b(?:APT|UNIT|STE)\b|$))")
-_SPANISH = {"CAMINO": "CAM", "AVENIDA": "AVE"}
+# CALLE ("1137 CLL LAGUNITAS") came with Santa Barbara.
+_SPANISH = {"CAMINO": "CAM", "AVENIDA": "AVE", "CALLE": "CLL"}
 
 
 def _canon(text: str | None) -> str | None:
@@ -402,6 +403,9 @@ class _Facts:
     year: int | None
     sqft: float | None = None
     stories: int | None = None
+    construction: str | None = None
+    foundation: str | None = None
+    condition: str | None = None
 
 
 # ── Contra Costa ────────────────────────────────────────────────────────────────
@@ -734,6 +738,8 @@ class _County:
     roll_year_field: str | None = None
     #: The unit, where the layer has no column for it; stored under ``unit_field``.
     unit_of: Callable[[dict], str | None] | None = None
+    #: A respelling of the reader's address into this roll's own form.
+    respell: Callable[[str], str] | None = None
 
 
 _CONTRA_COSTA = _County(
@@ -919,8 +925,11 @@ def _record_of(county: _County, row: dict, facts: _Facts | None,
         year_built=facts.year,
         sqft=sqft,
         stories=stories,
-        # No exterior wall, foundation or condition reaches the label from any of
-        # the three; see "What is not read" in the module docstring.
+        # None of this module's own three supplies these; see "What is not read" in
+        # the module docstring. Tulsa does.
+        construction=facts.construction if same_unit else None,
+        foundation=facts.foundation if same_unit else None,
+        condition=facts.condition if same_unit else None,
     )
 
 
@@ -951,6 +960,8 @@ def _county_lookup(county: _County, lat: float, lon: float,
                    address: str | None) -> AssessorRecord | None:
     """The parcel, then the unit, then the building — each only if the last declined."""
     address = _canon(address)
+    if address and county.respell is not None:
+        address = county.respell(address)
     fetch = _memo(county, lat, lon, deadline_from(None, LOOKUP_TIMEOUT))
     wanted = _unit_key(unit_of(address))
     mine = _for_reader(county, fetch, wanted)
@@ -993,6 +1004,18 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
         return None
     # Two counties answering one point is not something to choose between.
     return found[0] if len(found) == 1 else None
+
+
+def one_county(county: _County):
+    """``lookup`` for a module that is one county on this lookup, cached as above."""
+    @lru_cache(maxsize=4096)
+    def cached(lat: float, lon: float, address: str | None,
+               _bucket: int = 0) -> AssessorRecord | None:
+        try:
+            return _county_lookup(county, lat, lon, address)
+        except _shared.TruncatedResponse:
+            return None     # the same query truncates the same way next time
+    return guarded_lookup(county.name, cached)
 
 
 def url_for(county_fips: str) -> str | None:
