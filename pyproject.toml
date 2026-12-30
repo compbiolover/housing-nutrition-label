@@ -59,7 +59,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-"housing_label.data" = ["*.csv", "*.csv.gz"]
+"housing_label.data" = ["*.csv", "*.csv.gz", "*.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

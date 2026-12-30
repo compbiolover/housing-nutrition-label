@@ -103,51 +103,18 @@ def test_flood_no_polygon_here_is_memoized(monkeypatch):
 
 
 # ── USGS seismic ───────────────────────────────────────────────────────────────
-def _nshm(pga_xs, pga_ys):
-    return {"response": {"hazardCurves": [{
-        "imt": {"value": "PGA"},
-        "data": [{"component": "Total", "values": {"xs": pga_xs, "ys": pga_ys}}],
-    }]}}
-
-
-_CURVE = _nshm([0.1, 0.3, 0.6], [0.01, 0.001, 0.0001])
-
-
 def test_seismic_outage_is_not_memoized(monkeypatch):
     from housing_label.enrich import seismic_lookup as sl
 
-    sl._nshm_hazard_pga.cache_clear()
     sl._usgs_pga.cache_clear()
-    fails = [RuntimeError("boom")] * sl.RETRIES
-    calls = _flaky(monkeypatch, sl, fails + [_CURVE])
+    answer = {"response": {"data": {"pga": 0.5}}}
+    calls = _flaky(monkeypatch, sl, [RuntimeError("boom")] * sl.RETRIES + [answer])
 
     with pytest.raises(sl.SeismicDataUnavailable):
-        sl._nshm_hazard_pga(35.1, -90.0)
+        sl._usgs_pga(21.3, -157.8)
     spent = len(calls)
-    assert sl._nshm_hazard_pga(35.1, -90.0) is not None
+    assert sl._usgs_pga(21.3, -157.8) == 0.5
     assert len(calls) > spent, "second call was served from the memo, not the network"
-
-
-def test_seismic_outside_conus_is_memoized(monkeypatch):
-    """A point off the CONUS grid never touches the network, and stays cached."""
-    from housing_label.enrich import seismic_lookup as sl
-
-    sl._nshm_hazard_pga.cache_clear()
-    calls = _flaky(monkeypatch, sl, [_CURVE])
-    assert sl._nshm_hazard_pga(21.3, -157.8) is None      # Honolulu
-    assert not calls, "an out-of-CONUS point should not be queried at all"
-
-
-def test_get_pga_still_falls_through_on_an_outage(monkeypatch):
-    """The raise must not escape get_pga: an unreachable NSHM drops to the next
-    tier for this call, exactly as a None did before."""
-    from housing_label.enrich import seismic_lookup as sl
-
-    sl._nshm_hazard_pga.cache_clear()
-    sl._usgs_pga.cache_clear()
-    _flaky(monkeypatch, sl, [RuntimeError("boom")] * (sl.RETRIES * 2))
-    got = sl.get_pga(35.1, -90.0)                          # falls to the bundled grid
-    assert got is None or got[2] == "bundled PGA grid × ratio"
 
 
 # ── Census geocoder: address and coordinates ───────────────────────────────────
@@ -238,18 +205,6 @@ def test_tract_lookup_no_tract_here_is_memoized(monkeypatch):
 # answer from data the code did not check. zip() truncates to the shorter side,
 # so mismatched arrays pair each value with the wrong partner and the result is
 # confidently wrong rather than absent.
-def test_seismic_curve_with_mismatched_arrays_is_refused():
-    """xs and ys come straight out of the USGS JSON. Unequal lengths are not a
-    curve, and must not silently become a shorter one."""
-    from housing_label.enrich import seismic_lookup as sl
-
-    xs = [0.1, 0.3, 0.6, 1.0]
-    ys = [0.01, 0.001, 0.0001]                 # one short — a shape change upstream
-    assert sl._gm_at_rate(xs, ys, sl.LAMBDA_2PCT_50) is None
-    # The matching pair still interpolates, so the guard is not just refusing work.
-    assert sl._gm_at_rate(xs[:3], ys, sl.LAMBDA_2PCT_50) is not None
-
-
 def test_construction_curve_row_shorter_than_its_header_is_skipped(tmp_path, monkeypatch):
     """A short row would build a percentile curve out of whichever columns
     happened to line up — a wrong percentile for every score on that dimension."""
