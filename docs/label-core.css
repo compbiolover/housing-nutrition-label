@@ -388,7 +388,7 @@
 .label-privacy { max-width: 640px; margin: -0.5rem auto 1rem; color: var(--muted); font-size: 0.8rem; text-align: center; text-wrap: balance; }
 .label-privacy.err { color: #b91c1c; }
 
-.label-prompt { max-width: 560px; margin: 0.5rem auto 0; text-align: center; }
+.label-prompt { margin: 0.5rem 0 0.75rem; font-size: 0.95rem; }
 .label-loc { text-align: center; color: var(--muted); font-size: 0.85rem; margin: -0.5rem auto 1rem; }
 .label-loc strong { color: var(--navy); }
 /* The finished-state tick on the scored-location caption. It outlives the
@@ -451,8 +451,24 @@
 
 /* In-place card skeleton, shown wherever there's no previous label to keep on
    screen: the shape of the answer, arriving. The words are the banner's job. */
-.lf-loading { max-width: 640px; margin: 0 auto; padding: 1.25rem 1.5rem;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.label-blank { --ink: #13233d; --hair: rgba(19, 35, 61, 0.28); container-type: inline-size; max-width: 640px; margin: 0 auto;
+  font: 400 1rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; text-align: left;
+  background: #fffdf9; color: #22262e; border: 2px solid var(--ink); padding: 0.6rem 1rem 1rem; }
+.blank-mast { font-size: clamp(1.1rem, 7.6cqi, 3rem); font-weight: 900; line-height: 1.12; letter-spacing: -0.03em; white-space: nowrap;
+  color: var(--ink); padding-bottom: 0.15rem; border-bottom: 1px solid var(--ink); }
+.blank-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--hair);
+  padding: 0.35rem 0; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
+.blank-row.big { font-size: 1.6rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; padding: 0.6rem 0; }
+.blank-row.big:first-child { border-top-width: 12px; }
+.blank-row.big + .blank-row:not(.big) { border-top-width: 5px; }
+.blank-row i { flex: none; width: 28px; height: 28px; border: 2px dashed #9aa3b2; }
+.blank-row.big i { width: 56px; height: 56px; }
+.lf-loading .blank-row i { border: 0; background: linear-gradient(90deg, #d9dce2 25%, #f4f4f2 37%, #d9dce2 63%);
+  background-size: 400% 100%; animation: lf-shimmer 1.5s ease-in-out infinite; }
+@media (prefers-color-scheme: dark) {
+  .label-blank { --ink: #e8e6e0; --hair: rgba(232, 230, 224, 0.28); background: #18202e; color: #e8e6e0; }
+}
+.lf-density-result .lf-loading { padding: 1.25rem 1.5rem; border: 1px solid var(--border); background: var(--card); }
 .lf-skel { display: flex; flex-direction: column; gap: 0.55rem; }
 .lf-skel-head { display: flex; align-items: center; justify-content: space-between; }
 .lf-skel-num { width: 130px; height: 24px; border-radius: 6px; }
@@ -482,7 +498,7 @@
   .lf-spinner, .addr-ac.ac-busy::after { border-color: var(--cta); }
   .lf-spinner-btn { border-color: #fff; }
   .lf-bar > span { position: static; display: block; width: 100%; height: 100%; }
-  .lf-skel-num, .lf-skel-grade, .lf-skel-row { background: var(--border); }
+  .lf-skel-num, .lf-skel-grade, .lf-skel-row, .lf-loading .blank-row i { background: var(--border); }
 }
 
 /* Density-on-this-lot comparison (fixed lot, vary units). It is now a view in
