@@ -173,6 +173,25 @@ def test_an_nsi_outage_is_still_flagged(stubbed_point, monkeypatch):
     loc = L.resolve_location(address="1 Main St")
     assert loc.structure_unavailable is True
     assert "temporarily unavailable" in loc.notes["structure"]
+    assert loc.structure_type is None
+
+    # FEMA's footprint stands in for the one thing it knows: this is apartments.
+    from housing_label.enrich import footprint
+    monkeypatch.setattr(footprint, "footprint_for_point", lambda *a, **k: {
+        "footprint_area_m2": 900.0, "footprint_perimeter_m": 120.0,
+        "occ_cls": "Residential", "multifamily": True})
+    loc = L.resolve_location(address="1 Main St")
+    assert (loc.structure_type, loc.structure_source) == ("multifamily", "USA Structures")
+    assert loc.structure_unavailable is True, "a stand-in must not make the label cacheable"
+
+
+def test_a_footprint_never_overrides_what_nsi_found(stubbed_point, monkeypatch):
+    from housing_label.enrich import footprint
+    L, _ = stubbed_point
+    monkeypatch.setattr(footprint, "footprint_for_point", lambda *a, **k: {
+        "footprint_area_m2": 900.0, "footprint_perimeter_m": 120.0,
+        "occ_cls": "Residential", "multifamily": True})
+    assert L.resolve_location(address="1 Main St").structure_type == "single_family"
 
 
 def test_a_failing_warming_fetch_is_not_the_locations_problem(stubbed_point):
