@@ -43,10 +43,10 @@ def _css_var(name: str) -> str:
 
 
 def test_committed_icons_match_the_generator():
-    """Every generated icon on disk is byte-identical to a fresh render."""
+    """Every generated icon on disk draws the same picture as a fresh render."""
     for path, want in build_icons.build().items():
         assert path.exists(), f"{path.name} is missing — run scripts/build_icons.py"
-        assert path.read_bytes() == want, (
+        assert build_icons.same(path.read_bytes(), want), (
             f"{path.name} is out of date — run `python scripts/build_icons.py`")
 
 

@@ -35,18 +35,18 @@ DOCS = _ROOT / "docs"
 
 # ── Palette (mirrors docs/style.css) ──────────────────────────────────────────
 # --navy is the dark brand surface the nav, hero and footer already use, so the
-# tile matches the top of the page the icon opens. The roof takes Harbor
+# tile matches the top of the page the icon opens. The roof takes marigold
 # (--accent-on-dark), the accent reserved for brand marks sitting on that navy;
 # --green is deliberately NOT used here because style.css scopes it to
 # score-bar fills ("grades keep their own scale") — a green roof read as a
 # grade signal, implying the label was rating itself. The house body is the
-# warm paper the site's light theme is built on, which keeps the mark warm
-# rather than clinical white.
+# pale map ground the site's light theme is built on, which keeps it softer
+# than clinical white.
 PALETTE = {
-    "tile":  "#13233d",   # --navy
-    "roof":  "#4fb3d9",   # --accent-on-dark (Harbor)
-    "body":  "#f6f4f0",   # --bg (warm paper)
-    "door":  "#13233d",   # --navy, punched back out of the body
+    "tile":  "#1d3461",   # --navy
+    "roof":  "#f2b441",   # --accent-on-dark (marigold)
+    "body":  "#edf2e8",   # --bg (map ground)
+    "door":  "#1d3461",   # --navy, punched back out of the body
 }
 
 # ── Geometry, in the SVG's 32-unit box ────────────────────────────────────────
@@ -150,6 +150,22 @@ def build() -> dict[pathlib.Path, bytes]:
     return out
 
 
+def same(have: bytes, want: bytes) -> bool:
+    """Whether two icon files draw the same picture. Pixels, not bytes: the compressor
+    inside Pillow's wheels differs by version and platform, and the picture does not."""
+    if have == want or b"<svg" in want[:100]:
+        return have == want
+    a, b = Image.open(io.BytesIO(have)), Image.open(io.BytesIO(want))
+    if a.size != b.size or a.mode != b.mode or a.info.get("sizes") != b.info.get("sizes"):
+        return False
+    for size in sorted(b.info.get("sizes", {None})):
+        if size:                        # selects that bitmap inside an .ico
+            a.size = b.size = size
+        if a.convert("RGBA").tobytes() != b.convert("RGBA").tobytes():
+            return False
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -160,7 +176,7 @@ def main() -> int:
     stale = []
     for path, want in build().items():
         have = path.read_bytes() if path.exists() else None
-        if have == want:
+        if have is not None and same(have, want):
             continue
         stale.append(path.name)
         if not args.check:

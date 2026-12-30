@@ -7,9 +7,8 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-  <!-- Matches --navy, the nav/hero surface, so mobile browser chrome and the
-       home-screen icon tile are the same color. -->
-  <meta name="theme-color" content="#13233d">
+  <!-- --navy, the same as the home-screen icon tile. -->
+  <meta name="theme-color" content="#1d3461">
   <!-- Default scoring API for this page (override per-visit with ?api=...). -->
   <script>window.HOUSING_LABEL_API = "https://housing-nutrition-label.onrender.com"</script>
   <link rel="stylesheet" href="style.css">
@@ -18,22 +17,46 @@
     /* The scoring widget's styles (form, privacy line, scored-location caption,
        density) are shared via label-core.css; only this page-specific rule stays. */
     /* The intro lines up with the form and the label below it. */
-    #main > section > h1, #main > section > p { max-width: 640px; margin-inline: auto; text-wrap: balance; }
-    #main > section { padding-top: 2.5rem; }
+    #main > section > p { max-width: 640px; margin-inline: auto; }
+    #main > section { padding-top: 2rem; }
+    /* One house per score. They are dark until a home is scored, then light up in turn
+       with its grades, and its city fills the sky. */
+    .mini { max-width: 72rem; margin: 1.5rem auto 0; --win: #8fa0b5; }
+    .mini li.lit { --win: #ffe08a; }
+    .mini .tag { height: 4.9rem; }
+    .mini .tag .name { font-size: 0.85rem; }
+    .mini .tag .grade { align-self: flex-end; }
+    @media (max-width: 1000px) {
+      .mini .tag { height: auto; align-items: center; padding: 0.3rem 0; }
+      .mini .tag .name { display: none; }
+      .mini .tag .grade { align-self: center; }
+    }
+    .verdict { display: none; }
+    .scored .verdict { display: flex; flex-wrap: wrap; gap: 0.8rem 1.5rem; margin-top: 2.2rem; }
+    .verdict span { display: flex; align-items: center; gap: 0.7rem; font-weight: 800; font-size: 1.15rem; line-height: 1.15; }
+    .verdict small { display: block; font-size: 0.9rem; font-weight: 600; }
+    .verdict .grade { width: 3.4rem; height: 3.4rem; line-height: 3.4rem; font-size: 1.9rem; padding: 0; box-sizing: content-box; border: 3px solid #1d3461; }
+    .scored.sky::before { right: 2%; }
+    @media (max-width: 600px) { .scored.sky::before { right: -3rem; } }   /* clear of the percentiles */
+    .mini .tag .grade { min-width: 0; padding: 0; width: 1.75rem; max-width: 82%; }
+    .mini svg { transition: none; }
+    .masthead h1 { font-size: clamp(2.4rem, 5.6vw, 4.75rem); }
+    .scored h1 { position: absolute; clip-path: inset(50%); white-space: nowrap; font-size: 1rem; }
+    .scored .place { font-size: min(var(--fit, 8vw), 7rem); white-space: nowrap; }
     .disclaimer { max-width: 640px; margin: 1.5rem auto 0; }
     .disclaimer p:last-child { margin-bottom: 0; }
   </style>
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to content</a>
-<nav>
-  <a href="index.html" class="logo">Housing<span>Label</span>.dev</a>
-  <button class="hamburger" aria-label="Menu">&#9776;</button>
+<nav aria-label="Main">
+  <a href="index.html" class="logo">HousingLabel.dev</a>
+  <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   <ul>
-    <li><a href="index.html">Overview</a></li>
-    <li><a href="methodology.html">Methodology</a></li>
+    <li><a href="label.html" class="active" aria-current="page">Score a home</a></li>
+    <li><a href="methodology.html">How it works</a></li>
     <li><a href="examples.html">Examples</a></li>
-    <li><a href="label.html" class="active">Label</a></li>
+    <li><a href="accuracy.html">Accuracy</a></li>
     <li><a href="coverage.html">Coverage</a></li>
     <li><a href="setup.html">Setup</a></li>
     <li><a href="reference.html">Reference</a></li>
@@ -42,8 +65,13 @@
 </nav>
 <main id="main">
 
+<header class="sky masthead has-street">
+  <h1>Score a home</h1>
+  <p class="place" id="place" hidden></p>
+  <div class="verdict" id="verdict"></div>
+  <ul class="street mini" id="street" aria-label="How each score is calculated"><li><a href="methodology.html#energy" aria-label="Energy Efficiency" title="Energy Efficiency"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#energy"/></svg><span class="tag"><span class="name">Energy Efficiency</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#durability" aria-label="Durability" title="Durability"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#durability"/></svg><span class="tag"><span class="name">Durability</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#environmental" aria-label="Environmental Footprint" title="Environmental Footprint"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#environmental"/></svg><span class="tag"><span class="name">Environmental Footprint</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#resilience" aria-label="Disaster Resilience" title="Disaster Resilience"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#resilience"/></svg><span class="tag"><span class="name">Disaster Resilience</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#infrastructure" aria-label="Infrastructure Burden" title="Infrastructure Burden"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#infrastructure"/></svg><span class="tag"><span class="name">Infrastructure Burden</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#air-quality" aria-label="Air Quality" title="Air Quality"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#air-quality"/></svg><span class="tag"><span class="name">Air Quality</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#noise" aria-label="Noise" title="Noise"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#noise"/></svg><span class="tag"><span class="name">Noise</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#walkability" aria-label="Walkability" title="Walkability"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#walkability"/></svg><span class="tag"><span class="name">Walkability</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#climate" aria-label="Climate Projections" title="Climate Projections"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#climate"/></svg><span class="tag"><span class="name">Climate Projections</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#solar" aria-label="Solar Potential" title="Solar Potential"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#solar"/></svg><span class="tag"><span class="name">Solar Potential</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#water" aria-label="Water Quality" title="Water Quality"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#water"/></svg><span class="tag"><span class="name">Water Quality</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#health" aria-label="Health Impact" title="Health Impact"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#health"/></svg><span class="tag"><span class="name">Health Impact</span><span class="grade">&ndash;</span></span></a></li><li><a href="methodology.html#socioeconomic" aria-label="Socioeconomic" title="Socioeconomic"><svg viewBox="0 0 88 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><use href="img/street.svg#socioeconomic"/></svg><span class="tag"><span class="name">Socioeconomic</span><span class="grade">&ndash;</span></span></a></li></ul>
+</header>
 <section>
-  <h1>Score a Home</h1>
   <p>Enter a U.S. home address to see two grades, one for the building and one for its site, and the thirteen scores behind them.</p>
 
   <!-- Unified scoring widget (label-form.js) generates the form, refine panel,
@@ -71,6 +99,38 @@
 <script src="nav.js"></script>
 <script src="label-core.js"></script>
 <script src="addr-suggest.js"></script>
+<script>
+  // The street above the form follows the label: label-form.js fires "labelscored" with
+  // the /label response, or null when the label is cleared.
+  document.addEventListener("labelscored", function (e) {
+    var data = e.detail, head = document.querySelector(".masthead"), place = document.getElementById("place");
+    var loc = (data && data.location) || {};
+    var name = String(loc.label || loc.county_name || "").replace(/ (city|town|village|borough|CDP|municipality)( \(balance\))?$/i, "").split(/[,/]/)[0];
+    place.textContent = name;
+    place.hidden = !name;
+    place.style.setProperty("--fit", 118 / Math.max(name.length, 9) + "vw");
+    head.classList.toggle("scored", !!name);
+    document.getElementById("verdict").innerHTML = [["The building", "construction"], ["The site", "location"]].map(function (x) {
+      var g = String((data || {})[x[1] + "_national_grade"] || ""), n = (data || {})[x[1] + "_score"];
+      if (!/^[ABCDF]$/.test(g) || n == null) return "";
+      return '<span><i class="grade grade-' + g.toLowerCase() + '" style="font-style:normal">' + g + '</i><span style="display:block">' + x[0]
+        + '<small>ranks above ' + Math.round(n) + '% of US homes</small></span></span>';
+    }).join("");
+    var byKey = {};
+    ((data && data.dimensions) || []).forEach(function (d) { byKey[d.key.replace("_", "-")] = d; });
+    Array.prototype.forEach.call(document.querySelectorAll("#street li"), function (li, i) {
+      var a = li.firstChild, chip = a.querySelector(".grade"), d = byKey[a.hash.slice(1)];
+      var g = d && d.score != null ? LabelCore.gradeOf(d) : "";
+      function paint() {
+        li.classList.toggle("lit", !!g);
+        chip.className = "grade" + (g ? " grade-" + g.toLowerCase() : "");
+        chip.textContent = g || (data ? "N/A" : "\u2013");
+        a.setAttribute("aria-label", a.title + (g ? ", grade " + g : ""));
+      }
+      if (data) setTimeout(paint, i * 70); else paint();
+    });
+  });
+</script>
 <script src="label-form.js"></script>
 <script>
   // The Label page shows every view mode and remembers/shares the location.

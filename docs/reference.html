@@ -7,48 +7,41 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-  <!-- Matches --navy, the nav/hero surface, so mobile browser chrome and the
-       home-screen icon tile are the same color. -->
-  <meta name="theme-color" content="#13233d">
+  <!-- --navy, the same as the home-screen icon tile. -->
+  <meta name="theme-color" content="#1d3461">
   <link rel="stylesheet" href="style.css">
   <style>
     .data-table td:first-child, .data-table th:first-child { white-space: nowrap; }
-    .tag { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem;
-      font-weight: 600; }
-    .tag.point { background: #dbeafe; color: #1e40af; }
-    .tag.tract { background: #dcfce7; color: #166534; }
-    .tag.county { background: #fef9c3; color: #854d0e; }
-    .tag.region { background: #f3e8ff; color: #6b21a8; }
-    .tag.config { background: #e2e8f0; color: #334155; }
-    @media (prefers-color-scheme: dark) {
-      .tag.point { background: #1e3a5f; color: #bfdbfe; }
-      .tag.tract { background: #14532d; color: #bbf7d0; }
-      .tag.county { background: #422006; color: #fde68a; }
-      .tag.region { background: #3b0764; color: #e9d5ff; }
-      .tag.config { background: #334155; color: #cbd5e1; }
-    }
+    .tag { display: inline-block; padding: 0.15rem 0.5rem; border: 2px solid #1d3461; color: #1d3461;
+      font-size: 0.85rem; font-weight: 700; line-height: 1.3; }
+    .tag.point { background: #7fb0b8; }
+    .tag.tract { background: #e9a5b0; }
+    .tag.county { background: #f7d774; }
+    .tag.region { background: #c3b0e0; }
+    .tag.config { background: #fff; }
+    @media (max-width: 600px) { .tag { padding: 0.1rem 0.3rem; font-size: 0.8rem; white-space: normal; } }
   </style>
 </head>
-<body>
+<body class="sky-lilac">
 <a href="#main" class="skip-link">Skip to content</a>
-<nav>
-  <a href="index.html" class="logo">Housing<span>Label</span>.dev</a>
-  <button class="hamburger" aria-label="Menu">&#9776;</button>
+<nav aria-label="Main">
+  <a href="index.html" class="logo">HousingLabel.dev</a>
+  <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   <ul>
-    <li><a href="index.html">Overview</a></li>
-    <li><a href="methodology.html">Methodology</a></li>
+    <li><a href="label.html">Score a home</a></li>
+    <li><a href="methodology.html">How it works</a></li>
     <li><a href="examples.html">Examples</a></li>
-    <li><a href="label.html">Label</a></li>
+    <li><a href="accuracy.html">Accuracy</a></li>
     <li><a href="coverage.html">Coverage</a></li>
     <li><a href="setup.html">Setup</a></li>
-    <li><a href="reference.html" class="active">Reference</a></li>
+    <li><a href="reference.html" class="active" aria-current="page">Reference</a></li>
     <li><a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a></li>
   </ul>
 </nav>
 <main id="main">
 
+<header class="sky masthead"><h1>Reference</h1></header>
 <section class="doc-intro">
-  <h1>Reference</h1>
   <p>A complete catalog of the label's thirteen dimensions, every variable you can control, and where each input comes from geographically. For the underlying formulas and sources, see <a href="methodology.html">Methodology</a>; to run it yourself, see <a href="setup.html">Setup</a>.</p>
 </section>
 
@@ -74,7 +67,7 @@
 
 <section id="geo">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🗺️</span><h2>Geographic resolution: what's measured where</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Geographic resolution: what's measured where</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Some inputs are pulled for your <strong>exact address</strong>; others describe the surrounding <strong>census tract</strong> or <strong>county</strong>; the grid-carbon factors describe a whole <strong>power-grid region</strong>; a couple use <strong>national</strong> models; and a few depend only on <strong>your house</strong> and are identical anywhere. This is the single most common source of confusion, so here it is up front.</p>
   <div class="table-scroll"><table class="data-table">
@@ -94,7 +87,7 @@
 
 <section id="dimensions">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">📊</span><h2>The dimensions</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>The dimensions</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <!-- BEGIN AUTOGEN:ref-dimensions (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
   <p>The engine scores <strong>thirteen dimensions</strong>. The composite is the mean of whichever could be scored (location dimensions are omitted, not zeroed, when their data/keys are unavailable). National grades use absolute thresholds: A&nbsp;&ge;&nbsp;80, B&nbsp;&ge;&nbsp;60, C&nbsp;&ge;&nbsp;40, D&nbsp;&ge;&nbsp;20, F&nbsp;&lt;&nbsp;20.</p>
@@ -123,7 +116,7 @@
 
 <section id="construction">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🧱</span><h2>Wall / construction type</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Wall / construction type</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>The structural system. It drives Disaster Resilience (separate factors per peril) and the build-quality grade used by Durability &amp; Environmental. <strong>Lower peril factors = less expected loss = better;</strong> higher build grade = better. ICF/SIP also get extra envelope credit in the Energy model beyond what the wall code below implies.</p>
   <!-- BEGIN AUTOGEN:ref-construction (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
@@ -148,7 +141,7 @@
 
 <section id="condition">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🛠️</span><h2>Condition</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Condition</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Upkeep/deterioration. Multiplies expected loss for every disaster peril (so it affects the score at any age, with no upper cap) and feeds the Durability model.</p>
   <!-- BEGIN AUTOGEN:ref-condition (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
@@ -170,7 +163,7 @@
 
 <section id="foundation">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🪨</span><h2>Foundation</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Foundation</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Affects the <strong>flood</strong> peril only (below-grade space is what floods).</p>
   <!-- BEGIN AUTOGEN:ref-foundation (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
@@ -190,7 +183,7 @@
 
 <section id="year">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">📅</span><h2>Year built</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Year built</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <!-- BEGIN AUTOGEN:ref-year-code (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
   <p>The build-code era (wind/seismic) vulnerability is a <strong>continuous</strong> curve, linearly interpolated between the anchor years below and clamped beyond them. A 1969 and a 1970 build no longer differ by a cliff. <strong>Lower is better.</strong></p>
@@ -223,7 +216,7 @@
 
 <section id="fields">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🎛️</span><h2>Other house fields</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Other house fields</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <div class="table-scroll"><table class="data-table">
     <thead><tr><th>Field</th><th>What it does</th><th>Default</th></tr></thead>
@@ -241,7 +234,7 @@
 
 <section id="upgrades">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">🛡️</span><h2>Resilience upgrades</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Resilience upgrades</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Above-code features that reduce a specific peril's expected loss. Each is a multiplier (<strong>lower = bigger reduction</strong>) applied on top of the construction/condition adjustment. FORTIFIED tiers are composite and supersede the individual wind features; the three elevation tiers are mutually exclusive.</p>
   <!-- BEGIN AUTOGEN:ref-upgrades (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
@@ -326,7 +319,7 @@
 
 <section id="presets">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">📦</span><h2>Presets</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Presets</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Starting configurations. Any field you set in <em>Construction details</em> (or via CLI/API) overrides the preset.</p>
   <!-- BEGIN AUTOGEN:ref-presets (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
@@ -350,7 +343,7 @@
 
 <section id="controls">
   <details class="acc" open>
-    <summary><span class="acc-ico" aria-hidden="true">⌨️</span><h2>Controlling it: CLI &amp; API</h2><span class="acc-chev" aria-hidden="true">&rsaquo;</span></summary>
+    <summary><h2>Controlling it: CLI &amp; API</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
   <p>Every variable above is settable three ways: the <a href="examples.html">Examples</a> search form, the <code>housing-simulate</code> CLI, and the <code>/label</code> HTTP API (see <a href="setup.html#api">Setup</a>).</p>
 

@@ -480,10 +480,19 @@ def share_bar(m: dict) -> str:
             + "".join(parts) + "</svg>")
 
 
-def homes_bars(m: dict) -> str:
-    """Homes covered per source, ranked. One series, so one color."""
+def both(chart, *args) -> str:
+    """A chart drawn twice, for desktop and for a phone; CSS shows one."""
+    return (chart(*args).replace('<svg class="', '<svg class="wide ', 1)
+            + chart(*args, narrow=True).replace('<svg class="', '<svg class="narrow ', 1))
+
+
+def homes_bars(m: dict, narrow: bool = False) -> str:
+    """Homes covered per source, ranked. One series, so one color.
+
+    Narrow puts each name above its bar, so the bars keep their full length on a phone.
+    """
     rows = m["adapters"]
-    row_h, gap, label_w, val_w, plot_w = 30, 8, 190, 90, 520
+    row_h, gap, label_w, val_w, plot_w = (42, 6, 0, 88, 270) if narrow else (30, 8, 260, 90, 450)
     width = label_w + plot_w + val_w
     height = len(rows) * (row_h + gap)
     top = max(r["homes"] for r in rows) or 1
@@ -491,25 +500,28 @@ def homes_bars(m: dict) -> str:
     for i, r in enumerate(rows):
         y = i * (row_h + gap)
         bw = max(plot_w * r["homes"] / top, 2)
+        bar_y, bar_h = (y + 22, 16) if narrow else (y + 5, row_h - 10)
+        lx, ly, anchor = (0, y + 11, "start") if narrow else (label_w - 12, y + row_h / 2, "end")
         out.append(
             f'<g class="bar-row" data-adapter="{esc(r["key"])}" tabindex="0">'
             f'<title>{esc(r["name"])}: {r["homes"]:,} homes ({pct(100 * r["homes"] / m["national"], 2)}'
             f' of US housing)</title>'
             f'<rect class="hit" x="0" y="{y}" width="{width}" height="{row_h}"/>'
-            f'<text class="lbl" x="{label_w - 12}" y="{y + row_h / 2}" dy="0.35em" '
-            f'text-anchor="end">{esc(r["short"])}</text>'
-            f'<rect class="bar" x="{label_w}" y="{y + 5}" width="{bw:.1f}" '
-            f'height="{row_h - 10}" rx="4"/>'
-            f'<text class="val" x="{label_w + bw + 8:.1f}" y="{y + row_h / 2}" '
+            f'<text class="lbl" x="{lx}" y="{ly}" dy="0.35em" '
+            f'text-anchor="{anchor}">{esc(r["short"])}</text>'
+            f'<rect class="bar" x="{label_w}" y="{bar_y}" width="{bw:.1f}" '
+            f'height="{bar_h}" rx="4"/>'
+            f'<text class="val" x="{label_w + bw + 8:.1f}" y="{bar_y + bar_h / 2}" '
             f'dy="0.35em">{homes_text(r["homes"])}</text></g>')
     return (f'<svg class="bars" viewBox="0 0 {width} {height}" role="img" '
             f'aria-label="Homes covered by each source">{"".join(out)}</svg>')
 
 
-def timeline_chart(m: dict) -> str:
+def timeline_chart(m: dict, narrow: bool = False) -> str:
     """Cumulative homes with an observed-record source, by the date each landed."""
     pts = m["timeline"]
-    w, h, pad_l, pad_r, pad_t, pad_b = 1000, 260, 70, 150, 20, 36
+    w, h, pad_l, pad_r, pad_t, pad_b = (
+        (358, 240, 40, 20, 48, 36) if narrow else (1000, 260, 70, 150, 20, 36))
     d0 = dt.date.fromisoformat(pts[0]["date"]) - dt.timedelta(days=4)
     d1 = dt.date.fromisoformat(pts[-1]["date"]) + dt.timedelta(days=2)
     span = (d1 - d0).days or 1
@@ -551,12 +563,16 @@ def timeline_chart(m: dict) -> str:
             f'<g class="pt"><title>{esc(p["date"])}: +{esc(added)} — '
             f'{homes_text(p["homes"])} homes</title>'
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5"/>'
-            f'<text class="axis" x="{x:.1f}" y="{h - 12}" text-anchor="middle">'
-            f'{dt.date.fromisoformat(p["date"]):%b %-d}</text></g>')
+            # A date whose neighbor would print over it stays in the tooltip.
+            + ("" if i + 1 < len(pts) and X(pts[i + 1]["date"]) - x < 48 else
+               f'<text class="axis" x="{x:.1f}" y="{h - 12}" text-anchor="middle">'
+               f'{dt.date.fromisoformat(p["date"]):%b %-d}</text>') + '</g>')
     end = pts[-1]
-    label = (f'<text class="end" x="{xe + 10:.1f}" y="{Y(end["homes"]):.1f}" dy="0.35em">'
+    # Beside the last point where there's room; on a phone, above it.
+    ex, ey, anchor = (xe, Y(end["homes"]) - 34, "end") if narrow else (xe + 10, Y(end["homes"]), "start")
+    label = (f'<text class="end" x="{ex:.1f}" y="{ey:.1f}" dy="0.35em" text-anchor="{anchor}">'
              f'{homes_text(end["homes"])}</text>'
-             f'<text class="axis" x="{xe + 10:.1f}" y="{Y(end["homes"]) + 18:.1f}" dy="0.35em">'
+             f'<text class="axis" x="{ex:.1f}" y="{ey + 18:.1f}" dy="0.35em" text-anchor="{anchor}">'
              f'homes today</text>')
     return (f'<svg class="timeline" viewBox="0 0 {w} {h}" role="img" aria-label="Homes '
             f'with an observed-record source over time, reaching {homes_text(end["homes"])}">'
@@ -565,7 +581,7 @@ def timeline_chart(m: dict) -> str:
 
 
 def dumbbells(rows: list[dict], lo_key: str, hi_key: str, unit_note: str,
-              better_high: bool) -> str:
+              better_high: bool, narrow: bool = False) -> str:
     """Baseline → with-assessor, one row per measured jurisdiction."""
     row_h, plot_w, pad_r = 46, 320, 30
     # Sized to the longest label rather than fixed: a fixed 180 px cut "Chesterfield
@@ -573,6 +589,8 @@ def dumbbells(rows: list[dict], lo_key: str, hi_key: str, unit_note: str,
     # a measurement. About 7.4 px a character at the 14 px label size, plus the gap.
     longest = max((len(r["label"]) for r in rows), default=0)
     label_w = max(180, int(7.4 * longest) + 16)
+    if narrow:   # each name on its own line above its dots
+        row_h, label_w, plot_w, pad_r = 70, 18, 318, 22
     w = label_w + plot_w + pad_r
     h = len(rows) * row_h + 38
 
@@ -585,15 +603,16 @@ def dumbbells(rows: list[dict], lo_key: str, hi_key: str, unit_note: str,
                    f'y2="{h - 26}"/><text class="axis" x="{X(t):.1f}" y="{h - 8}" '
                    f'text-anchor="middle">{t}%</text>')
     for i, r in enumerate(rows):
-        y = i * row_h + row_h / 2 + 8
+        y = i * row_h + row_h / 2 + (18 if narrow else 8)
+        lx, ly, anchor = (0, y - 36, "start") if narrow else (label_w - 12, y, "end")
         a, b = r[lo_key], r[hi_key]
         if a is None or b is None:
             continue
         out.append(
             f'<g><title>{esc(r["label"])}: {a:.1f}% modeled → {b:.1f}% with the '
             f'assessor record ({esc(unit_note)})</title>'
-            f'<text class="lbl" x="{label_w - 12}" y="{y:.1f}" dy="0.35em" '
-            f'text-anchor="end">{esc(r["label"])}</text>'
+            f'<text class="lbl" x="{lx}" y="{ly:.1f}" dy="0.35em" '
+            f'text-anchor="{anchor}">{esc(r["label"])}</text>'
             f'<line class="link" x1="{X(a):.1f}" x2="{X(b):.1f}" y1="{y:.1f}" y2="{y:.1f}"/>'
             f'<circle class="base" cx="{X(a):.1f}" cy="{y:.1f}" r="6"/>'
             f'<circle class="obs" cx="{X(b):.1f}" cy="{y:.1f}" r="7"/>'
@@ -742,27 +761,17 @@ def measured_rows(m: dict) -> list[dict]:
 
 
 _STYLE = """
-.cov { --tier-0:#ebe6dc; --tier-1:#86b6ef; --tier-2:#3987e5; --tier-3:#184f95;
-  --series:#2a78d6; --series-soft:rgba(42,120,214,.14); --base:#a8a49a;
-  --grid:#e8e3da; --ink:#22262e; --ink-2:#6b6960; --surface:#fffdf9; }
+.cov { --tier-0:#cfdcc6; --tier-1:#8ab8d3; --tier-2:#3f7fae; --tier-3:#1d3461;
+  --series:#2a6b9c; --series-soft:rgba(42,107,156,.16); --base:#94988c;
+  --grid:#b9c7b1; --ink:#1a2440; --ink-2:#525d6e; --surface:#fffdf9; }
 @media (prefers-color-scheme: dark) {
-  .cov { --tier-0:#232c3b; --tier-1:#2a78d6; --tier-2:#6da7ec; --tier-3:#cde2fb;
-    --series:#3987e5; --series-soft:rgba(57,135,229,.18); --base:#6f6c64;
-    --grid:#29313f; --ink:#e8e6e0; --ink-2:#9b988e; --surface:#18202e; }
+  .cov { --tier-0:#2b3b63; --tier-1:#3f7fae; --tier-2:#8ab8d3; --tier-3:#f8d48a;
+    --series:#5ea3cf; --series-soft:rgba(94,163,207,.2); --base:#7d88a3;
+    --grid:#35456f; --ink:#e9ecf5; --ink-2:#a9b4cc; --surface:#111a35; }
 }
-.cov main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.cov .lede { font-size: 1.1rem; color: var(--ink-2); max-width: 46rem; margin-bottom: 1.5rem; }
-.cov .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
-  gap: .75rem; margin: 1.25rem 0 1rem; }
-.cov .tile { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: .9rem 1rem; }
-.cov .tile .num { font-size: 1.9rem; font-weight: 700; color: var(--ink); line-height: 1.1;
-  font-variant-numeric: tabular-nums; }
-.cov .tile .cap { color: var(--ink-2); font-size: .85rem; margin-top: .25rem; }
-.cov .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 1.1rem 1.1rem 1rem; margin: 1.25rem 0; }
-.cov .card h2 { font-size: 1.25rem; margin-bottom: .25rem; }
-.cov .card .sub { color: var(--ink-2); font-size: .9rem; margin-bottom: .9rem; }
+.cov .card { background: none; border: 0; padding: 0; margin: 4rem 0 0; }
+.cov .card h2 { margin-bottom: .5rem; }
+.cov .card .sub { max-width: 68ch; margin-bottom: 1.1rem; }
 .cov svg text { fill: var(--ink); font-size: 14px; font-family: inherit; }
 .cov svg .axis { fill: var(--ink-2); font-size: 12px; }
 .cov svg .grid { stroke: var(--grid); stroke-width: 1; }
@@ -779,10 +788,10 @@ _STYLE = """
 .cov .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .85rem;
   color: var(--ink-2); margin-top: .6rem; }
 .cov .legend span::before { content: ""; display: inline-block; width: .85rem; height: .85rem;
-  border-radius: 3px; margin-right: .4rem; vertical-align: -2px; background: var(--sw); }
+  border: 1px solid var(--ink); margin-right: .4rem; vertical-align: -2px; background: var(--sw); }
 .cov .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--border); border-radius: 8px; padding: .55rem .7rem; font-size: .85rem;
-  box-shadow: 0 6px 18px rgba(0,0,0,.18); width: max-content;
+  border: 2px solid var(--line); padding: .55rem .7rem; font-size: .85rem;
+  width: max-content;
   max-width: min(17rem, calc(100% - 16px)); line-height: 1.4; display: none; z-index: 5; }
 .cov .tip .t { display: block; font-weight: 700; font-size: .95rem; margin-bottom: .2rem; }
 .cov .tip .l { display: block; color: var(--ink-2); }
@@ -807,7 +816,10 @@ _STYLE = """
 .cov .key i { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%;
   margin-right: .35rem; vertical-align: -1px; background: var(--k); }
 .cov .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-@media (max-width: 760px) { .cov .two { grid-template-columns: 1fr; } }
+.cov svg.narrow { display: none; }
+@media (max-width: 760px) { .cov .two { grid-template-columns: minmax(0, 1fr); } }
+/* Shrunk to a phone the wide charts' labels are unreadable, so phones get their own drawing. */
+@media (max-width: 600px) { .cov svg.wide { display: none; } .cov svg.narrow { display: block; max-width: 30rem; } }
 .cov .matrix td, .cov .matrix th { text-align: center; }
 .cov .matrix th[scope=row], .cov .verify th[scope=row] { text-align: left; font-weight: 600; }
 .cov .matrix .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%;
@@ -822,7 +834,7 @@ _STYLE = """
 .cov .meter span { display: block; height: 100%; background: var(--series); border-radius: 3px; }
 .cov .bars .bar-row.dim .bar { opacity: .35; }
 .cov .data-table tbody th { text-transform: none; letter-spacing: normal; background: none;
-  color: var(--ink); font-size: .95rem; }
+  color: var(--ink); font-size: .95rem; border-bottom: 1px solid var(--border); }
 .cov #covmap .dot { display: none; stroke: var(--surface); stroke-width: 1.2; }
 .cov details { border-top: 1px solid var(--border); padding: .45rem 0; }
 .cov details summary { cursor: pointer; font-weight: 600; }
@@ -980,9 +992,12 @@ function tipPosition(px, py, w, h, b, touch) {
 })();
 """
 
-NAV = [("index.html", "Overview"), ("methodology.html", "Methodology"),
-       ("examples.html", "Examples"), ("label.html", "Label"),
-       ("coverage.html", "Coverage"), ("setup.html", "Setup"),
+NAV = [("label.html", "Score a home"),
+       ("methodology.html", "How it works"),
+       ("examples.html", "Examples"),
+       ("accuracy.html", "Accuracy"),
+       ("coverage.html", "Coverage"),
+       ("setup.html", "Setup"),
        ("reference.html", "Reference"),
        ("https://github.com/compbiolover/housing-nutrition-label", "GitHub")]
 
@@ -1000,10 +1015,10 @@ def render(m: dict) -> str:
         f'<span style="--sw:var(--tier-{t})">{esc(TIER_LABELS[t])} '
         f'({homes_text(tier_counts[t])} homes)</span>' for t in (3, 2, 1) if tier_counts[t])
     legend += '<span style="--sw:var(--tier-0)">Modeled only</span>'
-    yb = dumbbells(measured, "yb10_base", "yb10_adapter",
+    yb = both(dumbbells, measured, "yb10_base", "yb10_adapter",
                    "year built within ±10 years of the assessor's", True)
     grade_rows = [r for r in measured if r.get("grade_base") is not None]
-    gr = dumbbells(grade_rows, "grade_base", "grade_adapter",
+    gr = both(dumbbells, grade_rows, "grade_base", "grade_adapter",
                    "building grade differs from the true attributes' grade", False)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1013,33 +1028,29 @@ def render(m: dict) -> str:
 <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-<meta name="theme-color" content="#13233d">
+<meta name="theme-color" content="#1d3461">
 <link rel="stylesheet" href="style.css">
 <style>{_STYLE}
 {county_css(m)}
 </style>
-</head><body class="cov">
+</head><body class="cov sky-sage">
 <!-- GENERATED by scripts/build_coverage.py — do not edit by hand. -->
 <a href="#main" class="skip-link">Skip to content</a>
-<nav>
-  <a href="index.html" class="logo">Housing<span>Label</span>.dev</a>
-  <button class="hamburger" aria-label="Menu">&#9776;</button>
+<nav aria-label="Main">
+  <a href="index.html" class="logo">HousingLabel.dev</a>
+  <button class="hamburger" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   <ul>{nav}</ul>
 </nav>
 <main id="main">
-<h1>Where the label reads the assessor's record</h1>
+<header class="sky masthead"><h1>Where the label reads the assessor&rsquo;s record</h1></header>
+<div class="report">
 <p class="lede">Everywhere, the label <em>models</em> a building from national data: a
 structure inventory and the census tract's year-built distribution. Where a county or
 state publishes its assessment roll, the label reads what the assessor
 <em>observed</em> instead &mdash; the actual year built, floor area and, in some places,
-stories, walls, foundation and condition. This page shows where that is true today.</p>
-
-<div class="tiles">
-  <div class="tile"><div class="num">{millions(m['total'])}</div><div class="cap">homes with an observed record source</div></div>
-  <div class="tile"><div class="num">{m['share_pct']:.1f}%</div><div class="cap">of all US housing units</div></div>
-  <div class="tile"><div class="num">{len(m['adapters'])}</div><div class="cap">assessor sources, queried live</div></div>
-  <div class="tile"><div class="num">{m['counties']:,}</div><div class="cap">counties, in {m['states']} states and DC</div></div>
-</div>
+stories, walls, foundation and condition. Today that covers
+<strong>{homes_text(m['total'])} homes</strong>, {m['share_pct']:.1f}% of all US housing units, from {len(m['adapters'])} sources
+queried live in {m['counties']:,} counties across {m['states']} states and DC.</p>
 
 <div class="card">
   <h2>Share of US homes</h2>
@@ -1050,7 +1061,7 @@ stories, walls, foundation and condition. This page shows where that is true tod
 
 <div class="card map-wrap">
   <h2>Counties with an observed record source</h2>
-  <p class="sub">Darker means more of the building comes from the record. Hover or tap a county for what its assessor supplies; hover a source in the chart below to find its counties.</p>
+  <p class="sub">The key shows how much of the building comes from the record. Hover or tap a county for what its assessor supplies; hover a source in the chart below to find its counties.</p>
   <div id="covmap" role="img" aria-label="Map of US counties shaded by how much of the building record the assessor supplies; the same detail is listed under Counties covered"><noscript><p>The interactive map needs JavaScript; the tables below carry the same information.</p></noscript></div>
   <div class="tip" id="covtip" role="tooltip"></div>
   <div class="legend">{legend}</div>
@@ -1060,13 +1071,13 @@ stories, walls, foundation and condition. This page shows where that is true tod
 <div class="card">
   <h2>Homes covered, by source</h2>
   <p class="sub">ACS housing units in each source's counties.</p>
-  {homes_bars(m)}
+  {both(homes_bars, m)}
 </div>
 
 <div class="card">
   <h2>How coverage has grown</h2>
   <p class="sub">Homes reachable by an assessor source, by the date each one landed in the label.</p>
-  {timeline_chart(m)}
+  {both(timeline_chart, m)}
 </div>
 
 <div class="card">
@@ -1110,7 +1121,15 @@ stories, walls, foundation and condition. This page shows where that is true tod
 
 <p class="fine">{esc(DISCLAIMER)}</p>
 <p class="fine">Generated from the adapter registry; newest source added {newest}. Regenerate with <code>python scripts/build_coverage.py --write</code>. County boundaries: US Census Bureau cartographic boundary files via us-atlas.</p>
+</div>
 </main>
+<footer>
+  <p>Housing Nutrition Label&trade; &middot;
+  <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/LICENSE">PolyForm Shield 1.0.0</a> &middot;
+  <a href="https://github.com/compbiolover/housing-nutrition-label">GitHub</a>
+  <span class="tm-notice">Housing Nutrition Label&trade; and HousingLabel.dev are trademarks of Andrew Willems &middot;
+  <a href="https://github.com/compbiolover/housing-nutrition-label/blob/main/TRADEMARKS.md">trademark policy</a></span></p>
+</footer>
 <script type="application/json" id="coverage-data">{tooltip_data(m)}</script>
 <script>{_SCRIPT}</script>
 <script src="nav.js"></script>

@@ -1632,6 +1632,7 @@ window.LabelForm = (function () {
           state.detected = data; state.building = data.building || null;
           state.detectedCtx = built.ctx;
           state.scored = { query: built.query, edits: edits };
+          announce(data);
           // Refine edits change the parcel both sweeps run on. The timeline is
           // hit hardest: its aging series keys off the build year, so a corrected
           // year_built invalidates every point, not just the level.
@@ -1641,12 +1642,13 @@ window.LabelForm = (function () {
           // this turns out to be a multi-unit building.
           if (availableModes().indexOf(state.mode) < 0) state.mode = availableModes()[0];
           persistLocation(); setFormBusy(false); render(); applyBuilding(state.building);
-          // The payload uses "—" when there's no composite to grade; only a real
-          // letter grade belongs in the confirmation line.
-          var grade = String(data.composite_national_grade || "");
-          var hasGrade = grade.length === 1 && "ABCDF".indexOf(grade) >= 0;
+          // The two headline grades, not the average that hides them. The payload uses
+          // "—" when there's nothing to grade; only a real letter belongs here.
+          var grades = [["building", data.construction_national_grade], ["site", data.location_national_grade]]
+            .filter(function (x) { return /^[ABCDF]$/.test(x[1] || ""); })
+            .map(function (x) { return x[0] + " " + x[1]; }).join(", ");
           mainStatus.done(rescore ? "Label updated" : "Label ready",
-            "Scored " + scoredAt(data) + (hasGrade ? " — overall grade " + grade + "." : "."));
+            "Scored " + scoredAt(data) + (grades ? ": " + grades + "." : "."));
           handoff();
         })
         .catch(fail(seq));
@@ -1710,7 +1712,10 @@ window.LabelForm = (function () {
     }
     // Everything scored for the last location. One list, used by both ways of
     // leaving it: a cache missed here shows one home's data under another's address.
+    // Pages can follow the label (label.html's street does): the /label response, or null.
+    function announce(data) { root.dispatchEvent(new CustomEvent("labelscored", { bubbles: true, detail: data })); }
     function clearScored() {
+      announce(null);
       state.presets = null; state.presetsSlow = null; state.detected = null; state.building = null;
       state.detectedCtx = null; state.density = null; state.densityBuilds = {};
       state.timeline = null; state.scored = null;
