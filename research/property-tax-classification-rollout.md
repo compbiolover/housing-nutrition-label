@@ -186,7 +186,7 @@ the failure this design exists to prevent. A loud failure in a pure function is 
 CI catches it; a silent precedence rule is not auditable.
 
 Emit `classification_multiplier_applied` (default 1.0) next to `assess_ratio_applied`, add
-it to `ADDED_COLUMNS` and the docstring column list, and surface it in the payload. The
+it to the docstring column list, and surface it in the payload. The
 correction must be *visible* in the row or nobody can audit it in a batch CSV or on a label.
 
 ### 0.6 Tenure input

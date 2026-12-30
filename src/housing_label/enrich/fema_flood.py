@@ -42,11 +42,9 @@ log = logging.getLogger(__name__)
 # ── Config ────────────────────────────────────────────────────────────────────
 FEMA_URL    = ("https://hazards.fema.gov/arcgis/rest/services"
                "/public/NFHL/MapServer/28/query")
-SLEEP_SEC   = 0.25    # polite delay between requests (~4 req/s)
 TIMEOUT     = 20      # seconds per HTTP call
 MAX_RETRIES = 3
 BACKOFF     = 2       # exponential back-off multiplier
-CHECKPOINT  = 50      # save every N rows
 
 class FloodDataUnavailable(RuntimeError):
     """FEMA did not answer. NOT the same as "no flood polygon at this point".

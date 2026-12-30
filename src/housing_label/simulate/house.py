@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""simulate_house.py — Housing Nutrition Label: Disaster Resilience Simulator
+"""housing-simulate — Housing Nutrition Label: Disaster Resilience Simulator
 
 Defines a hypothetical house and shows where it scores on the disaster
 resilience dimension against national (absolute) thresholds.
 
 Usage examples
 --------------
-  python simulate_house.py \\
+  housing-simulate \\
       --flood-zone X --lat 35.15 --lon -89.85 \\
       --year-built 2026 --construction icf --foundation slab \\
       --condition excellent --value 350000 \\
       --solar --backup-generator --passive-house
 
-  python simulate_house.py --preset icf-passive --lat 35.15 --lon -89.85
-  python simulate_house.py --preset worst-case  --lat 35.15 --lon -89.85
+  housing-simulate --preset icf-passive --lat 35.15 --lon -89.85
+  housing-simulate --preset worst-case  --lat 35.15 --lon -89.85
 
 Methodology is score/resilience.py — the shared EAL/BRM/score primitives are
 imported from there (not re-implemented), so the live simulator and the batch
@@ -912,7 +912,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Presets: baseline | premium | icf-passive | worst-case | fortified-gold\n"
                "         duplex | quadplex | icf-quadplex\n"
-               "Example: python simulate_house.py --preset icf-passive --lat 35.15 --lon -89.85",
+               "Example: housing-simulate --preset icf-passive --lat 35.15 --lon -89.85",
     )
     p.add_argument("--preset", choices=list(PRESETS.keys()), default=None,
                    help="Load a named preset profile (all fields can still be overridden).")

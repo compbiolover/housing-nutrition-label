@@ -847,10 +847,6 @@ def haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float
     return 2 * config.EARTH_RADIUS_MI * math.asin(math.sqrt(a))
 
 
-# Alias for the shorter name referenced in the package layout docs.
-haversine = haversine_miles
-
-
 def webmercator_to_wgs84(x: float, y: float) -> tuple[float, float]:
     """Convert Web Mercator (EPSG:3857) x,y to WGS84 (lon, lat) degrees."""
     R = 20037508.342789244

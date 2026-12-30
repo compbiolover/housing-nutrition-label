@@ -73,11 +73,9 @@ PLACES_URL   = "https://chronicdata.cdc.gov/resource/cwsq-ngmh.json"
 GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 
 # ── Request settings ──────────────────────────────────────────────────────────
-SLEEP_SEC   = 0.2    # polite delay between geocoder calls (~5 req/s)
 TIMEOUT     = 25     # seconds per HTTP call
 MAX_RETRIES = 3
 BACKOFF     = 2      # exponential back-off multiplier
-CHECKPOINT  = 50     # save every N geocoded rows
 
 # ── CDC PLACES measures → output column names ─────────────────────────────────
 MEASURE_MAP = {
@@ -89,18 +87,6 @@ MEASURE_MAP = {
     "BPHIGH":   "high_bp_pct",
     "CHD":      "chd_pct",
 }
-
-HEALTH_COLS = [
-    "census_tract",
-    "physical_inactivity_pct",
-    "obesity_pct",
-    "diabetes_pct",
-    "mental_distress_pct",
-    "asthma_pct",
-    "high_bp_pct",
-    "chd_pct",
-    "health_index",
-]
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

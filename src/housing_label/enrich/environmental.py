@@ -104,7 +104,6 @@ EF_GAS_KG_PER_THERM  = 5.3     # EPA GHG Emission Factors Hub (2025; natural-gas
 EGRID_VINTAGE        = "eGRID2023 Rev 2 SRTV"
 
 # ── Embodied carbon ───────────────────────────────────────────────────────────
-RSP_YEARS = 60.0   # EN 15978 / RICS reference study period (legacy constant)
 SQFT_TO_M2 = 0.092903
 
 # ── Service life by wall/structure type (years) ───────────────────────────────

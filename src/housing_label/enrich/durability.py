@@ -95,8 +95,6 @@ from housing_label.utils import isna
 # pipeline stays reproducible. Bump this when refreshing the dataset's vintage.
 REFERENCE_YEAR = 2026
 
-REQUIRED_COLS = ["YRBLT"]   # minimum needed; EFFYR/GRADE/COND/CDU/EXTWALL optional
-
 # ── Component basket: (label, service_life_years, weight) ─────────────────────
 # Service lives: InterNACHI Standard Estimated Life Expectancy Chart; NAHB/Bank of
 # America "Study of Life Expectancy of Home Components" (2007); Fannie Mae /
