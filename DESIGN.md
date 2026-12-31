@@ -247,7 +247,7 @@ Ink header, 2px outline, hairline rows.
 Coverage charts use one blue series against gray and a sequential tier scale, defined in `scripts/build_coverage.py`. House paint is not used for data. Each chart is drawn twice; phones get their own drawing with labels above the marks.
 
 ### The label card
-A nutrition-facts panel: paper, one 2px frame, rules of different weights, and color mainly from the grades. Its styles are in `docs/label-core.css`.
+A nutrition-facts panel: paper, one 2px frame, rules of different weights, and color mainly from the grades. Each headline grade is the heading of its own scores: closed, it names the lowest and highest; opened, each score is one line. The building starts open. Cost, the key, and the disclaimer fold under a line that states their point. A row carries a note only for weak data or a county or national fallback. Everything but the rows prints open. Its styles are in `docs/label-core.css`.
 
 ## Do's and Don'ts
 

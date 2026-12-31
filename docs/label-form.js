@@ -1001,12 +1001,14 @@ window.LabelForm = (function () {
       } else if (ae && ae !== document.body) {
         refocus = null;                 // the reader has moved on
       }
-      // Rows the reader opened stay open, or every update closes what they were reading.
-      var open = Array.prototype.map.call(app.querySelectorAll(".dim-row[open]"),
-        function (r) { return r.getAttribute("data-dim"); });
+      // Folds stay as the reader left them, or every update closes what they were reading.
+      var folds = {};
+      Array.prototype.forEach.call(app.querySelectorAll("[data-open]"), function (r) {
+        var k = r.getAttribute("data-open"); folds[k] = folds[k] || r.open;
+      });
       app.innerHTML = html;
-      Array.prototype.forEach.call(app.querySelectorAll(".dim-row"), function (r) {
-        if (open.indexOf(r.getAttribute("data-dim")) >= 0) r.open = true;
+      Array.prototype.forEach.call(app.querySelectorAll("[data-open]"), function (r) {
+        var k = r.getAttribute("data-open"); if (k in folds) r.open = folds[k];
       });
       var t = refocus && app.querySelector(refocus);
       if (t) { t.focus({ preventScroll: true }); refocus = null; }

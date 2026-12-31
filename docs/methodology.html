@@ -26,6 +26,7 @@
     details.tech[open] > summary { margin-bottom: 0.5rem; }
     details.tech h4 { margin: 1.1rem 0 0.35rem; font-size: 1.05rem; }
     details.tech p { margin-bottom: 0.7rem; }
+    .quality { margin: 0.6rem 0 0; font-size: 0.95rem; color: var(--muted); }
     section { padding-top: 2.5rem; padding-bottom: 1rem; }
     .dim-group { margin: 3rem 0 1rem; }
     .dim-group:first-child { margin-top: 0; }
@@ -126,6 +127,7 @@
     <h4>Score Mapping</h4>
     <div class="formula">Score 100 at EUI &le; 15 (passive house), 80 at 25, 60 at 40, 40 at 55, 20 at 70, 0 at &ge; 90</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Base EUI from NREL ResStock 2024 building-type×zone×vintage medians × ResStock-derived foundation/HVAC (and size/wall) within-cell factors — no metered data. When the building details are typical values for the area rather than a record of this home, the label holds data quality at Moderate: checked against assessor records in two places, the letter grade differed between about a third and about half the time. Entering the home&rsquo;s real details resolves it. <a href="accuracy.html">See the measurements</a>.</p>
   </div>
   <div class="method-section" id="durability">
     <div class="chip" style="background:var(--p-durability)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#durability"/></svg></div>
@@ -148,6 +150,7 @@
     <h4>Multi-Unit Buildings</h4>
     <p>For a <strong>multi-unit building</strong> (detected by the National Structure Inventory, or entered with its material), the structural shell is a <strong>shared, building-level</strong> element rather than one house's wood frame. A reinforced-concrete or steel mid-rise frame, or a load-bearing masonry shell, is a fundamentally longer-lived building element, so the representative unit's shell decays more slowly: its service life is lengthened to 110&ndash;120&nbsp;yr (concrete/steel 120, masonry 110) from the 100&nbsp;yr wood-frame baseline. Only the shared shell changes; the shorter-cycle unit-level systems (roof covering, interior finishes, in-unit HVAC and water heater) keep their per-unit schedules, and a wood-framed multi-family keeps the baseline. <span class="source-tag">ISO 15686 / CIRIA design service lives</span> <span class="source-tag">InterNACHI / Fannie Mae structural schedules</span></p>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Component-lifespan model from CAMA building attributes + assessor condition. When the building details are typical values for the area rather than a record of this home, the label holds data quality at Moderate: checked against assessor records in two places, the letter grade differed between about a third and about half the time. Entering the home&rsquo;s real details resolves it. <a href="accuracy.html">See the measurements</a>.</p>
   </div>
   <div class="method-section" id="environmental">
     <div class="chip" style="background:var(--p-environmental)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#environmental"/></svg></div>
@@ -167,6 +170,7 @@
     <p><strong>Multi-unit buildings:</strong> a unit in a stacked or attached multi-unit building (detected from the National Structure Inventory, or from a unit count you enter) carries <strong>no private-yard irrigation</strong> (any shared landscaping is common area, not the unit's own load), so its water footprint is indoor-only, which is why an apartment or condo unit scores greener on water than a detached home of the same size.</p>
     <p>Homes with no living area (vacant / non-residential) are left <em>unscored</em>.</p>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Operational leg strong (consumed kWh × eGRID2023 Rev 2 average, with solar/efficiency-avoided kWh credited at the NREL Cambium 2023 LRMER marginal rate — CONUS only, average elsewhere); embodied-carbon leg is bottom-up from industry-average EPD factors × the home's real footprint (USA Structures) where available — modeled, not metered; water leg uses a national embedded-energy constant.</p>
   </div>
   <h2 class="dim-group">Site &amp; environment <span>(where the home sits)</span></h2>
   <p class="plain"><strong>Disaster Resilience appears on both grades.</strong> Expected annual loss is the site's hazard multiplied by how the building responds to it, so it is split rather than assigned: the <em>site leg</em> (the hazard a neutral building would face here) counts toward this grade, and the <em>building leg</em> (the same construction, scored at a typical US site) counts toward the building grade. The row itself still reports the real expected loss for this house at this address.</p>
@@ -212,6 +216,7 @@
     <h4>Score Mapping</h4>
     <p>Total EAL rate maps to 0&ndash;100 via log-linear interpolation: score 100 at EAL &le; 0.001%, score 80 at 0.02%, score 60 at 0.1%, score 40 at 0.3%, score 20 at 1%, score 0 at &ge; 2%.</p>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Parcel-level flood zone + seismic; wildfire resolves at county level here; every construction and above-code feature credit is calibrated to published FEMA, IBHS, NFPA, NIST or PEER-CEA data, and features with no measured effect on these four perils carry no credit rather than an estimated one.</p>
   </div>
   <div class="method-section" id="infrastructure">
     <div class="chip" style="background:var(--p-infrastructure)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#infrastructure"/></svg></div>
@@ -263,6 +268,7 @@
     <p><strong>What is not classification.</strong> Assessment caps and homestead exemptions &mdash; Florida's Save Our Homes, Texas's homestead cap, California's Proposition 13 &mdash; also open a large gap between owner-occupied and rental property, but they are keyed to ownership tenure rather than to a property class, and the ACS rate already embeds them for owner-occupied homes. The rental difference there is value-dependent rather than a fixed ratio, so encoding it as a class multiplier would over-correct. Those states are recorded as researched with no correction, which is deliberately distinct from not yet researched.</p>
     <p><strong>Coverage:</strong> 49 of 51 scorable jurisdictions (50 states + DC), 99.4% of the US population &mdash; all nine Census divisions have been worked through, and the two jurisdictions left out, the District of Columbia and Hawaii, are deferred rather than unexamined. Eight carry a correction: Alabama and West Virginia at 2.0&times;, New York City at 1.81&times;, Tennessee at 1.6&times;, Mississippi and South Carolina at 1.5&times;, Minnesota at 1.25&times; and North Dakota at 1.11&times;. Minnesota and North Dakota both reclassify at four units but count differently &mdash; Minnesota counts units held for rent, North Dakota counts units the structure accommodates &mdash; so an owner-occupied fourplex is commercial in one and residential in the other. Most classify by <em>tenure</em> rather than unit count, so in those states even a rented single-family home is taxed as commercial. West Virginia splits by tax <em>rate</em> rather than assessment ratio &mdash; the same economic effect by a different mechanism. New York is different again: the rule is set by the city rather than the state, applies only above 11 dwelling units, and its size comes from the city's own published effective-tax-rate study rather than from the statute &mdash; reading the statute alone gives 4.70&times;, which would over-correct by a factor of 2.6, because assessors value large rentals well below sales-based market value. The other forty-one are recorded as researched-with-no-correction, which is deliberately distinct from not yet researched &mdash; and two of those, Rhode Island and Connecticut, do classify rental housing, but per municipality in states whose counties are not governmental units, so the rule cannot be applied at the county granularity this model uses. Louisiana and Ohio are the instructive cases: both have a real two-class split, but it keys on <em>use</em> rather than tenure, so an apartment building sits in the same class as a detached house and no correction applies. Michigan is a third kind again &mdash; its owner-occupied exemption is large (18 mills) but falls entirely on the school levy this dimension already excludes from both sides. Four Mountain states are a fourth: Utah's 45% residential exemption, Montana's homestead rate and Colorado's residential rate all read as owner-occupied preferences in a secondary source, but each keys on how the home is <em>occupied</em> rather than on who owns it, and long-term rentals share the preferential treatment. The two deferrals are deliberate and differ in kind. The District of Columbia restructured its classes for tax year 2025 and sources conflict on where a multifamily rental lands, so the multiplier is genuinely ambiguous. Hawaii is the opposite problem: its four counties are the taxing units and their classes really do split an owner's principal residence from rented housing, but the implied corrections run from 1.97&times; to 3.56&times; &mdash; two of the four above the ceiling this table applies as a research-error tripwire, and Honolulu's is a value-tiered bracket above $1,000,000 rather than a fixed class ratio. Rental housing in those two jurisdictions is therefore still scored as though taxed like an owner-occupied home, which for Hawaii is known to understate it. Puerto Rico and the four smaller territories are out of scope entirely: they carry no Census of Governments data, so this dimension cannot score them at all.</p>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Density cost model calibrated to county spending; documented ±30% on absolute dollars.</p>
   </div>
   <div class="method-section" id="air-quality">
     <div class="chip" style="background:var(--p-air-quality)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#air-quality"/></svg></div>
@@ -279,6 +285,7 @@
     <p>PM2.5 and ozone are read at the tract (~84,000 US tracts), falling back to the county where a tract isn&rsquo;t modeled. Because the breakpoints are anchored to national tract quantiles, the score reads directly as a national percentile (cleaner than N% of US tracts), comparable across locations. Data is bundled and versioned (CDC Tracking PM2.5/ozone 2021, tract-level; EPA radon zones), so the live scoring path needs no API key.</p>
     <div class="insight"><strong>Caveat:</strong> PM2.5 and ozone resolve at the census tract (a real neighborhood value, but a modeled estimate, not a per-home measurement), while radon is a coarse county-level three-zone predictor of <em>potential</em>. An actual home test is the only way to know a specific building&rsquo;s radon level.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Tract-level ambient PM2.5 + ozone (CDC Tracking downscaler model) and county EPA radon zone, scored as a national percentile (bundled, keyless).</p>
   </div>
   <div class="method-section" id="noise">
     <div class="chip" style="background:var(--p-noise)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#noise"/></svg></div>
@@ -289,6 +296,7 @@
     <p>Uses the <strong>US DOT Bureau of Transportation Statistics National Transportation Noise Map</strong> (via the census-tract National Transportation Noise Exposure Map, Seto &amp; Huang 2023), which models combined aviation + road + rail noise nationwide. For each <strong>census tract</strong> it gives the population exposed in dB bands (45&ndash;50, 50&ndash;60, 60&ndash;70, 70&ndash;80, 80&ndash;90, 90+&nbsp;LAeq). The metric is the <strong>share of residents exposed to &ge;&nbsp;60&nbsp;dB</strong>, roughly the loudness of a busy restaurant, the level at which sustained transportation noise becomes a recognized nuisance and sleep/health concern. That share is mapped to a 0&ndash;100 score against the <strong>national distribution of US tracts</strong> (more exposure &rarr; lower score), so it reads directly as a national percentile of quiet, with a tract &rarr; county-mean fallback.</p>
     <div class="insight"><strong>Caveat:</strong> this is <em>transportation</em> noise only (planes, highways, trains) at census-tract resolution, so it doesn&rsquo;t capture very local sources (a neighbor&rsquo;s AC unit, nightlife, construction) or indoor attenuation from the building itself.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Tract-level transportation-noise exposure (US DOT BTS National Transportation Noise Map — aviation + road + rail), scored as a national percentile (bundled, keyless).</p>
   </div>
   <div class="method-section" id="walkability">
     <div class="chip" style="background:var(--p-walkability)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#walkability"/></svg></div>
@@ -301,6 +309,7 @@
     <p>Because the NWI is a national index (0 = car-dependent, 100 = highly walkable), the national grade is directly comparable across cities, and no per-address API call is made, because the value is a bundled, storable lookup. This replaces the Walk Score API, whose Terms of Use prohibit storing scores and whose free tier caps at ~5,000 calls/day.</p>
     <div class="insight"><strong>Context:</strong> much of the country is car-dependent suburban and exurban development, so most addresses score low on the national absolute scale. The genuinely walkable pockets are older street-grid neighborhoods near a downtown or town center. A finer in-house OpenStreetMap amenity-access score is a documented future upgrade.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> EPA National Walkability Index (block-group, aggregated to tract; national, public-domain).</p>
   </div>
   <div class="method-section" id="climate">
     <div class="chip" style="background:var(--p-climate)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#climate"/></svg></div>
@@ -312,6 +321,7 @@
     <div class="insight"><strong>Caveat:</strong> the ~6&nbsp;km grid is sampled at a tract's <em>internal point</em>: a real sub-county value, but <em>not parcel-resolution precision</em>. Values are a multi-model ensemble mean; a tract resolves at tract level, falling back to its parent county then the national average where the grid has no data (e.g. outside the contiguous US).</div>
     <div class="insight"><strong>Sub-county detail:</strong> because these tract values come from sampling the ~6&nbsp;km grid, tracts within a large, diverse county genuinely differ (San&nbsp;Bernardino spans coast to desert), unlike layers that broadcast a single county value onto every tract.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> CMIP6-LOCA2 tract-level projection; scenario band SSP2-4.5 → SSP5-8.5 (mid-century).</p>
   </div>
   <div class="method-section" id="solar">
     <div class="chip" style="background:var(--p-solar)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#solar"/></svg></div>
@@ -323,6 +333,7 @@
     <p>The drill-down scales that yield to a representative <strong>6 kW</strong> residential array: <em>annual production</em> = yield &times; 6&nbsp;kW; <em>bill savings</em> = production &times; the location&rsquo;s residential electricity rate (EIA); and <em>CO&#8322; avoided</em> = production &times; the grid&rsquo;s <strong>marginal</strong> emission rate (NREL Cambium 2023 LRMER, since rooftop solar displaces the generation that actually ramps down; eGRID average where the marginal rate is unavailable). This reuses the same rate and grid factors as the Energy and Environmental dimensions.</p>
     <div class="insight"><strong>Caveat:</strong> this is the <em>location&rsquo;s</em> resource at optimal orientation, a whole-roof best case. A specific roof&rsquo;s real output depends on its pitch, azimuth, and especially shading, which this doesn&rsquo;t model; treat it as "how good is the sun here," not a quote for a particular house.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> County rooftop specific yield modeled by PVGIS on the NSRDB satellite record, scored as a national percentile (bundled, keyless).</p>
   </div>
   <div class="method-section" id="water">
     <div class="chip" style="background:var(--p-water)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#water"/></svg></div>
@@ -333,6 +344,7 @@
     <p>Uses the EPA <strong>Safe Drinking Water Information System (SDWIS)</strong> federal-reporting data. For each <strong>county</strong> it looks at every active <strong>community water system</strong> (the systems that serve year-round residents) and the share of the county&rsquo;s served population on a system that had a <strong>health-based violation</strong> whose non-compliance period began within the trailing <strong>5-year</strong> window. A health-based violation is a contaminant exceedance (lead, nitrate, arsenic, disinfection by-products, coliform&hellip;) or treatment-technique failure that can affect health, as opposed to a paperwork/monitoring lapse. That exposure share is mapped to a 0&ndash;100 score against the <strong>population-weighted national distribution</strong> (less exposure &rarr; higher score), so it reads directly as a national percentile of drinking-water safety.</p>
     <div class="insight"><strong>Caveat:</strong> this is <em>reported compliance</em> for community water systems at county resolution: it reflects whether systems met federal standards, not a direct test of your tap. It doesn&rsquo;t cover private wells (which aren&rsquo;t regulated under SDWA), in-home plumbing (e.g. a home&rsquo;s own lead service line), or contaminants without a federal limit.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> County share of community-water-system population with a recent health-based drinking-water violation (EPA SDWIS), scored as a national percentile (bundled, keyless).</p>
   </div>
   <h2 class="dim-group">Neighborhood context <span>(shown in full, not folded into either grade)</span></h2>
   <div class="method-section" id="health">
@@ -346,6 +358,7 @@
     <p><strong>Not available in Kentucky or Pennsylvania.</strong> CDC PLACES publishes none of these seven measures for either state &mdash; both appear only in the 2022 vintage and only for five unrelated prevention measures, and are absent from the 2023 release entirely. Puerto Rico has never been covered. In those places Health Impact is <em>left unscored</em> and the composite is the mean of the remaining dimensions, rather than filled with the national average &mdash; which would present an unmeasured neighborhood as an average one. Scoring those states on the five measures they do have would make the index mean something different there than everywhere else, defeating the national comparability above.</p>
     <div class="insight"><strong>Why it matters:</strong> within a single county, obesity can range from under 30% to nearly 60%, and diabetes from under 10% to over 30%, between the healthiest and least healthy neighborhoods, a 2&times; to 5&times; gap over a few miles.</div>
     </details>
+    <p class="quality"><strong>Data quality:</strong> CDC PLACES model-based tract estimates, scored as a national percentile (bundled, keyless).</p>
   </div>
   <div class="method-section" id="socioeconomic">
     <div class="chip" style="background:var(--p-socioeconomic)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#socioeconomic"/></svg></div>
@@ -355,6 +368,7 @@
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
     <p>Census ACS 5-year estimates at the census tract level, blending five measures: poverty rate (B17001), median household income (B19013), housing-cost burden (B25106), educational attainment (B15003, the share of adults 25+ with a bachelor's degree or higher), and unemployment (B23025). Each measure is turned into a <strong>household-weighted national percentile</strong> and oriented so higher is better (income and education direct; poverty, cost burden, and unemployment inverted), then averaged, so a score is comparable across locations rather than ranked within the address's own county. Sourced from the keyless ACS 5-year Summary File (2020&ndash;2024), so the live scoring path needs no Census API key.</p>
     </details>
+    <p class="quality"><strong>Data quality:</strong> Census ACS income/poverty/housing-cost-burden, scored as a national percentile (bundled offline — no API key needed).</p>
   </div>
 </section>
 
