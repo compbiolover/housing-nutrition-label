@@ -57,7 +57,7 @@ Success is **public adoption**: people score homes, share labels, and embed the 
 - **The nutrition-label format is fixed.** The label reads as a standardized, nutrition-facts-style panel, not a generic dashboard.
 - **The building/site split is fixed.** The two headline grades stay separate, and Health Impact and Socioeconomic stay out of both because they measure the people nearby rather than the place.
 - **The honesty signals are fixed:**
-  - The disclaimer travels with every label, on every surface.
+  - The disclaimer travels with every label, on every surface. On the web label its full text folds under a line that still says it is a modeled estimate, not advice, an inspection, or an appraisal.
   - Confidence is shown separately from the grade, so "high confidence" never reads as "good score."
   - A dimension that can't be scored shows as N/A and is left out of the averages. Some dimensions fall back to county or national data first; do not present those as address-level.
   - Accuracy limits are published.

@@ -110,6 +110,19 @@ def test_the_card_renderer_draws_it():
     assert "LC.legalNote(" in form, "the density panel dropped it"
 
 
+def test_the_folded_notice_still_says_what_it_is():
+    """The paragraph folds on the card, so the line left showing is the only notice a
+    screenshot carries: it has to make the statement, not just name it."""
+    src = _LABEL_CORE.read_text(encoding="utf-8")
+    line = _js_string("DISCLAIMER_LINE").lower()
+    for phrase in ("modeled estimate", "not advice", "inspection", "appraisal"):
+        assert phrase in line, phrase
+    assert "DISCLAIMER_LINE" in src.split("function legalNote(")[1].split("\n  }\n")[0]
+    # Paper cannot be tapped, so every fold on the label prints open.
+    css = (_DOCS / "label-core.css").read_text(encoding="utf-8").split("@media print", 1)[1]
+    assert ".part::details-content" in css and "beforeprint" in src
+
+
 def test_every_page_on_the_site_carries_it():
     pages = sorted(_DOCS.glob("*.html"))
     assert pages, "no docs pages found"

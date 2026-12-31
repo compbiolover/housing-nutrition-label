@@ -262,3 +262,22 @@ def test_bands_parse_climate_interval():
 
 def test_bands_absent_without_climate_metric():
     assert bands_for_label(_mock_label(metrics={})) == {}
+
+
+def test_the_method_page_carries_the_notes_the_label_links_to():
+    """The label shows the tier and links to the method, so the sources behind each
+    tier have to be on the page it lands on."""
+    import html
+    import pathlib
+    from housing_label.confidence import CONFIDENCE_NOTES, STANDIN_NOTE
+    docs = pathlib.Path(__file__).resolve().parents[1] / "docs"
+    page = html.unescape((docs / "methodology.html").read_text(encoding="utf-8"))
+    rate = "differed between about a third and about half the time"
+    assert rate.replace("differed", "differs") in STANDIN_NOTE.replace("  ", " ")
+    for key, note in CONFIDENCE_NOTES.items():
+        section = page.split(f'id="{key.replace("_", "-")}"')[1].split('class="method-section"')[0]
+        assert note in section, f"{key}: methodology.html is missing or has an old data quality note"
+        assert (rate in section) == (key in ("energy", "durability")), key
+    # label-core.js recognizes the stand-in note by this phrase.
+    assert "neighborhood typical" in STANDIN_NOTE
+    assert "/neighborhood typical/" in (docs / "label-core.js").read_text(encoding="utf-8")

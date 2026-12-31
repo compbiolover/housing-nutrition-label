@@ -334,7 +334,7 @@ def test_compare_leads_with_what_differs():
                     {"key": "durability", "label": "Durability", "score": durability},
                     {"key": "solar", "label": "Solar", "score": None}]}
     html = _node("L.compareCard(A[0], A[1])", build("Old", 60.0, 40.0), build("New", 50.0, 90.0))
-    changes, same = html.split("What changes")[1].split("<details")
+    changes, same = html.split("What changes")[1].split("<details")[:2]
     assert changes.index("Durability") < changes.index("Energy"), "biggest change first"
     assert "+50.0" in changes and "−10.0" in changes
     assert "2 scores stay the same" in same and "Noise" in same and "Noise" not in changes
@@ -388,14 +388,17 @@ def _render(payload):
 def test_the_card_shows_both_grades():
     """End to end through the shipped renderer: the two letters and both
     percentiles reach the markup."""
+    import re
     p = _payload(year_built=2025, condition="excellent")
     html = _render(p)
     assert "axis-pair" in html
-    assert f'>{round(p["construction_score"])}<' in html
-    assert f'>{round(p["location_score"])}<' in html
+    for score in (p["construction_score"], p["location_score"]):
+        assert re.search(rf'axis-num">{round(score)}(st|nd|rd|th)<', html)
     # Two distinct grades, each in its own cell — not the composite twice.
-    cells = html.split('class="axis-cell"')[1:]
-    assert len(cells) == 2
+    cells = html.split('class="part axis-cell"')[1:3]
+    # Each grade is the heading of the scores behind it.
+    assert "Durability" in cells[0] and "Noise" in cells[1]
+    assert html.count('class="dim-row"') == len(p["dimensions"])
     assert f'>{p["construction_national_grade"]}<' in cells[0]
     assert f'>{p["location_national_grade"]}<' in cells[1]
 
@@ -412,7 +415,7 @@ def test_the_percentile_suffix_agrees_with_its_number():
                         "construction_national_grade": "C",
                         "location_score": float(n),
                         "location_national_grade": "C"})
-        got = re.findall(r'axis-num">(\d+)<span class="axis-pct">(\w+) percentile', html)
+        got = re.findall(r'axis-num">(\d+)(\w+)<span class="axis-pct">percentile', html)
         assert got and all(g == (str(n), suffix) for g in got), (n, got)
 
 
@@ -432,8 +435,8 @@ def _axes(b, s):
 
 def test_each_headline_grade_is_described_by_its_own_rank():
     """The sentence was chosen from the gap alone, so a 59th-percentile site was
-    told its surroundings do not beat most US homes. The card and the printable
-    sheet say the same thing, so both are checked."""
+    told its surroundings do not beat most US homes. The printable sheet says it; the
+    card names each grade's lowest and highest score instead."""
     from housing_label.label_svg import _axis_note
     for b, s, want in (
             (15.0, 59.0, "The building ranks below most; the site ranks above most."),
@@ -441,7 +444,6 @@ def test_each_headline_grade_is_described_by_its_own_rank():
             (10.0, 40.0, "Both rank below most, but the site ranks well above the building."),
             (50.0, 80.0, "The building ranks in the middle; the site ranks above most.")):
         assert _axis_note(b, s) == want
-        assert want in _axes(b, s), (b, s)
     assert _axis_note(50.0, 60.0) == "" and _axis_note(None, 60.0) == ""
 
 
@@ -473,6 +475,8 @@ def test_only_a_figure_for_this_home_claims_to_beat_us_homes():
         # The saved sheet mirrors the rule, so it has to say exactly the same thing.
         assert _rank_text(payload["dimensions"][0], payload) in html, note
         assert ("of US homes" in html) == (want.endswith("US homes")), note
+        # A county or national fallback says so without the row being opened.
+        assert ('class="dim-flag"' in html) == (want in ("County figure", "National average")), note
     src = (_ROOT / "src/housing_label/simulate/dimensions.py").read_text(encoding="utf-8")
     for phrase in ("refined to this ", "queried at this parcel", "EPA SDWIS record for",
                    "national-average fallback", 'f"tract {location.tract}"', "(county {location.county_fips})"):
