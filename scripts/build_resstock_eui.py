@@ -21,9 +21,9 @@ no new runtime dependency):
     Detached — a climate-controlled deviation that keeps base_eui × factor unbiased.
 
 ``src/housing_label/data/resstock_infiltration.csv``  (building_type, zone_digit,
-    vintage_bin, ach50_p50, ach50_p75, eui_per_ach50) — how leaky homes of that
+    vintage_bin, ach50_p50, eui_per_ach50) — how leaky homes of that
     kind are, and the share of a typically leaky home's site energy that one more
-    ACH50 costs. Read only when somebody reports a blower-door result or drafts.
+    ACH50 costs. Read only when somebody reports a blower-door result.
 
 Source (keyless, public)
 ------------------------
@@ -145,17 +145,17 @@ COLS = ["in.geometry_building_type_recs", "in.ashrae_iecc_climate_zone_2004",
         "in.infiltration", "weight"]
 
 
-def _weighted_median(values, weights, q: float = 0.5) -> float:
+def _weighted_median(values, weights) -> float:
     import numpy as np
     v = np.asarray(values, dtype=float)
     w = np.asarray(weights, dtype=float)
     order = np.argsort(v)
     v, w = v[order], w[order]
-    return float(np.interp(q * w.sum(), np.cumsum(w), v))
+    return float(np.interp(0.5 * w.sum(), np.cumsum(w), v))
 
 
-def _infiltration_row(g) -> tuple[float, float, float]:
-    """(median ACH50, 75th-percentile ACH50, relative EUI per ACH50) for one cell.
+def _infiltration_row(g) -> tuple[float, float]:
+    """(median ACH50, relative EUI per ACH50) for one cell.
 
     The slope is a weighted least-squares fit of EUI on ACH50 among homes that match
     on full zone, vintage, size and heating system, since leakage is itself sampled
@@ -172,10 +172,9 @@ def _infiltration_row(g) -> tuple[float, float, float]:
     x, y = demean(g["ach50"]), demean(g["eui"])
     slope = float((w * x * y).sum() / (w * x * x).sum())
     p50 = round(_weighted_median(g["ach50"], w), 1)
-    p75 = round(_weighted_median(g["ach50"], w, 0.75), 1)
     at_p50 = float((g["eui"] * w).sum() / w.sum()
                    + slope * (p50 - (g["ach50"] * w).sum() / w.sum()))
-    return p50, p75, round(slope / at_p50, 4)
+    return p50, round(slope / at_p50, 4)
 
 
 def main() -> int:
@@ -306,7 +305,7 @@ def main() -> int:
     with OUT_INFILTRATION.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["building_type", "zone_digit", "vintage_bin",
-                    "ach50_p50", "ach50_p75", "eui_per_ach50"])
+                    "ach50_p50", "eui_per_ach50"])
         for btype in BUILDING_TYPE_ORDER:
             for digit, g in df[df["btype"] == btype].groupby("digit"):
                 for vb in VINTAGE_ORDER:

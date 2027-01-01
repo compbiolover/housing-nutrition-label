@@ -3,6 +3,7 @@
 Offline: real tracts, pre-joined geography. This file alone: ``pytest tests/test_air_leakage.py``.
 """
 
+import csv
 import pathlib
 import re
 
@@ -32,7 +33,6 @@ def _dim(payload, key):
 
 def test_factor_is_neutral_until_someone_reports_something():
     assert factor("5A", "2010_plus", "sf_detached") == 1.0
-    assert factor("5A", "2010_plus", "sf_detached", drafts="none") == 1.0
     assert factor("5A", "2010_plus", "sf_detached", ach50=7) == 1.0      # the median
 
 
@@ -41,7 +41,17 @@ def test_leakier_costs_more_and_more_still_in_the_cold():
     assert tight < 1 < leaky
     assert factor("2A", "2010_plus", "sf_detached", ach50=20) < leaky
     # A measurement outranks an impression.
-    assert factor("5A", "2010_plus", "sf_detached", ach50=1, drafts="noticeable") == tight
+    assert factor("5A", "2010_plus", "sf_detached", ach50=1, drafts="often") == tight
+
+
+def test_draft_factors_are_the_surveys_and_average_out_to_the_typical_home():
+    f = {d: factor("5A", "2010_plus", "sf_detached", drafts=d) for d in DRAFTS}
+    assert f["never"] < 1 < f["sometimes"] < f["often"]
+    with (_ROOT / "src/housing_label/data/recs_drafts.csv").open() as fh:
+        rows = {r["answer"]: r for r in csv.DictReader(fh)}
+    assert set(rows) == set(DRAFTS)
+    homes = sum(int(r["homes"]) for r in rows.values())
+    assert sum(f[d] * int(rows[d]["homes"]) for d in DRAFTS) / homes == pytest.approx(1, abs=0.005)
 
 
 def test_every_zone_type_and_vintage_resolves_to_a_positive_factor():
@@ -53,7 +63,7 @@ def test_every_zone_type_and_vintage_resolves_to_a_positive_factor():
 
 
 def test_drafts_lower_a_new_homes_scores_but_not_its_durability():
-    typical, drafty = _score(year_built=2024), _score(year_built=2024, drafts="noticeable")
+    typical, drafty = _score(year_built=2024), _score(year_built=2024, drafts="often")
     for key in ("energy", "environmental"):
         assert _dim(drafty, key) < _dim(typical, key)
     assert _dim(drafty, "durability") == _dim(typical, "durability")
@@ -65,7 +75,7 @@ def test_drafts_lower_a_new_homes_scores_but_not_its_durability():
 
 def test_only_a_test_result_lifts_the_confidence_cap():
     known = dict(year_built=2024, sqft=2000, foundation="slab")
-    assert _score(**known, drafts="none")["confidence"]["energy"] == "moderate"
+    assert _score(**known, drafts="never")["confidence"]["energy"] == "moderate"
     assert _score(**known, ach50=3)["confidence"]["energy"] == "high"
 
 

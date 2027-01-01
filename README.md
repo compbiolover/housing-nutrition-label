@@ -108,7 +108,7 @@ Expected Annual Loss (EAL) model combining flood, tornado, seismic, and fire haz
 <details>
 <summary><strong>⚡ Energy Efficiency</strong>: modeled Energy Use Intensity</summary>
 
-Energy Use Intensity (EUI) from NREL ResStock 2024 simulation medians by building type (single-family, multi-family, mobile/manufactured), climate zone, and vintage, adjusted for the home's size, construction, and (ResStock-derived) foundation/heating-system factors. Air leakage is assumed typical for the home's age unless you give a blower-door result (`ach50`) or report noticeable drafts (`drafts=noticeable`).
+Energy Use Intensity (EUI) from NREL ResStock 2024 simulation medians by building type (single-family, multi-family, mobile/manufactured), climate zone, and vintage, adjusted for the home's size, construction, and (ResStock-derived) foundation/heating-system factors. Air leakage is assumed typical for the home's age unless you give a blower-door result (`ach50`) or say how often it is drafty (`drafts`, scored from EIA's RECS 2020 household survey).
 
 </details>
 
@@ -272,6 +272,7 @@ taken from them live in this repository.
 | [Census of Governments](https://www.census.gov/programs-surveys/cog.html) + [Population Estimates](https://www.census.gov/programs-surveys/popest.html) | Per-county local-government spending by function (Infrastructure Burden cost calibration) | Free, no key (bulk files) |
 | [Census ACS 5-yr Summary File](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | Per-county effective property-tax rate (Infrastructure Burden revenue calibration) | Free, no key (bulk table file) |
 | [DOE/EIA ResStock](https://resstock.nrel.gov/) | Residential energy use intensity benchmarks, reference data | Free, no key |
+| [EIA RECS 2020](https://www.eia.gov/consumption/residential/data/2020/) | Energy use of homes by how often residents report drafts | Free, no key |
 | [CDC PLACES](https://www.cdc.gov/places/) | Census-tract health metrics (national Health Impact reference) | Free, no key (bundled) |
 | [CDC EPH Tracking](https://ephtracking.cdc.gov/) + [EPA Map of Radon Zones](https://www.epa.gov/radon/epa-map-radon-zones) | County PM2.5, ozone & radon zone (Air Quality) | Free, no key (bundled) |
 | [US DOT BTS National Transportation Noise Map](https://www.bts.gov/geospatial/national-transportation-noise-map) | Tract transportation-noise exposure (Noise) | Free, no key (bundled) |

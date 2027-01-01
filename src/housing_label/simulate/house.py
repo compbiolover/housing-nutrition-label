@@ -220,7 +220,7 @@ LOT_CONTEXTS = ("rural", "suburban", "urban")
 
 # Air leakage as a resident can report it, and the blower-door results accepted.
 # The top is the leakiest home ResStock models.
-DRAFTS = ("none", "noticeable")
+DRAFTS = ("never", "sometimes", "often")
 ACH50_MIN, ACH50_MAX = 0.05, 50
 
 # ── Detected multi-family building material → resilience factors ───────────────
@@ -980,9 +980,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Blower-door test result, in air changes per hour at 50 "
                         "pascals. Replaces the leakage typical of the home's age.")
     p.add_argument("--drafts", choices=list(DRAFTS), default=None,
-                   help="Whether drafts are noticeable at outlets, windows or doors. "
-                        "'noticeable' scores Energy as leakier than most homes of its "
-                        "age; 'none' changes nothing. Ignored when --ach50 is given.")
+                   help="How often the home is drafty ('often' = most or all of the "
+                        "time). Adjusts Energy by what similar homes giving that answer "
+                        "use in EIA's household survey. Ignored when --ach50 is given.")
     p.add_argument("--sewer", dest="sewer",
                    choices=list(SEWER_TYPES), default=None,
                    help="Wastewater disposal. 'septic' means an on-site field rather "
@@ -2176,15 +2176,13 @@ def _air_leakage_text(cfg: dict, label: dict) -> str:
     """What the Energy score assumes about leakage, and whether anyone checked."""
     if cfg.get("ach50") is not None:
         return f"{cfg['ach50']:g} ACH50 (blower-door test)"
-    if cfg.get("drafts") == "noticeable":
-        return "Drafts reported; scored as leakier than most homes of its age"
     if cfg.get("passive_house"):
         return "Tested for Passive House certification"
     year = (label.get("building") or {}).get("year_built") or {}
     age = ("homes of this era" if year.get("status") == "assumed"
            else f"a {cfg['year_built']} home")
-    if cfg.get("drafts") == "none":
-        return f"No drafts reported, but not tested; scored as typical for {age}"
+    if cfg.get("drafts"):
+        return f"Reported {cfg['drafts']} drafty; not tested"
     return f"Typical for {age}; workmanship not checked"
 
 

@@ -70,8 +70,9 @@ window.LabelForm = (function () {
     { key: "condition", label: "Condition", type: "select", options: [
       ["", "(unknown)"], ["excellent", "Excellent"], ["good", "Good"], ["average", "Average"],
       ["fair", "Fair"], ["poor", "Poor"], ["unsound", "Unsound"]] },
-    { key: "drafts", label: "Drafts at outlets, windows or doors", type: "select", options: [
-      ["", "(not checked)"], ["none", "None noticed"], ["noticeable", "Noticeable"]] },
+    { key: "drafts", label: "How often is it drafty?", type: "select", options: [
+      ["", "(unknown)"], ["never", "Never"], ["sometimes", "Some of the time"],
+      ["often", "Most or all of the time"]] },
     // Bounds are housing_label.simulate.house.ACH50_MIN / ACH50_MAX.
     { key: "ach50", label: "Blower-door test (ACH50)", type: "number",
       attrs: 'min="0.05" max="50" step="any" placeholder="if tested, e.g. 3.5"' },

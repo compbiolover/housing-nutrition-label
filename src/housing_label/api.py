@@ -1374,7 +1374,7 @@ def _is_self_baseline(preset, *, year_built, construction, foundation, condition
         and (condition is None or condition == b["condition"])
         and bldg_material is None            # baseline is single-family (no material)
         and not upgrade_list
-        and ach50 is None and drafts != "noticeable"
+        and ach50 is None and drafts is None
     )
 
 

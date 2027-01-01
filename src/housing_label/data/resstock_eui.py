@@ -40,6 +40,7 @@ _DIR = pathlib.Path(__file__).resolve().parent
 _EUI_CSV = _DIR / "resstock_eui.csv"
 _FACTORS_CSV = _DIR / "resstock_factors.csv"
 _INFILTRATION_CSV = _DIR / "resstock_infiltration.csv"
+_DRAFTS_CSV = _DIR / "recs_drafts.csv"
 
 DEFAULT_BUILDING_TYPE = "sf_detached"
 
@@ -119,27 +120,32 @@ def resstock_factor(axis: str, key: str) -> float | None:
 
 
 @lru_cache(maxsize=1)
-def _infiltration() -> dict[tuple[str, str, str], tuple[float, float, float]]:
+def _infiltration() -> dict[tuple[str, str, str], tuple[float, float]]:
     with _INFILTRATION_CSV.open(newline="") as f:
         return {(r["building_type"], r["zone_digit"], r["vintage_bin"]):
-                (float(r["ach50_p50"]), float(r["ach50_p75"]), float(r["eui_per_ach50"]))
+                (float(r["ach50_p50"]), float(r["eui_per_ach50"]))
                 for r in csv.DictReader(f)}
+
+
+@lru_cache(maxsize=1)
+def _drafts() -> dict[str, float]:
+    with _DRAFTS_CSV.open(newline="") as f:
+        return {r["answer"]: float(r["eui_factor"]) for r in csv.DictReader(f)}
 
 
 def air_leakage_factor(climate_zone: str | None, vintage_bin: str, building_type: str,
                        ach50: float | None = None, drafts: str | None = None) -> float:
     """EUI multiplier for a home's air leakage, relative to typical homes like it.
 
-    A blower-door result (``ach50``) is used as measured and wins over ``drafts``.
-    Noticeable drafts place the home in the leakier half of its kind, so it is scored
-    at that half's median, the 75th percentile. Anything else keeps the typical home:
-    not noticing a draft is not evidence of a tight house.
+    A blower-door result (``ach50``) is used as measured and wins over ``drafts``,
+    whose factor is the energy use of real homes giving that answer in EIA's RECS
+    (scripts/build_drafts.py). With neither, the home is taken as typical.
     """
-    if ach50 is None and drafts != "noticeable":
-        return 1.0
+    if ach50 is None:
+        return _drafts()[drafts] if drafts else 1.0
     table = _infiltration()
     # ResStock has no zone 8 (interior Alaska); zone 7 is the nearest it samples.
     digit = str(climate_zone or "4A").strip()[:1].replace("8", "7")
-    p50, p75, per_ach = (table.get((building_type, digit, vintage_bin))
-                         or table[(building_type, digit, "unknown")])
-    return 1.0 + per_ach * ((ach50 if ach50 is not None else p75) - p50)
+    p50, per_ach = (table.get((building_type, digit, vintage_bin))
+                    or table[(building_type, digit, "unknown")])
+    return 1.0 + per_ach * (ach50 - p50)
