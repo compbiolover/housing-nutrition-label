@@ -24,6 +24,7 @@ def test_classify_occupancy():
     assert S._classify("RES5") == "other_residential"
     assert S._classify("COM1") == "non_residential"
     assert S._classify("") == "non_residential"
+    assert S._classify("AGR1") is None      # too often a farmhouse: FEMA's class decides
 
 
 def test_units_for():
@@ -31,6 +32,8 @@ def test_units_for():
     assert S._units_for("RES3C", None) == 7          # bin representative fallback
     assert S._units_for("RES1", None) is None        # no residential bin for RES1
     assert S._units_for("RES3B", "0") == 3           # zero/blank → bin fallback
+    assert S._units_for("RES3A", 1) == 2             # one unit contradicts its class
+    assert S._units_for("RES1-1SNB", 1) == 1
     assert S._units_for("RES3F", None) == 75         # 50+ units, size unknown
     assert S._units_for("RES3F", None, 300_000) == 400   # …or from its floor area
     assert S._units_for("RES3F", None, 2_000) == 50      # never below its own class

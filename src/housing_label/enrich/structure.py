@@ -81,7 +81,7 @@ _BOX_DEG = 0.0010
 _BOX_DEG_WIDE = 0.0028
 
 # Hazus RES3 sub-class → representative residential unit count, used only when the
-# NSI ``resunits`` field is missing.
+# NSI ``resunits`` field is missing or says 1.
 _RES3_UNITS = {"RES3A": 2, "RES3B": 3, "RES3C": 7, "RES3D": 14, "RES3E": 30, "RES3F": 75}
 
 # RES3F is "50 or more" with no upper end, so its count comes from floor area where
@@ -111,8 +111,8 @@ _FOUND_TYPE = {"S": "slab", "C": "crawl", "B": "full-basement", "P": "crawl",
                "I": "crawl", "F": "slab", "W": "partial-basement"}
 
 
-def _classify(occtype: str) -> str:
-    """Hazus occupancy string → coarse structure_type category."""
+def _classify(occtype: str) -> str | None:
+    """Hazus occupancy string → coarse structure_type category, None when it can't say."""
     occ = (occtype or "").upper()
     if occ.startswith("RES1"):
         return "single_family"
@@ -122,19 +122,26 @@ def _classify(occtype: str) -> str:
         return "multifamily"
     if occ.startswith(("RES4", "RES5", "RES6")):
         return "other_residential"
+    if occ.startswith("AGR"):
+        # The 2026 release files about 1 rural home in 10 as a farm building (FEMA calls
+        # 98 of 116 sampled ones Residential), so FEMA's footprint class decides.
+        return None
     return "non_residential"
 
 
 def _units_for(occtype: str, resunits, sqft=None) -> int | None:
-    """Best residential unit count: NSI ``resunits`` if present (the 2022 release has
-    none), else floor area for the open-ended RES3F, else the RES3 bin."""
+    """Best residential unit count: NSI ``resunits`` if usable, else floor area for the
+    open-ended RES3F, else the RES3 bin.
+
+    More than half of the 2026 RES3A (two-unit) records say 1 unit. That contradicts their
+    class, which the 2022 release mostly agrees with, so the class's count stands."""
+    bin_ = (occtype or "").upper()[:5]
     try:
         n = int(round(float(resunits)))
-        if n > 0:
+        if n > (1 if bin_ in _RES3_UNITS else 0):
             return n
     except (TypeError, ValueError):
         pass
-    bin_ = (occtype or "").upper()[:5]
     if bin_ == "RES3F" and sqft:
         return max(_RES3F_MIN, round(sqft / _RES3F_SQFT_PER_UNIT))
     return _RES3_UNITS.get(bin_)
@@ -273,7 +280,8 @@ def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
             for i in np.flatnonzero((x >= west) & (x <= east) & (y >= south) & (y <= north)):
                 out.append({
                     "x": x[i] / STEPS_PER_DEG - 180, "y": y[i] / STEPS_PER_DEG - 90,
-                    **{k: int(t[k][i]) or None for k in ("sqft", "num_story", "med_yr_blt", "resunits")},
+                    **{k: int(t[k][i]) or None
+                       for k in ("sqft", "num_story", "med_yr_blt", "resunits")},
                     **{k: CODES[k][t[k][i]] for k in CODES}})
     return out
 
@@ -448,7 +456,7 @@ def structure_for_point(lat: float, lon: float,
     structure is a mislabeled house).
 
     Result keys: ``structure_type`` (single_family | manufactured | multifamily |
-    other_residential | non_residential), ``num_units``, ``stories``, ``sqft``,
+    other_residential | non_residential | None for a farm), ``num_units``, ``stories``, ``sqft``,
     ``bldg_material``, ``construction`` (coarse single-family wall type from the
     Hazus material class), ``foundation`` (from NSI ``found_type``), ``occtype``
     (raw Hazus), ``year_built`` (a census-area median, an estimate), ``attr_source``

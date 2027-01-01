@@ -2807,8 +2807,8 @@ class NonResidentialProperty(ValueError):
     of ``ValueError`` so existing callers still treat it as bad input, but the API
     catches it specifically to return a friendly 422 (vs. a generic 400).
 
-    Only fires on a *positive* NSI classification (Hazus COM*/IND*/AGR*/GOV*/…);
-    an unknown building (NSI unavailable or no match) never blocks scoring.
+    Only fires on a *positive* NSI classification (Hazus COM*/IND*/GOV*/…);
+    an unknown building (NSI unavailable, no match, or a farm) never blocks scoring.
     ``structure_type`` carries the coarse category for the caller's message.
     """
 
@@ -3036,13 +3036,12 @@ def build_label_parts(*, address: str | None = None,
     #   * As a VETO over an NSI non-residential call — an OCC_CLS of "Residential" on
     #     the footprint the address actually lands on means the two national datasets
     #     disagree about one building, and refusing is the costlier error. NSI's
-    #     occupancy is modeled, not observed, wherever `attr_source` isn't "P", and it
-    #     systematically types rural farmhouses as AGR1 (verified: 1614
-    #     Jenkinsville-Jamestown Rd, Dyersburg TN — a 3,483 sqft home whose NSI record
-    #     is a modeled AGR1, while the USA Structures footprint containing the rooftop
-    #     geocode 2.9 m away is "Residential"). The veto needs that positive
-    #     "Residential"; a genuine barn or grain store classes as "Agriculture" and is
-    #     still refused, as is a footprint that is unmapped or "Unclassified".
+    #     occupancy is modeled, not observed, wherever `attr_source` isn't "P". The veto
+    #     needs that positive "Residential": a footprint that is unmapped or
+    #     "Unclassified" is still refused.
+    #
+    # NSI's farm class (AGR1) is not a non-residential reading: it covers too many
+    # farmhouses, so it arrives here as None and only the tie-breaker can refuse it.
     #
     # (The caller's `nonresidential` flag from the geocoder, handled at the API layer,
     # is a third signal and is unaffected by this veto — it is what catches a stadium
