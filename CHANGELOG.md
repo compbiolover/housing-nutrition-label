@@ -9,6 +9,15 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.30](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.29...v0.2.30) (2027-01-01)
+
+
+### Features
+
+* **durability:** rename to Expected Remaining Life and let poor condition limit it ([#374](https://github.com/compbiolover/housing-nutrition-label/issues/374)) ([9067880](https://github.com/compbiolover/housing-nutrition-label/commit/9067880a1ff8044592f21bc602471f687ea21fee))
+* **energy:** score air leakage, and show a guessed Building grade as a range ([#372](https://github.com/compbiolover/housing-nutrition-label/issues/372)) ([caa3746](https://github.com/compbiolover/housing-nutrition-label/commit/caa3746c4d92dd33ab40961ea941c486aa8a6726))
+* **structure:** read building details from the 2026 NSI release ([#375](https://github.com/compbiolover/housing-nutrition-label/issues/375)) ([846e02a](https://github.com/compbiolover/housing-nutrition-label/commit/846e02a669f6ad2cb656270f955569ead7bafea4))
+
 ## [0.2.29](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.28...v0.2.29) (2026-12-31)
 
 
