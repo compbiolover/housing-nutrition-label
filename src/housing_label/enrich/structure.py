@@ -4,14 +4,14 @@
 The scoring engine was built on single-family detached parcels and otherwise has
 no idea whether an address is a house, a townhome, a stacked condo, or a 200-unit
 apartment building. This module resolves that from the **USACE National Structure
-Inventory (NSI)** — a keyless national dataset (~123M structures) with, per
+Inventory (NSI)** — a keyless national dataset (~134M structures) with, per
 building, a FEMA Hazus occupancy class, residential unit count, stories, square
 footage, construction material, and year built.
 
-Source: the **2022 release** of NSI, for now. The live NSI API has been down since
-December 2026, so ``scripts/build_nsi_2022.py`` packs the 2022 state files into one
-file on this repository's GitHub releases, and a label downloads only the 0.05-degree
-tile (or few) around its point. Everything read here is 2022 data and is labeled so.
+Source: the **2026 release** of NSI. ``scripts/build_nsi_2026.py`` packs the national
+file into one on this repository's GitHub releases, and a label downloads only the
+0.05-degree tile (or few) around its point, so no label waits on the NSI API (down since
+December 2026). Everything read here is 2026 data and is labeled so.
 The structure whose footprint most likely contains the geocoded location is
 returned (see ``_select_structure``). This is a best-effort enrichment, never a
 hard dependency: when NSI has no structure at the point, ``structure_for_point``
@@ -50,18 +50,18 @@ class NSIUnavailable(RuntimeError):
     fall back to defaults *without* caching the result.
     """
 
-NSI_SOURCE = "NSI 2022"     # what a label calls this data: the release, not just the name
+NSI_SOURCE = "NSI 2026"     # what a label calls this data: the release, not just the name
 
-# The packed 2022 release and the bundled index into it. They are built as a pair: a
+# The packed 2026 release and the bundled index into it. They are built as a pair: a
 # rebuilt file needs a new URL, or deployed indexes point into the wrong bytes.
 NSI_URL = ("https://github.com/compbiolover/housing-nutrition-label/releases/download/"
-           "nsi-2022/nsi_2022.bin")
-NSI_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "nsi_2022_index.npz"
+           "nsi-2026/nsi_2026.bin")
+NSI_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "nsi_2026_index.npz"
 
 TILES_PER_DEG = 20
 STEPS_PER_DEG = 1_000_000       # stored coordinate precision (~0.1 m)
 RECORD = np.dtype([("x", "<u2"), ("y", "<u2"), ("sqft", "<u4"), ("num_story", "<u2"),
-                   ("med_yr_blt", "<u2"), ("occtype", "u1"), ("bldgtype", "u1"),
+                   ("med_yr_blt", "<u2"), ("resunits", "<u2"), ("occtype", "u1"), ("bldgtype", "u1"),
                    ("found_type", "u1"), ("source", "u1")])
 CODES = {
     "occtype": ("", "RES1-1SNB", "RES1-1SWB", "RES1-2SNB", "RES1-2SWB", "RES1-3SNB",
@@ -273,7 +273,7 @@ def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
             for i in np.flatnonzero((x >= west) & (x <= east) & (y >= south) & (y <= north)):
                 out.append({
                     "x": x[i] / STEPS_PER_DEG - 180, "y": y[i] / STEPS_PER_DEG - 90,
-                    **{k: int(t[k][i]) or None for k in ("sqft", "num_story", "med_yr_blt")},
+                    **{k: int(t[k][i]) or None for k in ("sqft", "num_story", "med_yr_blt", "resunits")},
                     **{k: CODES[k][t[k][i]] for k in CODES}})
     return out
 
@@ -452,7 +452,7 @@ def structure_for_point(lat: float, lon: float,
     ``bldg_material``, ``construction`` (coarse single-family wall type from the
     Hazus material class), ``foundation`` (from NSI ``found_type``), ``occtype``
     (raw Hazus), ``year_built`` (a census-area median, an estimate), ``attr_source``
-    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI 2022``),
+    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI 2026``),
     ``detection`` (``nsi`` | ``nsi-cluster``), ``units_confidence`` (``detected`` |
     ``estimated``).
 

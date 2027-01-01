@@ -57,7 +57,7 @@ def test_structure_for_point_multifamily(monkeypatch):
     assert out["num_units"] == 3
     assert out["stories"] == 4
     assert out["bldg_material"] == "masonry"
-    assert out["source"] == "NSI 2022"
+    assert out["source"] == "NSI 2026"
 
 
 def test_cluster_of_mislabeled_res1_detects_multifamily(monkeypatch):
@@ -131,14 +131,14 @@ def test_structure_for_point_offline_and_empty(monkeypatch):
 
 
 def _packed_nsi(monkeypatch, tmp_path, buildings, status=206):
-    """Serve ``buildings`` ((lon, lat, sqft, stories, year, occtype) each) from a packed
+    """Serve ``buildings`` ((lon, lat, sqft, stories, year, units, occtype) each) from a packed
     file through the real reader; returns the byte ranges it asked for."""
-    from scripts.build_nsi_2022 import STEPS, pack_tile
+    from scripts.build_nsi_2026 import STEPS, pack_tile
     tiles = {}
-    for lon, lat, sqft, stories, year, occ in buildings:
+    for lon, lat, sqft, stories, year, units, occ in buildings:
         i, j = round((lon + 180) * S.STEPS_PER_DEG), round((lat + 90) * S.STEPS_PER_DEG)
         tiles.setdefault(S.tile_id(i // STEPS, j // STEPS), []).append(
-            (i % STEPS, j % STEPS, sqft, stories, year, S.CODES["occtype"].index(occ),
+            (i % STEPS, j % STEPS, sqft, stories, year, units, S.CODES["occtype"].index(occ),
              S.CODES["bldgtype"].index("M"), S.CODES["found_type"].index("B"), 1))
     blobs = [pack_tile(np.array(tiles[t], S.RECORD)) for t in sorted(tiles)]
     np.savez(tmp_path / "index.npz", tile=np.array(sorted(tiles), np.uint32),
@@ -171,9 +171,9 @@ def forget_tiles():
 def test_reads_a_box_across_tile_edges(monkeypatch, tmp_path, forget_tiles):
     """A point near a tile corner needs its neighbors, and only what is in the box."""
     asked = _packed_nsi(monkeypatch, tmp_path, [
-        (-90.0005, 35.0505, 1500, 1, 1975, "RES1-1SNB"),    # just west of the edge
-        (-89.9995, 35.0495, 90000, 5, 0, "RES3F"),          # just south-east of it
-        (-89.9900, 35.0505, 1500, 1, 1975, "RES1-1SNB"),    # same tile row, out of the box
+        (-90.0005, 35.0505, 1500, 1, 1975, 1, "RES1-1SNB"),    # just west of the edge
+        (-89.9995, 35.0495, 90000, 5, 0, 212, "RES3F"),          # just south-east of it
+        (-89.9900, 35.0505, 1500, 1, 1975, 1, "RES1-1SNB"),    # same tile row, out of the box
     ])
     found = {p["occtype"]: p for p in S._nsi_query(35.05, -90.0, 0.001)}
     assert set(found) == {"RES1-1SNB", "RES3F"} and len(asked) == 3
@@ -182,6 +182,7 @@ def test_reads_a_box_across_tile_edges(monkeypatch, tmp_path, forget_tiles):
     assert (house["sqft"], house["num_story"], house["med_yr_blt"]) == (1500, 1, 1975)
     assert (house["bldgtype"], house["found_type"], house["source"]) == ("M", "B", "P")
     assert found["RES3F"]["med_yr_blt"] is None             # 0 = not recorded
+    assert found["RES3F"]["resunits"] == 212
     S._nsi_query(35.05, -90.0, 0.001)
     assert len(asked) == 3, "a tile already read is not downloaded again"
 
@@ -190,7 +191,7 @@ def test_nsi_unavailable_raises_distinct_from_empty(monkeypatch, tmp_path, forge
     """An unreadable file raises NSIUnavailable (not an empty result), so the caller can
     fall back to defaults *without* caching a degraded single-family label onto the
     coordinate. A place with no buildings still returns None, and asks for nothing."""
-    here = [(-87.6531, 41.9436, 1500, 1, 1975, "RES1-1SNB")]
+    here = [(-87.6531, 41.9436, 1500, 1, 1975, 1, "RES1-1SNB")]
     for status in (404, 200):       # gone; or the server ignored the range
         _packed_nsi(monkeypatch, tmp_path, here, status)
         with pytest.raises(S.NSIUnavailable):

@@ -1793,7 +1793,7 @@ def _approx_caveats(location, cfg: dict | None = None,
         detail = ""
         if detected_mf:
             # Report NSI's *detected* unit count here (not a caller override) so the
-            # "from the 2022 National Structure Inventory" attribution stays honest.
+            # "from the 2026 National Structure Inventory" attribution stays honest.
             # When the count is only estimated (NSI mislabeled the complex and we
             # recognized it from the building cluster), say so and prompt to confirm.
             det_n = getattr(location, "num_units", None)
@@ -1805,7 +1805,7 @@ def _approx_caveats(location, cfg: dict | None = None,
             detail = (" This address was recognized as a multi-unit building" + unit_str
                       + (", from FEMA's building footprints."
                          if getattr(location, "structure_source", None) == "USA Structures"
-                         else ", from the 2022 National Structure Inventory."))
+                         else ", from the 2026 National Structure Inventory."))
         # The material/height-driven Resilience & Durability adjustments only run when
         # we actually have both — for a detected building NSI may give an unusable
         # material ("other") or no stories, so gate the "full" caveat on the values
@@ -2460,9 +2460,9 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     # as such and drop one confidence notch. Decided by the same predicate used to
     # divide, so it can't mis-tag a 0-sqft or rounding-equal record.
     if sqft_val is not None and _nsi_sqft_divisor(location, units) is not None:
-        sqft_src, sqft_conf = "NSI 2022 · building area ÷ units, less common area (per unit)", "moderate" if observed else "low"
+        sqft_src, sqft_conf = "NSI 2026 · building area ÷ units, less common area (per unit)", "moderate" if observed else "low"
     else:
-        sqft_src, sqft_conf = "NSI 2022 · structure record", "high" if observed else "moderate"
+        sqft_src, sqft_conf = "NSI 2026 · structure record", "high" if observed else "moderate"
     # Where the year comes from when nobody has told us. Every candidate is an area
     # typical, not a measurement: NSI's med_yr_blt is, in its own documentation, "the
     # median year built of structures within the Census tract", and the ACS row is
@@ -2487,7 +2487,7 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     nsi_year = getattr(location, "year_built", None)
     acs_year = dist.get("year_built")
     acs_src = dist.get("source") or "area typical year built (ACS) — not this building's"
-    nsi_src = "census-tract median year built (NSI 2022) — not this building's"
+    nsi_src = "census-tract median year built (NSI 2026) — not this building's"
     if acs_year is not None and dist.get("resolved"):
         yb_val, yb_src = acs_year, acs_src
     elif nsi_year is not None:
@@ -2497,11 +2497,11 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     plan = [
         ("year_built",   yb_val, yb_src, "low", "assumed"),
         ("sqft",         sqft_val, sqft_src, sqft_conf),
-        ("construction", getattr(location, "construction", None), "NSI 2022 · material class (coarse estimate)", "low"),
-        ("foundation",   getattr(location, "foundation", None), "NSI 2022 · structure record", "moderate" if observed else "low"),
+        ("construction", getattr(location, "construction", None), "NSI 2026 · material class (coarse estimate)", "low"),
+        ("foundation",   getattr(location, "foundation", None), "NSI 2026 · structure record", "moderate" if observed else "low"),
         # NSI already returns stories; previously fetched but dropped before the
         # embodied model, so real addresses were scored as 1-story. Now wired through.
-        ("stories",      getattr(location, "stories", None), "NSI 2022 · structure record", "moderate" if observed else "low"),
+        ("stories",      getattr(location, "stories", None), "NSI 2026 · structure record", "moderate" if observed else "low"),
     ]
     # An OBSERVED county-assessor record outranks every entry in `plan`, because
     # every entry in `plan` is modeled or typical and this one is a measurement.
@@ -2734,11 +2734,11 @@ def _building_block(cfg: dict, struct: dict, explicit: set, autofilled: dict,
     if location is not None:
         if getattr(location, "num_units", None) and location.num_units != 1 \
                 and "units" not in eff_explicit:
-            detected["units"] = ("NSI 2022 · structure record", "moderate")
+            detected["units"] = ("NSI 2026 · structure record", "moderate")
         if struct.get("stories") is not None and "stories" not in eff_explicit:
-            detected["stories"] = ("NSI 2022 · structure record", "moderate")
+            detected["stories"] = ("NSI 2026 · structure record", "moderate")
         if struct.get("bldg_material") and "bldg_material" not in eff_explicit:
-            detected["bldg_material"] = ("NSI 2022 · structure record", "moderate")
+            detected["bldg_material"] = ("NSI 2026 · structure record", "moderate")
 
     out: dict = {}
     for field, value in vals.items():

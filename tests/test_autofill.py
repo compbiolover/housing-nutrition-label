@@ -179,7 +179,7 @@ def test_autofill_uses_per_unit_sqft_for_detected_multifamily():
                       units_confidence="detected", structure_attr_source="P"))
     assert cfg["sqft"] == round(294504.0 / 157 * H._MF_NET_TO_GROSS, 1)   # per unit, net
     # derived per-unit average → labeled as divided, one confidence notch below high
-    assert filled["sqft"] == ("NSI 2022 · building area ÷ units, less common area (per unit)", "moderate")
+    assert filled["sqft"] == ("NSI 2026 · building area ÷ units, less common area (per unit)", "moderate")
 
 
 # ── Auto-fill precedence (house.py) ───────────────────────────────────────────
@@ -370,7 +370,7 @@ def test_building_block_units_detected_not_confirmed():
                                        "bldg_material": "concrete"},
                                  explicit={"units"}, autofilled={}, location=loc)
     assert detected["units"] == {"value": 30, "status": "estimated",
-                                 "source": "NSI 2022 · structure record", "confidence": "moderate"}
+                                 "source": "NSI 2026 · structure record", "confidence": "moderate"}
     confirmed = H._building_block(dict(cfg, units=12),
                                   {"num_units": 12, "stories": 3, "bldg_material": "concrete"},
                                   explicit={"units"}, autofilled={}, location=loc)
