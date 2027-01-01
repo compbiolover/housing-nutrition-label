@@ -232,7 +232,7 @@ The score page's one big moment. Before a home is scored it is not yet dawn (`bo
 The same buildings from above, divided by dashed lines and grouped under named streets. The river separates neighborhood context, which counts toward neither headline grade.
 
 ### Grade chips
-A letter on its grade color. The home page shows the full scale as one five-step paint strip.
+A letter on its grade color. The home page shows the full scale as one five-step paint strip. When the year built is a guess and the Building grade depends on it, the chip shows the range ("D–F") in white on gray (`#64748b`), because no single grade color would be true.
 
 ### Cards and method chips
 Paper with a 2px outline. Each method section pairs a panel of the dimension's paint, with its house, and the text beside it; on phones the panel moves to the top.
