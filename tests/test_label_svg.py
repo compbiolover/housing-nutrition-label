@@ -29,7 +29,7 @@ _LABEL_CORE = _ROOT / "docs" / "label-core.js"
 _DIMS = [
     ("resilience", "Disaster Resilience", "construction", 65.1, "B", 62),
     ("energy", "Energy Efficiency", "construction", 78.0, "B", 81),
-    ("durability", "Durability", "construction", 46.1, "C", 44),
+    ("durability", "Expected Remaining Life", "construction", 46.1, "C", 44),
     ("environmental", "Environmental Footprint", "construction", 65.1, "B", 66),
     ("infrastructure", "Infrastructure Burden", "construction", 59.1, "C", 57),
     ("air_quality", "Air Quality", "location", 55.3, "C", 51),

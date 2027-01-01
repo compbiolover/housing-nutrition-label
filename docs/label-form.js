@@ -307,7 +307,7 @@ window.LabelForm = (function () {
   // The label before there is anything on it: what will be scored, and empty grades. While
   // a score is out the same blank stays up and its grades shimmer, so the finished label
   // fills in a form the reader has already seen.
-  var BLANK_ROWS = ["Energy Efficiency", "Durability", "Environmental Footprint", "Disaster Resilience",
+  var BLANK_ROWS = ["Energy Efficiency", "Expected Remaining Life", "Environmental Footprint", "Disaster Resilience",
     "Infrastructure Burden", "Air Quality", "Noise", "Walkability", "Climate Projections", "Solar Potential",
     "Water Quality", "Health Impact", "Socioeconomic"];
   function blankLabel(prompt) {

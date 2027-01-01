@@ -79,7 +79,7 @@
         <span class="toc-label">Construction-driven</span>
         <ul>
           <li><a href="#energy"><span class="i" style="background:var(--p-energy)"></span>Energy Efficiency</a></li>
-          <li><a href="#durability"><span class="i" style="background:var(--p-durability)"></span>Durability</a></li>
+          <li><a href="#durability"><span class="i" style="background:var(--p-durability)"></span>Expected Remaining Life</a></li>
           <li><a href="#environmental"><span class="i" style="background:var(--p-environmental)"></span>Environmental Footprint</a></li>
         </ul>
       </div>
@@ -137,8 +137,8 @@
   </div>
   <div class="method-section" id="durability">
     <div class="chip" style="background:var(--p-durability)"><svg viewBox="0 0 88 240" aria-hidden="true"><use href="img/street.svg#durability"/></svg></div>
-    <h3>Durability</h3>
-    <p class="plain"><strong>What this tells you:</strong> how much useful life the home's major systems (structure, roof, HVAC, plumbing, and so on) have left, adjusted for the home's observed condition. A higher score means more life left before big repairs.</p>
+    <h3>Expected Remaining Life</h3>
+    <p class="plain"><strong>What this tells you:</strong> how much useful life the home's major systems (structure, roof, HVAC, plumbing, and so on) should have left, given the home's age, material, and condition. A higher score means more life left before big repairs. It is an estimate from age, not an inspection: a new home scores high because its parts are new, whether or not they were installed well.</p>
 
     <details class="tech"><summary>How it&rsquo;s calculated</summary>
     <p>A <strong>component-lifespan / effective-age</strong> model: how much usable service life the building has left, tempered by the assessor's observed condition. (Distinct from Disaster Resilience, which measures hazard loss rather than wear-out.)</p>
@@ -151,6 +151,7 @@
     <h4>Condition &amp; Adjustments</h4>
     <div class="formula">base = 0.55 &times; condition_score + 0.45 &times; age_score</div>
     <p>Condition comes from the assessor's condition rating (Excellent = 100, Average = 60, Unsound = 0) and is weighted slightly above pure age because an inspector's observation captures real-world maintenance. The base is then scaled by exterior-wall material and by construction grade (clamped to 0.90&ndash;1.12&times;).</p>
+    <p><strong>Poor condition limits the score.</strong> Averaging alone let a new build year hide a failing house. So a home rated poor scores at most 49% of what the same home would score in average condition, a very poor one 32%, and an unsound one 20%. Those shares are how Allegheny County, PA values 374,440 single-family houses in each condition, compared with average-condition houses of the same size, year, grade, wall, and municipality. For homes built since 1986 the evidence is thin (29 homes rated poor or worse, valued at 35% of average, 95% interval 22&ndash;58%) but agrees. Fair condition has no limit, because the blend above already lowers the score by about as much as that data does, or more.</p>
     <p>Homes with neither a build year nor a condition rating (vacant / non-residential land) are left <em>unscored</em> and excluded from the composite rather than guessed.</p>
 
     <h4>Multi-Unit Buildings</h4>
@@ -189,7 +190,7 @@
     <p>The resilience score uses an <strong>Expected Annual Loss (EAL)</strong> framework, the standard approach used by FEMA's National Risk Index, Hazus, and the insurance catastrophe-modeling industry.</p>
 
     <h4>Four Hazard Pillars</h4>
-    <p>Disaster Resilience covers four perils: <strong>flood, tornado, earthquake, and fire</strong>. (It does not measure general wear-out or longevity; that is the separate <em>Durability</em> dimension.)</p>
+    <p>Disaster Resilience covers four perils: <strong>flood, tornado, earthquake, and fire</strong>. (It does not measure general wear-out or longevity; that is the separate <em>Expected Remaining Life</em> dimension.)</p>
     <p><strong>Flood:</strong> FEMA NFHL zone codes map to annual exceedance probabilities. Zone AE = 1% annual chance &times; 28% damage ratio = 0.28% EAL rate. Zone X (minimal) = 0.04% &times; 5% = 0.002% EAL rate.</p>
     <p><strong>Tornado:</strong> the location's <strong>FEMA National Risk Index</strong> tornado EAL rate (<code>TRND_AFREQ &times; TRND_HLRB</code>, expected annual building loss as a fraction of value), resolved at the census tract with county/national fallback from a bundled crosswalk, the same location-aware treatment as wildfire. This replaced the earlier SPC path-strike model so all four perils now ride one consistent expected-annual-loss basis.</p>
     <p><strong>Seismic:</strong> the USGS National Seismic Hazard Model supplies the local peak ground acceleration (PGA) for any U.S. address, run through simplified fragility curves. High-seismic regions (the West Coast, and the New Madrid zone in the Mid-South) get proportionally higher seismic loss than the low-hazard interior.</p>

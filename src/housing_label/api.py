@@ -1272,7 +1272,7 @@ def label(
     `upgrades` is a comma-separated list of resilience-upgrade flags (see
     BONUS_FLAGS), e.g. ``upgrades=solar,fortified_roof,hurricane_straps``.
     `bldg_material` (wood|masonry|concrete|steel) and `stories` describe a
-    multi-unit building's shell for Resilience/Durability when NSI didn't detect it.
+    multi-unit building's shell for Resilience and Expected Remaining Life when NSI didn't detect it.
 
     A real address (no `preset`) is refused with **422** — the label rates
     residential dwellings only — when it is positively non-residential: NSI or the

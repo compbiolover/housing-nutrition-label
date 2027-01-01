@@ -90,10 +90,10 @@
       <tr><td><span class="tag tract">Census tract</span></td><td>Tornado &amp; wildfire expected annual loss (FEMA National Risk Index); <strong>Health</strong> (CDC PLACES), <strong>Socioeconomic</strong> (Census ACS), <strong>Walkability</strong> (EPA National Walkability Index), <strong>Air Quality</strong> PM2.5 + ozone (CDC Tracking), and <strong>Noise</strong> (US DOT BTS transportation-noise exposure), each scored against the <em>national</em> distribution of US tracts and comparable across locations</td></tr>
       <tr><td><span class="tag county">County</span></td><td>Energy climate zone (IECC), Infrastructure Burden (cost / property-tax model), the <strong>Air Quality</strong> radon layer (EPA Map of Radon Zones, a county-level dataset), <strong>Solar Potential</strong> (PVGIS rooftop specific yield), and <strong>Water Quality</strong> (EPA SDWIS community-water-system health-based violations), all scored against the <em>national</em> distribution of US counties</td></tr>
       <tr><td><span class="tag region">Grid region</span></td><td>Environmental grid-carbon factors (kg&nbsp;CO&#8322;e/kWh). Your county only picks the region here &mdash; the factors themselves describe a <strong>multi-state power grid</strong>, so two counties hundreds of miles apart can share the same number. The grid <strong>average</strong> is the eGRID2023 Rev 2 subregion rate (~26 nationally; county&rarr;subregion crosswalk, US-average fallback) and the <strong>marginal</strong> rate, used to credit solar/efficiency-avoided kWh, is <strong>NREL Cambium 2023 LRMER</strong> (18 GEA regions, CONUS-only &mdash; outside that no marginal credit is applied)</td></tr>
-      <tr><td><span class="tag config">Your house only</span></td><td>Durability, embodied carbon, and the <strong>fire</strong> peril: driven by construction / year / condition, identical at any location</td></tr>
+      <tr><td><span class="tag config">Your house only</span></td><td>Expected Remaining Life, embodied carbon, and the <strong>fire</strong> peril: driven by construction / year / condition, identical at any location</td></tr>
     </tbody>
   </table></div>
-  <div class="insight"><strong>Why it matters:</strong> two identical buildings can score very differently on Health, Socioeconomic, or Walkability purely because of location, while Durability and the construction-driven dimensions move only when you change the build.</div>
+  <div class="insight"><strong>Why it matters:</strong> two identical buildings can score very differently on Health, Socioeconomic, or Walkability purely because of location, while Expected Remaining Life and the construction-driven dimensions move only when you change the build.</div>
     </div>
   </details>
 </section>
@@ -109,7 +109,7 @@
     <tbody>
       <tr><td>Disaster Resilience</td><td>Expected annual loss from flood, tornado, earthquake &amp; fire</td><td>FEMA NFHL, FEMA NRI, USGS, NFPA base rate</td><td><span class="tag point">point</span> <span class="tag tract">tract</span> <span class="tag config">+ config</span></td></tr>
       <tr><td>Energy Efficiency</td><td>Modeled energy use intensity vs. a ResStock building-type&times;climate-zone&times;vintage benchmark</td><td>NREL ResStock 2024 (building type&times;zone&times;vintage + foundation/HVAC factors) + IECC climate zone + construction model</td><td><span class="tag county">county</span> <span class="tag config">+ config</span></td></tr>
-      <tr><td>Durability</td><td>Building longevity from materials, build quality &amp; condition</td><td>Construction model</td><td><span class="tag config">config</span></td></tr>
+      <tr><td>Expected Remaining Life</td><td>Life left in the major systems, from age, material &amp; condition</td><td>Construction model</td><td><span class="tag config">config</span></td></tr>
       <tr><td>Environmental Footprint</td><td>Embodied + operational carbon over the building's life</td><td>Material carbon + eGRID2023 Rev 2 subregion grid average + NREL Cambium 2023 LRMER marginal factor</td><td><span class="tag region">grid region</span> <span class="tag config">+ config</span></td></tr>
       <tr><td>Infrastructure Burden</td><td>Fiscal cost-to-serve vs. the revenue the parcel generates</td><td>Census of Governments spending + ACS tax model (per county)</td><td><span class="tag county">county</span></td></tr>
       <tr><td>Health Impact</td><td>Neighborhood health outcomes (national percentile)</td><td>CDC PLACES</td><td><span class="tag tract">tract</span></td></tr>
@@ -131,7 +131,7 @@
   <details class="acc" open>
     <summary><h2>Wall / construction type</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
-  <p>The structural system. It drives Disaster Resilience (separate factors per peril) and the build-quality grade used by Durability &amp; Environmental. <strong>Lower peril factors = less expected loss = better;</strong> higher build grade = better. ICF/SIP also get extra envelope credit in the Energy model beyond what the wall code below implies.</p>
+  <p>The structural system. It drives Disaster Resilience (separate factors per peril) and the build-quality grade used by Expected Remaining Life &amp; Environmental. <strong>Lower peril factors = less expected loss = better;</strong> higher build grade = better. ICF/SIP also get extra envelope credit in the Energy model beyond what the wall code below implies.</p>
   <!-- BEGIN AUTOGEN:ref-construction (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
   <div class="table-scroll"><table class="data-table">
     <thead><tr><th>Type</th><th>Wind / seismic</th><th>Flood</th><th>Fire</th><th>Build grade</th><th>Notes</th></tr></thead>
@@ -156,7 +156,7 @@
   <details class="acc" open>
     <summary><h2>Condition</h2><span class="acc-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span></summary>
     <div class="acc-body">
-  <p>Upkeep/deterioration. Multiplies expected loss for every disaster peril (so it affects the score at any age, with no upper cap) and feeds the Durability model.</p>
+  <p>Upkeep/deterioration. Multiplies expected loss for every disaster peril (so it affects the score at any age, with no upper cap) and feeds the Expected Remaining Life model.</p>
   <!-- BEGIN AUTOGEN:ref-condition (managed by scripts/sync_docs.py — edits here are overwritten; run `python scripts/sync_docs.py --write`) -->
   <div class="table-scroll"><table class="data-table">
     <thead><tr><th>Condition</th><th>Loss multiplier</th></tr></thead>

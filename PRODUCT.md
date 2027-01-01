@@ -39,7 +39,7 @@ Success is **public adoption**: people score homes, share labels, and embed the 
 ## Capabilities and Constraints
 
 - **Dimensions, as grouped on the label:**
-  - *Building:* Energy Efficiency, Durability, Environmental Footprint.
+  - *Building:* Energy Efficiency, Expected Remaining Life, Environmental Footprint.
   - *Site and environment:* Disaster Resilience, Infrastructure Burden, Air Quality, Noise, Walkability, Climate Projections, Solar Potential, Water Quality.
   - *Neighborhood context:* Health Impact, Socioeconomic.
 - Disaster Resilience is displayed under the site but depends on both location and construction, and it contributes to both headline grades.

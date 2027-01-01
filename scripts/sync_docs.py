@@ -119,7 +119,7 @@ DIM_META = {
                "factors) + IECC climate zone + construction model",
         res='<span class="tag county">county</span> <span class="tag config">+ config</span>'),
     "durability": dict(
-        measures="Building longevity from materials, build quality &amp; condition",
+        measures="Life left in the major systems, from age, material &amp; condition",
         source="Construction model",
         res='<span class="tag config">config</span>'),
     "environmental": dict(

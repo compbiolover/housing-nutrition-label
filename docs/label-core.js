@@ -57,7 +57,7 @@ window.LabelCore = (function () {
   var DIM_ABOUT = {
     resilience: "The average yearly dollar loss this home faces from flood, wind and tornado, earthquake, and wildfire, as a share of its value. Lower expected loss scores higher.",
     energy: "How much energy the home needs per square foot each year, from its age, construction, and local climate. Less energy scores higher.",
-    durability: "How much life is left in the home's major parts, such as its structure, roof, and systems, from its material, age, and condition. More life left scores higher.",
+    durability: "How much life the home's major parts, such as its structure, roof, and systems, should have left, estimated from age, material, and condition. It doesn't check how well they were built or installed. More life left scores higher.",
     environmental: "The home's yearly climate footprint: carbon from its energy use and its building materials, and water use. A smaller total scores higher.",
     infrastructure: "What this home pays in property tax and utility fees, compared with what it costs the public to serve it with roads, water, sewer, fire, and police. The typical US home covers about two-thirds of its cost. Covering more scores higher.",
     health: "How healthy the people in this neighborhood are, across chronic disease and other health measures, compared with neighborhoods nationwide. A healthier neighborhood scores higher.",
@@ -663,14 +663,14 @@ window.LabelCore = (function () {
         + barGroup("Change", change(s.delta), (s.points || []).map(function (p) {
             return barRow(p.label || p.t, p.score);
           }).join(""));
-      // The Building grade moves only because Durability does, so it sits here.
+      // The Building grade moves only because Expected Remaining Life does, so it sits here.
       if (k === "durability" && graded.length) {
         html += barGroup("What that does to the Building grade", '<span class="flat">Rank against US homes</span>',
           graded.map(function (p) {
             var r = Math.round(p.building_score);
             return barRow("As of " + p.year, p.building_score, p.building_national_grade, r + ordSuffix(r));
           }).join(""))
-          + '<p class="scale-note">Only Durability moves with the calendar. Energy Efficiency follows the era the '
+          + '<p class="scale-note">Only Expected Remaining Life moves with the calendar. Energy Efficiency follows the era the '
           + 'home was built in, and the embodied carbon in Environmental Footprint was fixed at construction.</p>';
       }
       if (s.caveat || s.source || ci) {
