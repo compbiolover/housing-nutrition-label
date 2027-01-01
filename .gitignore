@@ -60,6 +60,8 @@ Your Walk Score API Key.pdf
 
 # NREL ResStock parquet download cache for scripts/build_resstock_eui.py
 .resstock_cache/
+# EIA RECS microdata download cache for scripts/build_drafts.py
+.recs_cache/
 
 # 2022 NSI state files (12 GB) and the packed .bin that scripts/build_nsi_2022.py makes
 /nsi_2022/

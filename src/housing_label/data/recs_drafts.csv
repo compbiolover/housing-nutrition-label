@@ -1,0 +1,4 @@
+answer,eui_factor,ci_low,ci_high,homes
+never,0.981,0.973,0.988,8510
+sometimes,1.006,0.999,1.013,7860
+often,1.05,1.026,1.074,2126

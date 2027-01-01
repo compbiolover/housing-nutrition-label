@@ -70,6 +70,12 @@ window.LabelForm = (function () {
     { key: "condition", label: "Condition", type: "select", options: [
       ["", "(unknown)"], ["excellent", "Excellent"], ["good", "Good"], ["average", "Average"],
       ["fair", "Fair"], ["poor", "Poor"], ["unsound", "Unsound"]] },
+    { key: "drafts", label: "How often is it drafty?", type: "select", options: [
+      ["", "(unknown)"], ["never", "Never"], ["sometimes", "Some of the time"],
+      ["often", "Most or all of the time"]] },
+    // Bounds are housing_label.simulate.house.ACH50_MIN / ACH50_MAX.
+    { key: "ach50", label: "Blower-door test (ACH50)", type: "number",
+      attrs: 'min="0.05" max="50" step="any" placeholder="if tested, e.g. 3.5"' },
     { key: "sqft", label: "Living area (sqft, per unit)", type: "number",
       attrs: 'min="200" max="20000" step="1" placeholder="one unit, not the whole building"' },
     { key: "value", label: "Home value ($)", type: "number",
@@ -1645,8 +1651,8 @@ window.LabelForm = (function () {
           persistLocation(); setFormBusy(false); render(); applyBuilding(state.building);
           // The two headline grades, not the average that hides them. The payload uses
           // "—" when there's nothing to grade; only a real letter belongs here.
-          var grades = [["building", data.construction_national_grade], ["site", data.location_national_grade]]
-            .filter(function (x) { return /^[ABCDF]$/.test(x[1] || ""); })
+          var grades = [["building", data.construction_range ? data.construction_range.grades : data.construction_national_grade], ["site", data.location_national_grade]]
+            .filter(function (x) { return /^[ABCDF](\u2013[ABCDF])?$/.test(x[1] || ""); })
             .map(function (x) { return x[0] + " " + x[1]; }).join(", ");
           mainStatus.done(rescore ? "Label updated" : "Label ready",
             "Scored " + scoredAt(data) + (grades ? ": " + grades + "." : "."));

@@ -80,7 +80,7 @@ GEOGRAPHY_FIELDS = frozenset({
 
 _TRUTHY = {"1", "true", "t", "yes", "y"}
 _FALSY = {"0", "false", "f", "no", "n"}
-_FLOAT_FIELDS = frozenset({"value", "sqft", "lot_acres"})
+_FLOAT_FIELDS = frozenset({"value", "sqft", "lot_acres", "ach50"})
 _INT_FIELDS = frozenset({"year_built", "units", "stories"})
 _BOOL_FIELDS = frozenset({"owner_occupied", "in_urban_area", "incorporated"})
 

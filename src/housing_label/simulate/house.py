@@ -218,6 +218,11 @@ SEWER_TYPES = ("public", "septic")
 # Default None — unstated keeps the detection rather than asserting anything.
 LOT_CONTEXTS = ("rural", "suburban", "urban")
 
+# Air leakage as a resident can report it, and the blower-door results accepted.
+# The top is the leakiest home ResStock models.
+DRAFTS = ("never", "sometimes", "often")
+ACH50_MIN, ACH50_MAX = 0.05, 50
+
 # ── Detected multi-family building material → resilience factors ───────────────
 # For a building the NSI detects as multi-family, its actual construction material
 # is ground truth and drives resilience better than the (often defaulted) single-
@@ -971,6 +976,13 @@ def build_parser() -> argparse.ArgumentParser:
                         "urban). Overrides the Census urban-area test on the "
                         "geocoded point, which is coarse at a city's fringe. "
                         "Default: detected.")
+    p.add_argument("--ach50", type=float, default=None,
+                   help="Blower-door test result, in air changes per hour at 50 "
+                        "pascals. Replaces the leakage typical of the home's age.")
+    p.add_argument("--drafts", choices=list(DRAFTS), default=None,
+                   help="How often the home is drafty ('often' = most or all of the "
+                        "time). Adjusts Energy by what similar homes giving that answer "
+                        "use in EIA's household survey. Ignored when --ach50 is given.")
     p.add_argument("--sewer", dest="sewer",
                    choices=list(SEWER_TYPES), default=None,
                    help="Wastewater disposal. 'septic' means an on-site field rather "
@@ -1139,6 +1151,8 @@ def resolve_config(args: argparse.Namespace) -> dict:
         "water_source": None, "sewer": "public",
         # Lot context: None = use the Census urban-area detection for the point.
         "lot_context": None,
+        # Air leakage: None = nobody has checked, so Energy assumes a typical home.
+        "ach50": None, "drafts": None,
     }
     cfg = dict(PRESETS[args.preset]) if args.preset else {}
 
@@ -1159,6 +1173,8 @@ def resolve_config(args: argparse.Namespace) -> dict:
         "water_source": getattr(args, "water_source", None),
         "sewer":        getattr(args, "sewer", None),
         "lot_context":  getattr(args, "lot_context", None),
+        "ach50":        getattr(args, "ach50", None),
+        "drafts":       getattr(args, "drafts", None),
     }
     for key, cli_val in CLI_FIELDS.items():
         if cli_val is not None:
@@ -1174,11 +1190,14 @@ def resolve_config(args: argparse.Namespace) -> dict:
     # tap water from a community system it isn't on. Failing loudly here makes the
     # library path behave like the CLI and API paths, which already reject these.
     for key, allowed in (("water_source", WATER_SOURCES), ("sewer", SEWER_TYPES),
-                         ("lot_context", LOT_CONTEXTS)):
+                         ("lot_context", LOT_CONTEXTS), ("drafts", DRAFTS)):
         val = cfg.get(key)
         if val is not None and val not in allowed:
             raise ValueError(
                 f"invalid {key}={val!r}; choose one of: {', '.join(sorted(allowed))}")
+
+    if cfg.get("ach50") is not None and not ACH50_MIN <= cfg["ach50"] <= ACH50_MAX:
+        raise ValueError(f"ach50 must be from {ACH50_MIN} to {ACH50_MAX}")
 
     # Flood zone: CLI > preset. If absent it is auto-derived from the location
     # later (main), so it's no longer required up front.
@@ -2029,6 +2048,7 @@ def dimension_details(cfg: dict, r: dict, label: dict) -> dict:
     details["energy"] = rows(
         ("Energy use intensity", None if eui is None else f"{eui:.1f} kBTU/sqft·yr"),
         ("Est. energy cost", _money(m.get("est_monthly_energy_cost"), "/mo")),
+        ("Air leakage", _air_leakage_text(cfg, label)),
     )
 
     # Durability — component-lifespan drivers.
@@ -2152,6 +2172,32 @@ def dimension_details(cfg: dict, r: dict, label: dict) -> dict:
     return details
 
 
+def _air_leakage_text(cfg: dict, label: dict) -> str:
+    """What the Energy score assumes about leakage, and whether anyone checked."""
+    if cfg.get("ach50") is not None:
+        return f"{cfg['ach50']:g} ACH50 (blower-door test)"
+    if cfg.get("passive_house"):
+        return "Tested for Passive House certification"
+    year = (label.get("building") or {}).get("year_built") or {}
+    age = ("homes of this era" if year.get("status") == "assumed"
+           else f"a {cfg['year_built']} home")
+    if cfg.get("drafts"):
+        return f"Reported {cfg['drafts']} drafty; not tested"
+    return f"Typical for {age}; workmanship not checked"
+
+
+def _construction_range(sens: dict | None) -> dict | None:
+    """The Building grade as the range a guessed year built leaves it in, or None
+    when the year is known or the letter holds across the range."""
+    if not sens or "construction_axis" not in sens["moves"]:
+        return None
+    points = [sens[k] for k in ("low", "current", "high")]
+    grades = sorted({p["grades"]["construction_axis"] for p in points})
+    scores = [p["construction_score"] for p in points]
+    return {"grades": f"{grades[0]}–{grades[-1]}",     # letters sort best first
+            "low": min(scores), "high": max(scores)}
+
+
 def label_payload(cfg: dict, r: dict, label: dict, include_building: bool = True) -> dict:
     """Build the full nutrition-label payload (JSON-serializable) shared by the
     CLI's --json output and the HTTP API.
@@ -2236,6 +2282,7 @@ def label_payload(cfg: dict, r: dict, label: dict, include_building: bool = True
         # above it — this function hands out references throughout, and singling one
         # out for a deep copy would suggest a guarantee the rest does not make.
         sens = label.get("year_built_sensitivity")
+        payload["construction_range"] = _construction_range(sens)
         if sens and payload["building"].get("year_built"):
             payload["building"] = dict(payload["building"])
             payload["building"]["year_built"] = {
@@ -2313,7 +2360,7 @@ def emit_json(cfg: dict, r: dict, label: dict) -> None:
 # details" panel, each with provenance (confirmed / estimated / assumed).
 _EDITABLE_FIELDS = ["year_built", "construction", "foundation", "condition",
                     "sqft", "units", "stories", "lot_acres", "value", "bldg_material",
-                    "water_source", "sewer", "lot_context"]
+                    "water_source", "sewer", "lot_context", "ach50", "drafts"]
 
 
 # Multifamily building efficiency: the fraction of gross floor area that is a
@@ -2590,7 +2637,7 @@ def _year_built_sensitivity(cfg: dict, label: dict, structure: dict, location,
     if any((overrides or {}).get(k) is not None for k in YEAR_BUILT_DRIVEN):
         return None
 
-    def _grades_at(year: int) -> dict | None:
+    def _grades_at(year: int) -> tuple[dict, float | None] | None:
         c = dict(cfg)
         c["year_built"] = year
         try:
@@ -2609,11 +2656,12 @@ def _year_built_sensitivity(cfg: dict, label: dict, structure: dict, location,
         out = {d["key"]: d.get("national_grade")
                for d in l2.get("dimensions", []) if d.get("key") in YEAR_BUILT_DRIVEN}
         out["construction_axis"] = l2.get("construction_national_grade")
-        return out
+        return out, l2.get("construction_score")
 
     low, high = _grades_at(p25), _grades_at(p75)
     if low is None or high is None:
         return None
+    (low, low_score), (high, high_score) = low, high
     # The snapshot's own grades are the third point: a median sitting on a grade
     # boundary can differ from both endpoints even when they agree with each other.
     mid = {d["key"]: d.get("national_grade")
@@ -2626,9 +2674,10 @@ def _year_built_sensitivity(cfg: dict, label: dict, structure: dict, location,
     if not moves:
         return None
     return {
-        "low": {"year": p25, "grades": low},
-        "high": {"year": p75, "grades": high},
-        "current": {"year": median, "grades": mid},
+        "low": {"year": p25, "grades": low, "construction_score": low_score},
+        "high": {"year": p75, "grades": high, "construction_score": high_score},
+        "current": {"year": median, "grades": mid,
+                    "construction_score": label.get("construction_score")},
         "moves": moves,
         "geo_level": dist.get("geo_level"),
     }
@@ -2667,6 +2716,7 @@ def _building_block(cfg: dict, struct: dict, explicit: set, autofilled: dict,
         # unstated None so the scorer can still tell a detection from a statement.
         "water_source": _resolved_water_source(cfg, location), "sewer": cfg.get("sewer"),
         "lot_context": cfg.get("lot_context"),
+        "ach50": cfg.get("ach50"), "drafts": cfg.get("drafts"),
     }
     # A supplied units of 1 is not a real override (1 is the default), so it must
     # not tag the field "confirmed" — especially when NSI detected a multi-unit
@@ -2797,7 +2847,7 @@ _RES_OCC_CLS = "RESIDENTIAL"
 _HOUSE_FIELDS = frozenset({
     "year_built", "construction", "foundation", "condition", "value", "units",
     "sqft", "lot_acres", "bldg_material", "stories", "owner_occupied",
-    "water_source", "sewer", "lot_context",
+    "water_source", "sewer", "lot_context", "ach50", "drafts",
 })
 
 
@@ -2841,8 +2891,8 @@ def build_label_parts(*, address: str | None = None,
     ``fields`` may carry any of the house overrides in ``_HOUSE_FIELDS``:
     ``year_built``, ``construction``, ``foundation``, ``condition``, ``value``,
     ``units``, ``sqft``, ``lot_acres``, ``bldg_material``, ``stories``,
-    ``owner_occupied``, ``water_source``, ``sewer``, ``lot_context``. Anything
-    else raises — so this list has to stay complete, and ``_HOUSE_FIELDS`` is the
+    ``owner_occupied``, ``water_source``, ``sewer``, ``lot_context``,
+    ``ach50``, ``drafts``. Anything else raises — so this list has to stay complete, and ``_HOUSE_FIELDS`` is the
     thing that actually enforces it.
 
     ``geography`` forwards a pre-joined Census geography (county_fips, tract, …)
@@ -2927,6 +2977,7 @@ def build_label_parts(*, address: str | None = None,
         owner_occupied=fields.get("owner_occupied"),
         water_source=fields.get("water_source"), sewer=fields.get("sewer"),
         lot_context=fields.get("lot_context"),
+        ach50=fields.get("ach50"), drafts=fields.get("drafts"),
     )
     for flag in BONUS_FLAGS:            # resilience upgrades → Namespace booleans
         setattr(ns, flag, flag in (upgrades or []))
@@ -3702,6 +3753,7 @@ def main() -> None:
                 year_built=args.year_built, construction=args.construction,
                 foundation=args.foundation, condition=args.condition,
                 value=args.value, sqft=args.sqft, lot_acres=args.lot_acres,
+                ach50=args.ach50, drafts=args.drafts,
             )
         except ValueError as exc:
             parser.error(str(exc))
@@ -3728,6 +3780,7 @@ def main() -> None:
                 year_built=args.year_built, construction=args.construction,
                 foundation=args.foundation, condition=args.condition,
                 value=args.value, sqft=args.sqft, lot_acres=args.lot_acres,
+                ach50=args.ach50, drafts=args.drafts,
             )
         except ValueError as exc:
             parser.error(str(exc))
@@ -3747,6 +3800,7 @@ def main() -> None:
             foundation=args.foundation, condition=args.condition,
             value=args.value, units=args.units, sqft=args.sqft, lot_acres=args.lot_acres,
             bldg_material=args.bldg_material, stories=args.stories,
+            ach50=args.ach50, drafts=args.drafts,
         )
     except NonResidentialProperty as exc:
         # A deliberate refusal, not a usage error — print the guidance to stderr and

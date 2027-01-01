@@ -470,14 +470,17 @@ window.LabelCore = (function () {
     var ranked = axes.some(function (a) { return a.score != null; });
     var html = axes.map(function (a, i) {
       var dims = rowsOf(data, a.kind), g = a.grade || "\u2014";
+      // A guessed year built can leave the Building grade spanning letters. The range is the grade.
+      var span = a.kind === "construction" && a.score != null ? data.construction_range : null;
+      if (span) g = span.grades;
       if (!ranked && !dims.length) return "";
-      var pct = a.score == null ? null : Math.round(a.score);
+      var pct = a.score == null ? null : Math.round(span ? span.high : a.score);
       var also = a.kind === "location" && dims.some(function (d) { return d.key === "resilience"; })
         ? '<p class="scale-note">Disaster Resilience counts toward both Building and Site.</p>' : "";
       // The first one starts open: three rows, and proof that the grades open.
-      return part(a.kind, "axis-cell", '<div><h3 class="axis-cap">' + a.cap + '</h3><p class="part-sub">' + extremes(dims) + '</p></div>'
-        + (ranked ? '<div class="axis-num">' + (pct == null ? "N/A" : pct + ordSuffix(pct) + '<span class="axis-pct">percentile</span>') + '</div>'
-          + '<div class="grade-xl" style="background:' + (GRADE_COLORS[g] || "#64748b") + ';color:' + (GRADE_INK[g] || "#ffffff") + '">' + esc(g) + '</div>' : ""),
+      return part(a.kind, "axis-cell", '<div><h3 class="axis-cap">' + a.cap + '</h3><p class="part-sub">' + (span ? "A range, because the year built is a neighborhood typical." : extremes(dims)) + '</p></div>'
+        + (ranked ? '<div class="axis-num">' + (pct == null ? "N/A" : (span ? Math.round(span.low) + "\u2013" : "") + pct + ordSuffix(pct) + '<span class="axis-pct">percentile</span>') + '</div>'
+          + '<div class="grade-xl' + (span ? " grade-span" : "") + '" style="background:' + (GRADE_COLORS[g] || "#64748b") + ';color:' + (GRADE_INK[g] || "#ffffff") + '">' + esc(g) + '</div>' : ""),
         rowList(dims, data) + also, i === 0);
     }).join("");
     if (ranked) html = '<div class="axis-pair"><div class="axis-lead">Ranked against US homes</div>' + html + '</div>';

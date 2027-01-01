@@ -131,6 +131,7 @@ from housing_label.simulate.house import (
     _NON_RESIDENTIAL_MESSAGE, DENSITY_UNIT_COUNTS, default_timeline_years,
     PRESETS, CONSTRUCTION_FACTOR, FOUNDATION_FACTOR, CONDITION_FACTOR,
     BONUS_FLAGS, ELEVATION_FLAGS, WATER_SOURCES, SEWER_TYPES, LOT_CONTEXTS,
+    DRAFTS, ACH50_MIN, ACH50_MAX,
 )
 
 log = logging.getLogger("housing_label.api")
@@ -145,6 +146,7 @@ _CHOICES = {
     "water_source": set(WATER_SOURCES),
     "sewer": set(SEWER_TYPES),
     "lot_context": set(LOT_CONTEXTS),
+    "drafts": set(DRAFTS),
 }
 
 
@@ -170,7 +172,7 @@ def _validate_point(lat, lon) -> None:
 def _validate_request(*, address, lat, lon, preset, construction, foundation,
                       condition, flood_zone, bldg_material, stories, upgrades,
                       water_source=None, sewer=None, lot_context=None, year_built=None,
-                      **amounts):
+                      ach50=None, drafts=None, **amounts):
     """Shared input validation for /label, /density and /timeline (identical rules).
 
     ``amounts`` are the numeric house fields (value, sqft, …), which must be finite
@@ -188,7 +190,8 @@ def _validate_request(*, address, lat, lon, preset, construction, foundation,
     for name, val in (("preset", preset), ("construction", construction),
                       ("foundation", foundation), ("condition", condition),
                       ("flood_zone", flood_zone), ("water_source", water_source),
-                      ("sewer", sewer), ("lot_context", lot_context)):
+                      ("sewer", sewer), ("lot_context", lot_context),
+                      ("drafts", drafts)):
         _validate(name, val)
     if bldg_material is not None:
         bldg_material = bldg_material.strip().lower()   # normalize once, then validate + forward
@@ -196,6 +199,8 @@ def _validate_request(*, address, lat, lon, preset, construction, foundation,
             raise HTTPException(400, "bldg_material must be one of: wood, masonry, concrete, steel")
     if stories is not None and stories < 1:
         raise HTTPException(400, "stories must be a positive integer")
+    if ach50 is not None and not ACH50_MIN <= ach50 <= ACH50_MAX:
+        raise HTTPException(400, f"ach50 must be from {ACH50_MIN} to {ACH50_MAX}")
     # Out of range, durability would drop the year and score on condition alone:
     # year 3000 turned an F into an A.
     if year_built is not None and not EARLIEST_PLAUSIBLE_YEAR <= year_built <= REFERENCE_YEAR:
@@ -1257,6 +1262,8 @@ def label(
     water_source: str | None = None,
     sewer: str | None = None,
     lot_context: str | None = None,
+    ach50: float | None = None,
+    drafts: str | None = None,
     allow_non_residential: bool = False,
     nonresidential: bool = False,
 ) -> dict:
@@ -1280,7 +1287,7 @@ def label(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built, value=value, units=units, sqft=sqft,
+        ach50=ach50, drafts=drafts, year_built=year_built, value=value, units=units, sqft=sqft,
         lot_acres=lot_acres)
 
     # Geocoder-sourced non-residential screen: the picked suggestion was a
@@ -1298,7 +1305,7 @@ def label(
                  foundation, condition, value, units, sqft, lot_acres, flood_zone,
                  bldg_material, stories, owner_occupied,
                  tuple(upgrade_list),   # already sorted + unique
-                 water_source, sewer, lot_context, allow_non_residential)
+                 water_source, sewer, lot_context, ach50, drafts, allow_non_residential)
 
     def score() -> tuple[dict, bool]:
         with _scoring_errors(cache_key):
@@ -1311,6 +1318,7 @@ def label(
                 bldg_material=bldg_material, stories=stories,
                 owner_occupied=owner_occupied,
                 water_source=water_source, sewer=sewer, lot_context=lot_context,
+                ach50=ach50, drafts=drafts,
             )
         payload = label_payload(cfg, r, lbl)
         # When the scored home IS its own baseline comparable, the delta is 0 by
@@ -1319,7 +1327,7 @@ def label(
         is_self_baseline = _is_self_baseline(
             preset, year_built=year_built, construction=construction,
             foundation=foundation, condition=condition, bldg_material=bldg_material,
-            upgrade_list=upgrade_list,
+            upgrade_list=upgrade_list, ach50=ach50, drafts=drafts,
         )
         _attach_baseline_cost(payload, lbl, cfg, self_baseline=is_self_baseline)
         _attach_detached_cost(payload, r, cfg)   # multi-unit → density-dividend line
@@ -1343,7 +1351,7 @@ _BASELINE_SIZE_FIELDS = ("sqft", "value", "units", "stories", "lot_acres")
 
 
 def _is_self_baseline(preset, *, year_built, construction, foundation, condition,
-                      bldg_material, upgrade_list) -> bool:
+                      bldg_material, upgrade_list, ach50=None, drafts=None) -> bool:
     """True when a scored home already IS its own baseline comparable, so the cost
     delta is 0 and the second scoring pass can be skipped.
 
@@ -1366,6 +1374,7 @@ def _is_self_baseline(preset, *, year_built, construction, foundation, condition
         and (condition is None or condition == b["condition"])
         and bldg_material is None            # baseline is single-family (no material)
         and not upgrade_list
+        and ach50 is None and drafts is None
     )
 
 
@@ -1578,6 +1587,8 @@ def label_sheet(
     water_source: str | None = None,
     sewer: str | None = None,
     lot_context: str | None = None,
+    ach50: float | None = None,
+    drafts: str | None = None,
     allow_non_residential: bool = False,
     nonresidential: bool = False,
     theme: str = "light",
@@ -1617,7 +1628,8 @@ def label_sheet(
         sqft=sqft, lot_acres=lot_acres, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, owner_occupied=owner_occupied,
         upgrades=upgrades, water_source=water_source, sewer=sewer,
-        lot_context=lot_context, allow_non_residential=allow_non_residential,
+        lot_context=lot_context, ach50=ach50, drafts=drafts,
+        allow_non_residential=allow_non_residential,
         nonresidential=nonresidential,
     )
     # Both free-text parameters are caller input landing in a document a browser
@@ -1779,6 +1791,8 @@ def density(
     water_source: str | None = None,
     sewer: str | None = None,
     lot_context: str | None = None,
+    ach50: float | None = None,
+    drafts: str | None = None,
 ) -> dict:
     """Compare this parcel at several densities (fixed lot, vary dwelling units).
 
@@ -1793,7 +1807,7 @@ def density(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built, value=value, per_unit_value=per_unit_value,
+        ach50=ach50, drafts=drafts, year_built=year_built, value=value, per_unit_value=per_unit_value,
         sqft=sqft, lot_acres=lot_acres)
 
     unit_counts = None
@@ -1817,7 +1831,7 @@ def density(
                  preset, construction, year_built,
                  foundation, condition, value, per_unit_value, sqft, lot_acres,
                  flood_zone, bldg_material, stories, tuple(upgrade_list),   # sorted + unique
-                 water_source, sewer, lot_context,
+                 water_source, sewer, lot_context, ach50, drafts,
                  tuple(unit_counts) if unit_counts is not None else None)
 
     def score() -> tuple[dict, bool]:
@@ -1830,6 +1844,7 @@ def density(
                 condition=condition, value=value, sqft=sqft, lot_acres=lot_acres,
                 bldg_material=bldg_material, stories=stories,
                 water_source=water_source, sewer=sewer, lot_context=lot_context,
+                ach50=ach50, drafts=drafts,
             )
         return result, bool(result.get("structure_unavailable"))
 
@@ -1867,6 +1882,8 @@ def timeline(
     water_source: str | None = None,
     sewer: str | None = None,
     lot_context: str | None = None,
+    ach50: float | None = None,
+    drafts: str | None = None,
 ) -> dict:
     """How this address's label moves through time (fixed address, vary time).
 
@@ -1883,7 +1900,7 @@ def timeline(
         foundation=foundation, condition=condition, flood_zone=flood_zone,
         bldg_material=bldg_material, stories=stories, upgrades=upgrades,
         water_source=water_source, sewer=sewer, lot_context=lot_context,
-        year_built=year_built, value=value, units=units, sqft=sqft,
+        ach50=ach50, drafts=drafts, year_built=year_built, value=value, units=units, sqft=sqft,
         lot_acres=lot_acres)
 
     year_list = None
@@ -1907,7 +1924,7 @@ def timeline(
     cache_key = ("timeline", _key_addr(address), _key_coord(lat), _key_coord(lon),
                  preset, construction, year_built, foundation, condition, value,
                  sqft, lot_acres, flood_zone, units, bldg_material, stories,
-                 tuple(upgrade_list), water_source, sewer, lot_context,
+                 tuple(upgrade_list), water_source, sewer, lot_context, ach50, drafts,
                  tuple(year_list) if year_list is not None else None)
 
     fields = {k: v for k, v in (
@@ -1916,7 +1933,7 @@ def timeline(
         ("sqft", sqft), ("lot_acres", lot_acres), ("units", units),
         ("bldg_material", bldg_material), ("stories", stories),
         ("water_source", water_source), ("sewer", sewer),
-        ("lot_context", lot_context),
+        ("lot_context", lot_context), ("ach50", ach50), ("drafts", drafts),
     ) if v is not None}
 
     def score() -> tuple[dict, bool]:

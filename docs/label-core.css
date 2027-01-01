@@ -94,10 +94,12 @@
 /* "80th" alone needs its unit. */
 .label-card .axis-pct { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-top: 0.2rem; }
 .label-card .grade-xl { width: 56px; height: 56px; line-height: 56px; text-align: center; font-weight: 900; font-size: 2rem; }
+.label-card .grade-xl.grade-span { font-size: 1.15rem; }
 @container (max-width: 430px) {
   .label-card .axis-cap { font-size: 1.35rem; }
   .label-card .axis-num { font-size: 1.35rem; }
   .label-card .grade-xl { width: 48px; height: 48px; line-height: 48px; font-size: 1.7rem; }
+  .label-card .grade-xl.grade-span { font-size: 1rem; }
 }
 /* The narrowest phones: the rows take the whole width. */
 @container (max-width: 330px) {

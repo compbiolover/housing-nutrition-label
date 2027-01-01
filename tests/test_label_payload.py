@@ -50,7 +50,7 @@ def test_payload_carries_confidence_channel():
     cfg, r, label = _parts()
     p = label_payload(cfg, r, label)
     assert p["confidence"] == {
-        "resilience": "high", "energy": "high",
+        "resilience": "high", "energy": "moderate",
         "socioeconomic": "low", "climate": "moderate",
     }, p["confidence"]
     assert p["bands"] == {"climate": {"low": 47.0, "high": 49.6}}, p["bands"]

@@ -39,6 +39,7 @@ def _mock_label(scores=None, notes=None, metrics=None):
             "water": "EPA SDWIS drinking-water compliance (county 47157)",
         },
         "metrics": metrics if metrics is not None else {
+            "air_leakage_tested": True,
             "Climate band (SSP2-4.5–5-8.5, mid-century)": "49.6–47.0",
         },
     }
@@ -178,6 +179,21 @@ def test_the_note_only_goes_where_correcting_the_details_would_actually_help():
             f"{key}'s note promises that correcting the building details resolves "
             f"the cap, but with every driver observed it is still {after[key]}. "
             f"Either the note does not belong on {key} or the tier is wrong.")
+
+
+def test_energy_needs_a_leakage_test_however_good_the_records_are():
+    """A new house with a perfect county record can still be badly sealed."""
+    label = _with_building("observed")
+    label["metrics"]["air_leakage_tested"] = False
+    assert confidence_for_label(label)["energy"] == "moderate"
+    assert confidence_for_label(label)["durability"] == "high"
+    assert "blower-door" in confidence_notes_for_label(label)["energy"]
+    # Untested AND assumed: fixing the details alone would not lift it, so the note
+    # that promises it would must not be the one shown.
+    label = _with_building("assumed")
+    label["metrics"]["air_leakage_tested"] = False
+    note = confidence_notes_for_label(label)["energy"]
+    assert "blower-door" in note and "neighborhood typical" not in note
 
 
 def test_a_dimension_capped_for_its_band_does_not_claim_a_standin_caused_it():
