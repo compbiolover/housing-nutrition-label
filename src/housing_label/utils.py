@@ -476,7 +476,7 @@ _SHARED_HOST_RE = re.compile(r"^services\d*\.arcgis\.com$")
 # reader is told when one of them is missing from their label, so they are the
 # publisher's name for the data, not ours — "CDC PLACES", not "health".
 DATASET_NAMES = {
-    "github.com": "the USACE National Structure Inventory (2022 release)",
+    "github.com": "the USACE National Structure Inventory (2026 release)",
     "hazards.fema.gov": "the FEMA National Flood Hazard Layer",
     "earthquake.usgs.gov": "the USGS seismic hazard service",
     "chronicdata.cdc.gov": "CDC PLACES",

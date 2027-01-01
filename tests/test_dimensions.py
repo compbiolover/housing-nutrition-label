@@ -96,7 +96,7 @@ def test_detected_multifamily_autofills_value_per_door():
             climate_zone=None, egrid_subregion="CAMX", egrid_factor=None,
             climate_projection=None, wildfire=None, structure_type=structure_type,
             num_units=20 if structure_type == "multifamily" else 1, stories=6,
-            bldg_material="concrete", structure_source="NSI 2022", notes=None)
+            bldg_material="concrete", structure_source="NSI 2026", notes=None)
 
     def cfg_for(structure_type):
         with mock.patch("housing_label.simulate.location.resolve_location",
@@ -610,7 +610,7 @@ def test_density_comparison_threads_material_and_stories():
             tract=None, place_label="Knox", in_urban_area=True, climate_zone=None,
             egrid_subregion="SRTV", egrid_factor=None, climate_projection=None, wildfire=None,
             structure_type="single_family", num_units=1, stories=1, bldg_material="wood",
-            structure_source="NSI 2022", notes=None)
+            structure_source="NSI 2026", notes=None)
 
     def resilience(scn):
         dims = scn.get("dimensions") or []

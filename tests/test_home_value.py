@@ -73,7 +73,7 @@ def test_autofill_uses_tract_value_and_source():
         county_name="LA", tract="06037700801", place_label="BH", in_urban_area=True,
         climate_zone=None, egrid_subregion="CAMX", egrid_factor=None,
         climate_projection=None, wildfire=None, structure_type="single_family",
-        num_units=1, stories=1, bldg_material=None, structure_source="NSI 2022", notes=None)
+        num_units=1, stories=1, bldg_material=None, structure_source="NSI 2026", notes=None)
     fake = {"06037700801": 1_700_000.0, "06037": 780_000.0, "00000": 300_000.0}
 
     def run():

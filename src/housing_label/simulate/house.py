@@ -1793,7 +1793,7 @@ def _approx_caveats(location, cfg: dict | None = None,
         detail = ""
         if detected_mf:
             # Report NSI's *detected* unit count here (not a caller override) so the
-            # "from the 2022 National Structure Inventory" attribution stays honest.
+            # "from the 2026 National Structure Inventory" attribution stays honest.
             # When the count is only estimated (NSI mislabeled the complex and we
             # recognized it from the building cluster), say so and prompt to confirm.
             det_n = getattr(location, "num_units", None)
@@ -1805,7 +1805,7 @@ def _approx_caveats(location, cfg: dict | None = None,
             detail = (" This address was recognized as a multi-unit building" + unit_str
                       + (", from FEMA's building footprints."
                          if getattr(location, "structure_source", None) == "USA Structures"
-                         else ", from the 2022 National Structure Inventory."))
+                         else ", from the 2026 National Structure Inventory."))
         # The material/height-driven Resilience & Durability adjustments only run when
         # we actually have both — for a detected building NSI may give an unusable
         # material ("other") or no stories, so gate the "full" caveat on the values
@@ -2460,9 +2460,9 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     # as such and drop one confidence notch. Decided by the same predicate used to
     # divide, so it can't mis-tag a 0-sqft or rounding-equal record.
     if sqft_val is not None and _nsi_sqft_divisor(location, units) is not None:
-        sqft_src, sqft_conf = "NSI 2022 · building area ÷ units, less common area (per unit)", "moderate" if observed else "low"
+        sqft_src, sqft_conf = "NSI 2026 · building area ÷ units, less common area (per unit)", "moderate" if observed else "low"
     else:
-        sqft_src, sqft_conf = "NSI 2022 · structure record", "high" if observed else "moderate"
+        sqft_src, sqft_conf = "NSI 2026 · structure record", "high" if observed else "moderate"
     # Where the year comes from when nobody has told us. Every candidate is an area
     # typical, not a measurement: NSI's med_yr_blt is, in its own documentation, "the
     # median year built of structures within the Census tract", and the ACS row is
@@ -2487,7 +2487,7 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     nsi_year = getattr(location, "year_built", None)
     acs_year = dist.get("year_built")
     acs_src = dist.get("source") or "area typical year built (ACS) — not this building's"
-    nsi_src = "census-tract median year built (NSI 2022) — not this building's"
+    nsi_src = "census-tract median year built (NSI 2026) — not this building's"
     if acs_year is not None and dist.get("resolved"):
         yb_val, yb_src = acs_year, acs_src
     elif nsi_year is not None:
@@ -2497,11 +2497,11 @@ def _autofill_construction_from_nsi(cfg: dict, explicit: set, location,
     plan = [
         ("year_built",   yb_val, yb_src, "low", "assumed"),
         ("sqft",         sqft_val, sqft_src, sqft_conf),
-        ("construction", getattr(location, "construction", None), "NSI 2022 · material class (coarse estimate)", "low"),
-        ("foundation",   getattr(location, "foundation", None), "NSI 2022 · structure record", "moderate" if observed else "low"),
+        ("construction", getattr(location, "construction", None), "NSI 2026 · material class (coarse estimate)", "low"),
+        ("foundation",   getattr(location, "foundation", None), "NSI 2026 · structure record", "moderate" if observed else "low"),
         # NSI already returns stories; previously fetched but dropped before the
         # embodied model, so real addresses were scored as 1-story. Now wired through.
-        ("stories",      getattr(location, "stories", None), "NSI 2022 · structure record", "moderate" if observed else "low"),
+        ("stories",      getattr(location, "stories", None), "NSI 2026 · structure record", "moderate" if observed else "low"),
     ]
     # An OBSERVED county-assessor record outranks every entry in `plan`, because
     # every entry in `plan` is modeled or typical and this one is a measurement.
@@ -2734,11 +2734,11 @@ def _building_block(cfg: dict, struct: dict, explicit: set, autofilled: dict,
     if location is not None:
         if getattr(location, "num_units", None) and location.num_units != 1 \
                 and "units" not in eff_explicit:
-            detected["units"] = ("NSI 2022 · structure record", "moderate")
+            detected["units"] = ("NSI 2026 · structure record", "moderate")
         if struct.get("stories") is not None and "stories" not in eff_explicit:
-            detected["stories"] = ("NSI 2022 · structure record", "moderate")
+            detected["stories"] = ("NSI 2026 · structure record", "moderate")
         if struct.get("bldg_material") and "bldg_material" not in eff_explicit:
-            detected["bldg_material"] = ("NSI 2022 · structure record", "moderate")
+            detected["bldg_material"] = ("NSI 2026 · structure record", "moderate")
 
     out: dict = {}
     for field, value in vals.items():
@@ -2807,8 +2807,8 @@ class NonResidentialProperty(ValueError):
     of ``ValueError`` so existing callers still treat it as bad input, but the API
     catches it specifically to return a friendly 422 (vs. a generic 400).
 
-    Only fires on a *positive* NSI classification (Hazus COM*/IND*/AGR*/GOV*/…);
-    an unknown building (NSI unavailable or no match) never blocks scoring.
+    Only fires on a *positive* NSI classification (Hazus COM*/IND*/GOV*/…);
+    an unknown building (NSI unavailable, no match, or a farm) never blocks scoring.
     ``structure_type`` carries the coarse category for the caller's message.
     """
 
@@ -3036,13 +3036,12 @@ def build_label_parts(*, address: str | None = None,
     #   * As a VETO over an NSI non-residential call — an OCC_CLS of "Residential" on
     #     the footprint the address actually lands on means the two national datasets
     #     disagree about one building, and refusing is the costlier error. NSI's
-    #     occupancy is modeled, not observed, wherever `attr_source` isn't "P", and it
-    #     systematically types rural farmhouses as AGR1 (verified: 1614
-    #     Jenkinsville-Jamestown Rd, Dyersburg TN — a 3,483 sqft home whose NSI record
-    #     is a modeled AGR1, while the USA Structures footprint containing the rooftop
-    #     geocode 2.9 m away is "Residential"). The veto needs that positive
-    #     "Residential"; a genuine barn or grain store classes as "Agriculture" and is
-    #     still refused, as is a footprint that is unmapped or "Unclassified".
+    #     occupancy is modeled, not observed, wherever `attr_source` isn't "P". The veto
+    #     needs that positive "Residential": a footprint that is unmapped or
+    #     "Unclassified" is still refused.
+    #
+    # NSI's farm class (AGR1) is not a non-residential reading: it covers too many
+    # farmhouses, so it arrives here as None and only the tie-breaker can refuse it.
     #
     # (The caller's `nonresidential` flag from the geocoder, handled at the API layer,
     # is a third signal and is unaffected by this veto — it is what catches a stadium

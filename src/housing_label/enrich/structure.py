@@ -4,14 +4,14 @@
 The scoring engine was built on single-family detached parcels and otherwise has
 no idea whether an address is a house, a townhome, a stacked condo, or a 200-unit
 apartment building. This module resolves that from the **USACE National Structure
-Inventory (NSI)** — a keyless national dataset (~123M structures) with, per
+Inventory (NSI)** — a keyless national dataset (~134M structures) with, per
 building, a FEMA Hazus occupancy class, residential unit count, stories, square
 footage, construction material, and year built.
 
-Source: the **2022 release** of NSI, for now. The live NSI API has been down since
-December 2026, so ``scripts/build_nsi_2022.py`` packs the 2022 state files into one
-file on this repository's GitHub releases, and a label downloads only the 0.05-degree
-tile (or few) around its point. Everything read here is 2022 data and is labeled so.
+Source: the **2026 release** of NSI. ``scripts/build_nsi_2026.py`` packs the national
+file into one on this repository's GitHub releases, and a label downloads only the
+0.05-degree tile (or few) around its point, so no label waits on the NSI API (down since
+December 2026). Everything read here is 2026 data and is labeled so.
 The structure whose footprint most likely contains the geocoded location is
 returned (see ``_select_structure``). This is a best-effort enrichment, never a
 hard dependency: when NSI has no structure at the point, ``structure_for_point``
@@ -50,18 +50,18 @@ class NSIUnavailable(RuntimeError):
     fall back to defaults *without* caching the result.
     """
 
-NSI_SOURCE = "NSI 2022"     # what a label calls this data: the release, not just the name
+NSI_SOURCE = "NSI 2026"     # what a label calls this data: the release, not just the name
 
-# The packed 2022 release and the bundled index into it. They are built as a pair: a
+# The packed 2026 release and the bundled index into it. They are built as a pair: a
 # rebuilt file needs a new URL, or deployed indexes point into the wrong bytes.
 NSI_URL = ("https://github.com/compbiolover/housing-nutrition-label/releases/download/"
-           "nsi-2022/nsi_2022.bin")
-NSI_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "nsi_2022_index.npz"
+           "nsi-2026/nsi_2026.bin")
+NSI_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "nsi_2026_index.npz"
 
 TILES_PER_DEG = 20
 STEPS_PER_DEG = 1_000_000       # stored coordinate precision (~0.1 m)
 RECORD = np.dtype([("x", "<u2"), ("y", "<u2"), ("sqft", "<u4"), ("num_story", "<u2"),
-                   ("med_yr_blt", "<u2"), ("occtype", "u1"), ("bldgtype", "u1"),
+                   ("med_yr_blt", "<u2"), ("resunits", "<u2"), ("occtype", "u1"), ("bldgtype", "u1"),
                    ("found_type", "u1"), ("source", "u1")])
 CODES = {
     "occtype": ("", "RES1-1SNB", "RES1-1SWB", "RES1-2SNB", "RES1-2SWB", "RES1-3SNB",
@@ -81,7 +81,7 @@ _BOX_DEG = 0.0010
 _BOX_DEG_WIDE = 0.0028
 
 # Hazus RES3 sub-class → representative residential unit count, used only when the
-# NSI ``resunits`` field is missing.
+# NSI ``resunits`` field is missing or says 1.
 _RES3_UNITS = {"RES3A": 2, "RES3B": 3, "RES3C": 7, "RES3D": 14, "RES3E": 30, "RES3F": 75}
 
 # RES3F is "50 or more" with no upper end, so its count comes from floor area where
@@ -111,8 +111,8 @@ _FOUND_TYPE = {"S": "slab", "C": "crawl", "B": "full-basement", "P": "crawl",
                "I": "crawl", "F": "slab", "W": "partial-basement"}
 
 
-def _classify(occtype: str) -> str:
-    """Hazus occupancy string → coarse structure_type category."""
+def _classify(occtype: str) -> str | None:
+    """Hazus occupancy string → coarse structure_type category, None when it can't say."""
     occ = (occtype or "").upper()
     if occ.startswith("RES1"):
         return "single_family"
@@ -122,19 +122,26 @@ def _classify(occtype: str) -> str:
         return "multifamily"
     if occ.startswith(("RES4", "RES5", "RES6")):
         return "other_residential"
+    if occ.startswith("AGR"):
+        # The 2026 release files about 1 rural home in 10 as a farm building (FEMA calls
+        # 98 of 116 sampled ones Residential), so FEMA's footprint class decides.
+        return None
     return "non_residential"
 
 
 def _units_for(occtype: str, resunits, sqft=None) -> int | None:
-    """Best residential unit count: NSI ``resunits`` if present (the 2022 release has
-    none), else floor area for the open-ended RES3F, else the RES3 bin."""
+    """Best residential unit count: NSI ``resunits`` if usable, else floor area for the
+    open-ended RES3F, else the RES3 bin.
+
+    More than half of the 2026 RES3A (two-unit) records say 1 unit. That contradicts their
+    class, which the 2022 release mostly agrees with, so the class's count stands."""
+    bin_ = (occtype or "").upper()[:5]
     try:
         n = int(round(float(resunits)))
-        if n > 0:
+        if n > (1 if bin_ in _RES3_UNITS else 0):
             return n
     except (TypeError, ValueError):
         pass
-    bin_ = (occtype or "").upper()[:5]
     if bin_ == "RES3F" and sqft:
         return max(_RES3F_MIN, round(sqft / _RES3F_SQFT_PER_UNIT))
     return _RES3_UNITS.get(bin_)
@@ -273,7 +280,8 @@ def _nsi_query(lat: float, lon: float, half: float) -> list[dict]:
             for i in np.flatnonzero((x >= west) & (x <= east) & (y >= south) & (y <= north)):
                 out.append({
                     "x": x[i] / STEPS_PER_DEG - 180, "y": y[i] / STEPS_PER_DEG - 90,
-                    **{k: int(t[k][i]) or None for k in ("sqft", "num_story", "med_yr_blt")},
+                    **{k: int(t[k][i]) or None
+                       for k in ("sqft", "num_story", "med_yr_blt", "resunits")},
                     **{k: CODES[k][t[k][i]] for k in CODES}})
     return out
 
@@ -448,11 +456,11 @@ def structure_for_point(lat: float, lon: float,
     structure is a mislabeled house).
 
     Result keys: ``structure_type`` (single_family | manufactured | multifamily |
-    other_residential | non_residential), ``num_units``, ``stories``, ``sqft``,
+    other_residential | non_residential | None for a farm), ``num_units``, ``stories``, ``sqft``,
     ``bldg_material``, ``construction`` (coarse single-family wall type from the
     Hazus material class), ``foundation`` (from NSI ``found_type``), ``occtype``
     (raw Hazus), ``year_built`` (a census-area median, an estimate), ``attr_source``
-    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI 2022``),
+    (NSI provenance: ``P`` = parcel/observed, else modeled), ``source`` (``NSI 2026``),
     ``detection`` (``nsi`` | ``nsi-cluster``), ``units_confidence`` (``detected`` |
     ``estimated``).
 

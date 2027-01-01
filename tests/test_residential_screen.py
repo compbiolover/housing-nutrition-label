@@ -144,8 +144,8 @@ def test_residential_footprint_vetoes_nsi_non_residential():
     """A positive 'Residential' OCC_CLS on the addressed footprint outvotes an NSI
     non-residential classification: the two national datasets disagree about one
     building, and NSI's occupancy is modeled, not observed. Regression guard for
-    1614 Jenkinsville-Jamestown Rd, Dyersburg TN — a rural home NSI types AGR1
-    while the USA Structures footprint at the rooftop geocode is Residential."""
+    1614 Jenkinsville-Jamestown Rd, Dyersburg TN — a rural home the live NSI
+    typed non-residential while the USA Structures footprint at the rooftop geocode is Residential."""
     assert _scores(location=_loc("non_residential", occ_cls="Residential")) is not None
 
 
