@@ -45,6 +45,7 @@ from housing_label.utils import isna
 from housing_label.score.all_dimensions import (
     ENERGY_XS, ENERGY_YS, INFRA_XS, INFRA_YS, score_to_grade,
 )
+from housing_label.data.resstock_eui import air_leakage_factor
 from housing_label.enrich.energy import base_eui, model_parcel_energy
 from housing_label.enrich.durability import model_parcel_durability
 from housing_label.enrich.environmental import model_parcel_environment
@@ -445,6 +446,11 @@ def _adjusted_energy(cfg: dict, row: dict, climate_zone: str | None = None,
     factor *= ENVELOPE_EUI_FACTOR.get(cfg["construction"], 1.0)
     if cfg.get("passive_house"):
         factor *= PASSIVE_HOUSE_EUI_FACTOR
+    leak = air_leakage_factor(climate_zone, energy["energy_vintage_bin"], building_type,
+                              cfg.get("ach50"), cfg.get("drafts"))
+    # The envelope credits above already include airtightness, so a tight result
+    # cannot be credited on top of them. A leaky one still counts against the home.
+    factor = min(factor, leak) if leak < 1 else factor * leak
 
     # The monthly cost is proportional to energy use, so it scales by the same
     # factor as the EUI/kWh/therms (keeps the displayed cost consistent with the
@@ -581,6 +587,8 @@ def compute_construction_dimensions(cfg: dict, climate_zone: str | None = None,
     metrics = {
         "eui_kbtu_sqft_yr": eui,
         "est_monthly_energy_cost": energy.get("est_monthly_energy_cost"),
+        # Passive House certification requires a blower-door test.
+        "air_leakage_tested": cfg.get("ach50") is not None or bool(cfg.get("passive_house")),
         "fiscal_ratio": None if fr is None or isna(fr) else round(float(fr), 2),
         "est_annual_infra_cost": infra.get("est_annual_infra_cost"),
         "est_property_tax": infra.get("est_property_tax"),

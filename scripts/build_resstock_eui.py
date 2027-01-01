@@ -20,6 +20,11 @@ no new runtime dependency):
     median EUI ratio vs. the cell's overall median, computed within Single-Family
     Detached — a climate-controlled deviation that keeps base_eui × factor unbiased.
 
+``src/housing_label/data/resstock_infiltration.csv``  (building_type, zone_digit,
+    vintage_bin, ach50_p50, ach50_p75, eui_per_ach50) — how leaky homes of that
+    kind are, and the share of a typically leaky home's site energy that one more
+    ACH50 costs. Read only when somebody reports a blower-door result or drafts.
+
 Source (keyless, public)
 ------------------------
 NREL ResStock 2024 (TMY3 release 2) baseline — one row per modeled dwelling
@@ -62,6 +67,7 @@ from scripts._common import download  # noqa: E402
 _DATA = pathlib.Path(__file__).resolve().parents[1] / "src" / "housing_label" / "data"
 OUT_EUI = _DATA / "resstock_eui.csv"
 OUT_FACTORS = _DATA / "resstock_factors.csv"
+OUT_INFILTRATION = _DATA / "resstock_infiltration.csv"
 
 BASELINE_URL = (
     "https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/"
@@ -77,6 +83,9 @@ KWH_TO_KBTU = 3.412
 # median). Below the floor the cell is omitted; the loader falls back to the robust
 # digit-zone / all-vintage / detached aggregates instead.
 MIN_SAMPLES = 30
+# A slope needs far more samples than a median does; below this the loader uses the
+# building type's all-vintage row.
+MIN_SLOPE_SAMPLES = 500
 
 # ResStock RECS building type → the model's coarser dwelling category. A label not
 # listed here fails the build (see main) rather than being silently dropped.
@@ -133,16 +142,40 @@ def _hvac_label(heating_type: str, heating_fuel: str) -> str | None:
 COLS = ["in.geometry_building_type_recs", "in.ashrae_iecc_climate_zone_2004",
         "in.vintage", "in.sqft", "out.site_energy.total.energy_consumption.kwh",
         "in.geometry_foundation_type", "in.hvac_heating_type", "in.heating_fuel",
-        "weight"]
+        "in.infiltration", "weight"]
 
 
-def _weighted_median(values, weights) -> float:
+def _weighted_median(values, weights, q: float = 0.5) -> float:
     import numpy as np
     v = np.asarray(values, dtype=float)
     w = np.asarray(weights, dtype=float)
     order = np.argsort(v)
     v, w = v[order], w[order]
-    return float(np.interp(0.5 * w.sum(), np.cumsum(w), v))
+    return float(np.interp(q * w.sum(), np.cumsum(w), v))
+
+
+def _infiltration_row(g) -> tuple[float, float, float]:
+    """(median ACH50, 75th-percentile ACH50, relative EUI per ACH50) for one cell.
+
+    The slope is a weighted least-squares fit of EUI on ACH50 among homes that match
+    on full zone, vintage, size and heating system, since leakage is itself sampled
+    by vintage, zone and size. It is stated relative to the EUI at the median ACH50,
+    so a home of typical leakage keeps exactly the base EUI.
+    """
+    w = g["weight"]
+    keys = [g[c] for c in ("zone", "in.vintage", "in.sqft", "in.hvac_heating_type",
+                           "in.heating_fuel")]
+
+    def demean(col):
+        return col - (col * w).groupby(keys).transform("sum") / w.groupby(keys).transform("sum")
+
+    x, y = demean(g["ach50"]), demean(g["eui"])
+    slope = float((w * x * y).sum() / (w * x * x).sum())
+    p50 = round(_weighted_median(g["ach50"], w), 1)
+    p75 = round(_weighted_median(g["ach50"], w, 0.75), 1)
+    at_p50 = float((g["eui"] * w).sum() / w.sum()
+                   + slope * (p50 - (g["ach50"] * w).sum() / w.sum()))
+    return p50, p75, round(slope / at_p50, 4)
 
 
 def main() -> int:
@@ -264,6 +297,22 @@ def main() -> int:
         w.writerow(["axis", "key", "factor"])
         for row in factor_rows:
             w.writerow(row)
+
+    # ── Air leakage: how leaky homes are, and what a leak costs ──
+    df["ach50"] = df["in.infiltration"].str.extract(r"^([\d.]+) ACH50$")[0].astype(float)
+    if df["ach50"].isna().any():
+        raise SystemExit("unrecognized ResStock in.infiltration labels: "
+                         f"{sorted(df.loc[df['ach50'].isna(), 'in.infiltration'].astype(str).unique())}")
+    with OUT_INFILTRATION.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["building_type", "zone_digit", "vintage_bin",
+                    "ach50_p50", "ach50_p75", "eui_per_ach50"])
+        for btype in BUILDING_TYPE_ORDER:
+            for digit, g in df[df["btype"] == btype].groupby("digit"):
+                for vb in VINTAGE_ORDER:
+                    cell = g if vb == "unknown" else g[g["vbin"] == vb]
+                    if len(cell) >= MIN_SLOPE_SAMPLES or vb == "unknown":
+                        w.writerow([btype, digit, vb, *_infiltration_row(cell)])
 
     n_bt = len({b for b, _, _ in eui_rows})
     print(f"Wrote {OUT_EUI.relative_to(_DATA.parents[2])} — {len(eui_rows)} EUI cells "

@@ -387,17 +387,21 @@ def _axis_pair(out: list, payload: dict, y: float) -> float:
         grade = payload.get(f"{key}_national_grade") or "—"
         out.append(_rule(y))
         out.append(_t(IN, y + 23, cap, 23, weight=900, fill="var(--ink)"))
+        spread = payload.get(f"{key}_range") if score is not None else None
+        if spread:
+            blurb, grade = "A range, because the year built is a neighborhood typical", spread["grades"]
         out.append(_t(IN, y + 40, blurb, 11, fill="var(--mu)"))
         if score is None:
             out.append(_t(right - 54, y + 32, "Not scored", 17, weight=700,
                           fill="var(--mu)", anchor="end"))
         else:
-            pct = _r(float(score))
-            out.append(_t(right - 133, y + 36, str(pct), 32, weight=900,
+            pct = _r(float(spread["high"] if spread else score))
+            shown = f'{_r(float(spread["low"]))}–{pct}' if spread else str(pct)
+            out.append(_t(right - 133, y + 36, shown, 32, weight=900,
                           fill="var(--ink)", anchor="end"))
             out.append(_t(right - 130, y + 36, f"{_ordinal(pct)} percentile", 11,
                           fill="var(--mu)", weight=600))
-        out.append(_chip(right - 42, y + 5, 42, 42, grade, 25))
+        out.append(_chip(right - 42, y + 5, 42, 42, grade, 18 if spread else 25))
         y += 52
     # Two grades that disagree are the point of splitting them, but a reader shown
     # "A" and "D" with no gloss assumes one of them is wrong.

@@ -108,7 +108,7 @@ Expected Annual Loss (EAL) model combining flood, tornado, seismic, and fire haz
 <details>
 <summary><strong>⚡ Energy Efficiency</strong>: modeled Energy Use Intensity</summary>
 
-Energy Use Intensity (EUI) from NREL ResStock 2024 simulation medians by building type (single-family, multi-family, mobile/manufactured), climate zone, and vintage, adjusted for the home's size, construction, and (ResStock-derived) foundation/heating-system factors.
+Energy Use Intensity (EUI) from NREL ResStock 2024 simulation medians by building type (single-family, multi-family, mobile/manufactured), climate zone, and vintage, adjusted for the home's size, construction, and (ResStock-derived) foundation/heating-system factors. Air leakage is assumed typical for the home's age unless you give a blower-door result (`ach50`) or report noticeable drafts (`drafts=noticeable`).
 
 </details>
 
@@ -242,7 +242,10 @@ The measurement feeds back into the label rather than only being published. Wher
 dimension's grade was measured as sensitive to construction provenance — durability
 differs from the assessor's answer 37.3% of the time in Cook and 50.5% in DC when
 the profile is a neighborhood typical, and energy 37.3% and 32.6% — its confidence
-tier is now capped at Moderate until the building's own details are known. Resilience is deliberately exempt: it moved on 2.8% of the
+tier is now capped at Moderate until the building's own details are known. Energy stays
+capped until a blower-door result is given too, since no record measures workmanship.
+When the year built is a typical and the Building grade depends on it, the label shows
+that grade as a range (`construction_range` in the API payload). Resilience is deliberately exempt: it moved on 2.8% of the
 Cook sample and 8.7% of the DC one — separate samples, not a paired comparison — so
 the vintage reaches its letter only at the margin, and capping it would understate a
 signal the measurement says is strong.

@@ -117,6 +117,9 @@ def _clip(text: str, limit: int = MAX_ADDRESS) -> str:
 def _axis(payload: dict, key: str) -> tuple[str, int | None]:
     """The (grade, percentile) pair for one headline axis.
 
+    A guessed year built can leave the grade spanning letters: that range is the
+    grade, and it has no single percentile.
+
     Falls back to an em dash and None rather than inventing a grade: an axis can
     legitimately be unscored (offline, or a parcel with no tract), and a badge
     that printed "F" for "we don't know" would be a libel about somebody's house.
@@ -124,6 +127,9 @@ def _axis(payload: dict, key: str) -> tuple[str, int | None]:
     grade = payload.get(f"{key}_national_grade")
     grade = grade if grade in GRADE_COLORS else "—"
     score = payload.get(f"{key}_score")
+    spread = payload.get(f"{key}_range")
+    if spread and score is not None:
+        return spread["grades"], None
     return grade, (None if score is None else round(float(score)))
 
 
@@ -154,7 +160,8 @@ def _chip(x: float, y: float, w: float, h: float, grade: str, size: float) -> st
     bg = GRADE_COLORS.get(grade, UNSCORED)
     ink = GRADE_INK.get(grade, UNSCORED_INK)
     return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="5" fill="{bg}"/>'
-            f'<text x="{x + w / 2}" y="{y + h / 2}" fill="{ink}" font-size="{size}" '
+            f'<text x="{x + w / 2}" y="{y + h / 2}" fill="{ink}" '
+            f'font-size="{size if len(grade) == 1 else size * 0.8:g}" '
             f'font-weight="700" text-anchor="middle" dominant-baseline="central">'
             f'{_esc(grade)}</text>')
 
@@ -168,7 +175,7 @@ def _full(payload: dict, address: str | None, theme: str) -> str:
         grade, pct = _axis(payload, key)
         x = pad + i * (cell_w + g["axis_gap"])
         y = g["axis_y"]
-        reading = "not scored" if pct is None else f"{pct}{_ordinal(pct)} percentile"
+        reading = "year not known" if len(grade) > 1 else "not scored" if pct is None else f"{pct}{_ordinal(pct)} percentile"
         cells.append(
             f'<rect x="{x}" y="{y}" width="{cell_w}" height="{g["axis_h"]}" rx="6" '
             f'fill="none" stroke="var(--bd)"/>'

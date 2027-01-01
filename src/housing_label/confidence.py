@@ -128,22 +128,28 @@ def confidence_for_label(label: dict) -> dict:
         key = d.get("key")
         if key is None:
             continue
-        reason = _cap_reason(key, d.get("score"), notes.get(key), building)
+        reason = _cap_reason(key, d.get("score"), notes.get(key), building,
+                             _leakage_tested(label))
         tiers[key] = _TIER_FOR_REASON.get(reason, "high")
     return tiers
+
+
+def _leakage_tested(label: dict) -> bool:
+    return bool((label.get("metrics") or {}).get("air_leakage_tested"))
 
 
 # Why a dimension cannot carry the top tier. Ordered: the first that applies is
 # the one that actually caps it, and the later ones would be redundant.
 _TIER_FOR_REASON = {
     "unscored": "low",        # unscored / N/A / placeholder
+    "untested": "moderate",   # nobody has measured the home's air leakage
     "wide_band": "moderate",  # documented wide or scenario band
     "standin": "moderate",    # measured: the letter is often wrong here
 }
 
 
-def _cap_reason(key: str, score, note, building: dict) -> str | None:
-    """Which of the three caps applies to this dimension, or None for High.
+def _cap_reason(key: str, score, note, building: dict, tested: bool) -> str | None:
+    """Which of the caps applies to this dimension, or None for High.
 
     One function rather than a branch in the tier and a separate condition in the
     note, because the two have to agree about *why*. They did not: `environmental`
@@ -157,6 +163,10 @@ def _cap_reason(key: str, score, note, building: dict) -> str | None:
         return "unscored"
     if key in WIDE_BAND_DIMS:
         return "wide_band"
+    # Ahead of the stand-in: for energy, correcting the building details is not
+    # enough on its own, so the note must not promise that it is.
+    if key == "energy" and not tested:
+        return "untested"
     if _rests_on_a_standin(key, building):
         return "standin"
     return None
@@ -201,6 +211,14 @@ STANDIN_NOTE = (" Confidence is held at Moderate here because this dimension is 
                 "building details above resolves it.")
 
 
+# Two houses of the same age, size and materials can leak very differently, and no
+# public record says which one this is.
+UNTESTED_NOTE = (" Confidence is held at Moderate because nobody has measured this "
+                 "home's air leakage: the score assumes workmanship typical of its "
+                 "age. Entering a blower-door test result and the home's real details "
+                 "in the building details resolves it.")
+
+
 def confidence_notes_for_label(label: dict) -> dict:
     """The hover notes, with the stand-in caveat added where the cap applied.
 
@@ -210,14 +228,18 @@ def confidence_notes_for_label(label: dict) -> dict:
     building = label.get("building") or {}
     notes = label.get("location_notes", {}) or {}
     scores = {d.get("key"): d.get("score") for d in label.get("dimensions", [])}
+    tested = _leakage_tested(label)
     out = dict(CONFIDENCE_NOTES)
     for key in _PROVENANCE_SENSITIVE:
         # Only where the stand-in is what actually capped it. A dimension capped
         # for its band, or one with no score at all, is Moderate or Low for a
         # different reason and correcting the building details will not move it.
         if key in out and _cap_reason(key, scores.get(key), notes.get(key),
-                                      building) == "standin":
+                                      building, tested) == "standin":
             out[key] = out[key] + STANDIN_NOTE
+    if _cap_reason("energy", scores.get("energy"), notes.get("energy"),
+                   building, tested) == "untested":
+        out["energy"] += UNTESTED_NOTE
     return out
 
 

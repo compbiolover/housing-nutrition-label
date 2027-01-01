@@ -99,6 +99,8 @@
     .verdict span { flex: 1; }
     .verdict div + div { border-left: 3px solid var(--ln); }
     .verdict b { display: block; font: 400 clamp(5rem, 11vw, 10rem)/1 var(--display); padding: 1.2rem 0 0.4rem 1rem; }
+    /* A range is three characters in a tile sized for one; the line height keeps both tiles level. */
+    .verdict b.span { font-size: clamp(3rem, 11vw, 10rem); line-height: max(5rem, 1em); white-space: nowrap; }
     .verdict span { display: block; background: #fff; color: #1d3461; border-top: 3px solid var(--ln); padding: 0.6rem 1rem 0.7rem; line-height: 1.3; }
     .verdict strong { display: block; font-size: 1.3rem; font-weight: 800; }
     .verdict a { display: none; }
@@ -267,6 +269,9 @@
     var chips = [[data && data.name ? LabelCore.esc(data.name) + " build" : "The building", "construction"], ["The site", "location"]].map(function (x) {
       var g = String((data || {})[x[1] + "_national_grade"] || ""), n = (data || {})[x[1] + "_score"];
       if (!/^[ABCDF]$/.test(g) || n == null) return "";
+      var span = (data || {})[x[1] + "_range"];   // a guessed year built leaves a range
+      if (span) return '<div style="background:#64748b;color:#fff"><b class="span">' + LabelCore.esc(span.grades) + '</b><span><strong>' + x[0]
+        + '</strong>depends on the year built</span></div>';
       return '<div class="grade-' + g.toLowerCase() + '"><b>' + g + '</b><span><strong>' + x[0]
         + '</strong>ranks above ' + Math.round(n) + '% of US homes</span></div>';
     }).join("");
