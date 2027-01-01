@@ -43,6 +43,8 @@ Methodology — component-lifespan / effective-age model
      Condition is weighted slightly higher than the pure-age basket because an
      inspector's rating captures upkeep and component replacements the age model
      cannot see. If only one of the two is available it is used alone.
+     A rating of poor or worse also caps the base at CONDITION_LIMIT of what the
+     same home would get in average condition, so newness cannot hide it.
 
   5. MATERIAL & GRADE MODIFIERS (multiplicative, modest)
      EXTWALL → durable masonry (brick, stone, block, brick veneer) earns a small
@@ -149,6 +151,14 @@ CDU_LABEL = {
 COND_SCORE = {0: 0.0, 1: 20.0, 2: 40.0, 3: 60.0, 4: 80.0, 5: 100.0}
 COND_LABEL = {0: "unsound", 1: "poor", 2: "fair", 3: "average",
               4: "good", 5: "excellent"}
+
+# ── Poor condition limits the score ───────────────────────────────────────────
+# Most a home in this condition may score, as a share of the same home in average
+# condition. Without it an unsound 2024 house (42) outscored an average 1950 one (36).
+# Measured by scripts/calibrate_condition_limits.py: Allegheny County's assessed
+# building value by condition, like for like. "Fair" is absent because the blend
+# already cuts at least that much (homes since 1986: county 0.88, blend 0.74-0.85).
+CONDITION_LIMIT = {"poor": 0.49, "very poor": 0.32, "unsound": 0.20}
 
 # ── EXTWALL → (durability class, multiplicative factor) ───────────────────────
 WALL_FACTOR = {
@@ -346,6 +356,9 @@ def model_parcel_durability(row: dict, mf_material: str | None = None,
     # --- Blend condition and age into the base score ---
     if cond_s is not None and age_s is not None:
         base = COND_WEIGHT * cond_s + AGE_WEIGHT * age_s
+        if cond_label in CONDITION_LIMIT:
+            average = COND_WEIGHT * COND_SCORE[3] + AGE_WEIGHT * age_s
+            base = min(base, CONDITION_LIMIT[cond_label] * average)
     elif age_s is not None:
         base = age_s
     else:

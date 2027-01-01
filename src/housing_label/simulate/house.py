@@ -990,7 +990,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--building-material", dest="bldg_material",
                    choices=["wood", "masonry", "concrete", "steel"], default=None,
                    help="Structural shell material for a multi-unit building (drives "
-                        "Resilience/Durability when NSI didn't detect the building).")
+                        "Resilience and Expected Remaining Life when NSI didn't detect the building).")
     p.add_argument("--stories",    type=_positive_int,   default=None,
                    help="Number of floors. Drives floor-aware flood and the embodied-"
                         "carbon footprint (foundation + roof per m2 of floor).")
@@ -1814,7 +1814,7 @@ def _approx_caveats(location, cfg: dict | None = None,
             caveats.append(
                 "Multi-unit building: scored in its building context — Energy uses the "
                 "measured multi-family EUI for its type, Resilience its material and "
-                "height, Durability its shared structural shell, Infrastructure its unit density, and "
+                "height, Expected Remaining Life its shared structural shell, Infrastructure its unit density, and "
                 "Environmental drops the private-yard water use. The per-unit value is "
                 "an income-based value-per-door estimate (local rent capitalized by the "
                 "income / cap-rate method), a neighborhood-average approximation rather "
@@ -1827,7 +1827,7 @@ def _approx_caveats(location, cfg: dict | None = None,
             caveats.append(
                 "Multi-unit building: Energy (multi-family EUI), Infrastructure (per-unit "
                 "density), Environmental (no private-yard water), and the per-unit "
-                "value-per-door estimate reflect it, but Resilience and Durability still "
+                "value-per-door estimate reflect it, but Resilience and Expected Remaining Life still "
                 "use single-family assumptions — add the building's "
                 + " and ".join(missing) + " to score those too. Figures are approximate "
                 "for an apartment, townhome, or condo." + detail

@@ -397,7 +397,7 @@ def test_the_card_shows_both_grades():
     # Two distinct grades, each in its own cell — not the composite twice.
     cells = html.split('class="part axis-cell"')[1:3]
     # Each grade is the heading of the scores behind it.
-    assert "Durability" in cells[0] and "Noise" in cells[1]
+    assert "Expected Remaining Life" in cells[0] and "Noise" in cells[1]
     assert html.count('class="dim-row"') == len(p["dimensions"])
     assert f'>{p["construction_national_grade"]}<' in cells[0]
     assert f'>{p["location_national_grade"]}<' in cells[1]

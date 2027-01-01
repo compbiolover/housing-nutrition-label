@@ -83,7 +83,7 @@ The engine scores **thirteen dimensions** (0–100, higher is better) plus a rol
 |---|---|---|
 | 1 | Disaster Resilience | Location + construction |
 | 2 | Energy Efficiency | Construction |
-| 3 | Durability | Construction |
+| 3 | Expected Remaining Life | Construction |
 | 4 | Environmental Footprint | Construction |
 | 5 | Infrastructure Burden | Location |
 | 6 | Health Impact | Neighborhood context |
@@ -113,9 +113,9 @@ Energy Use Intensity (EUI) from NREL ResStock 2024 simulation medians by buildin
 </details>
 
 <details>
-<summary><strong>🏗️ Durability</strong>: component-lifespan / effective-age model</summary>
+<summary><strong>🏗️ Expected Remaining Life</strong>: component-lifespan / effective-age model</summary>
 
-Component-lifespan / effective-age model blending the remaining service life of eight major building systems (structural shell, roof, HVAC, plumbing, electrical, windows, interior finishes, water heater) with the assessor's condition rating (CDU/COND), then adjusted for exterior-wall material and construction grade. Unscored for vacant / non-residential parcels with no building data.
+Component-lifespan / effective-age model blending the remaining service life of eight major building systems (structural shell, roof, HVAC, plumbing, electrical, windows, interior finishes, water heater) with the assessor's condition rating (CDU/COND), then adjusted for exterior-wall material and construction grade. A poor, very poor or unsound rating also caps the score at a share of what the home would score in average condition (`scripts/calibrate_condition_limits.py`). Unscored for vacant / non-residential parcels with no building data.
 
 </details>
 

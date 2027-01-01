@@ -187,7 +187,7 @@ SHELBY_COUNTY_FIPS = "47157"
 DIMENSIONS = [
     ("resilience",     "Disaster Resilience"),
     ("energy",         "Energy Efficiency"),
-    ("durability",     "Durability"),
+    ("durability",     "Expected Remaining Life"),
     ("environmental",  "Environmental Footprint"),
     ("infrastructure", "Infrastructure Burden"),
     ("health",         "Health Impact"),

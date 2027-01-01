@@ -11,6 +11,8 @@ import pathlib
 
 import pandas as pd
 
+import pytest
+
 from housing_label.enrich import durability as D
 
 
@@ -211,3 +213,18 @@ def test_model_parcel_durability_masonry_beats_frame():
     frame = D.model_parcel_durability(_row(YRBLT=1990, CDU="AV", EXTWALL=7))
     stone = D.model_parcel_durability(_row(YRBLT=1990, CDU="AV", EXTWALL=4))
     assert stone["durability_score"] > frame["durability_score"]
+
+
+def test_poor_condition_limits_a_new_home():
+    """A new build year must not hide a failing house (an unsound 2024 home used to
+    outscore a 1950 one in average condition)."""
+    def score(year, cond):
+        return D.model_parcel_durability({"YRBLT": year, "COND": cond})["durability_score"]
+    assert score(2024, 0) < score(1950, 3)
+    assert score(2024, 1) == pytest.approx(0.49 * score(2024, 3), abs=0.1)
+    for year in range(1900, D.REFERENCE_YEAR + 1, 7):
+        by_condition = [score(year, c) for c in range(6)]
+        assert by_condition == sorted(by_condition), (year, by_condition)
+        assert score(year, 0) <= 0.2 * score(year, 3) + 0.1
+    # Fair is left to the blend, which already cuts as much as the county does.
+    assert score(2024, 2) > 0.8 * score(2024, 3)

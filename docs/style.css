@@ -112,7 +112,7 @@ nav ul a:hover, nav ul a.active { text-decoration: underline; text-decoration-th
 .street svg { display: block; width: 100%; height: auto; aspect-ratio: 88 / 240; transition: transform 0.35s cubic-bezier(.16,1,.3,1); }
 .street a:hover svg { transform: translateY(-8px); }
 .street li + li .tag { margin-left: -3px; }
-.street .tag { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 5.6rem;
+.street .tag { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 6rem;
   background: #fff; border: 3px solid var(--ln); padding: 0.35rem 0.4rem; color: #1d3461; }
 .street .name { font-stretch: 62%; font-weight: 800; font-size: 0.9rem; line-height: 1.1; }
 .street .val { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem;
