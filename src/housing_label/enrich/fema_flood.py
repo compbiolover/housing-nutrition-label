@@ -1,20 +1,13 @@
 #!/usr/bin/env python3
 """FEMA flood-zone lookup library.
 
-Queries the FEMA National Flood Hazard Layer for the flood zone at a
-coordinate and classifies it into a simplified risk label. Import
+Finds the FEMA flood zone at a coordinate and its simplified risk label. Import
 ``fetch_flood_zone`` to look up a single point.
 
-API notes
----------
-  Service   : FEMA National Flood Hazard Layer (NFHL) – ArcGIS REST
-  Endpoint  : https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query
-  Layer 28  : Flood Hazard Zones (polygon layer, ~5.5 M features nationwide)
-  Auth      : None – free, public, keyless
-  Rate limit: None officially published; 0.25 s sleep used to be polite
-  inSR      : 4326 (WGS84 lat/lon input)
-  Key fields: FLD_ZONE  – zone code (A, AE, AO, AH, AR, A99, V, VE, X, D, …)
-              ZONE_SUBTY – subtype detail (e.g. "0.2 PCT ANNUAL CHANCE FLOOD HAZARD")
+Source: FEMA's National Flood Hazard Layer, flood hazard zones, as downloaded in January
+2027. ``scripts/build_flood_zones.py`` packs the national layer, thinned to within 2 m,
+into one file on this repository's GitHub releases, and a label downloads only the
+0.05-degree tile around its point, so no label waits on FEMA's map service.
 
 Flood risk classification
 --------------------------
@@ -27,27 +20,18 @@ Flood risk classification
 
 from __future__ import annotations
 
-import json, logging
+import pathlib
+import zlib
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 
 from housing_label import utils
 
-# Module logger only — no logging.basicConfig() at import time: this is library
-# code imported by the API/simulator, and reconfiguring the root logger on import
-# would clobber the host application's logging setup.
-log = logging.getLogger(__name__)
-
-# ── Config ────────────────────────────────────────────────────────────────────
-FEMA_URL    = ("https://hazards.fema.gov/arcgis/rest/services"
-               "/public/NFHL/MapServer/28/query")
-TIMEOUT     = 20      # seconds per HTTP call
-MAX_RETRIES = 3
-BACKOFF     = 2       # exponential back-off multiplier
 
 class FloodDataUnavailable(RuntimeError):
-    """FEMA did not answer. NOT the same as "no flood polygon at this point".
+    """The flood file could not be read. NOT the same as "no flood polygon at this point".
 
     The distinction is the whole point of this class: ``_flood_zone_at`` is
     memoized for the life of the process, and ``lru_cache`` does not memoize a
@@ -65,6 +49,21 @@ SFHA_ZONES  = {
 }
 
 
+# What a packed tile calls each zone, worst first: where FEMA maps a place twice, the
+# first one here wins. Codes start at 1. Changing this means rebuilding the file.
+ZONES = (("VE", "high"), ("V", "high"), ("AE", "high"), ("AO", "high"), ("AH", "high"),
+         ("A", "high"), ("A99", "high"), ("X", "moderate"), ("X", "minimal"),
+         ("D", "unknown"), ("OPEN WATER", "unknown"))
+
+# The packed copy and the bundled index into it. They are built as a pair: a rebuilt file
+# needs a new URL, or deployed indexes point into the wrong bytes.
+FLOOD_URL = ("https://github.com/compbiolover/housing-nutrition-label/releases/download/"
+             "flood-2027-01/flood_zones.bin")
+FLOOD_INDEX = pathlib.Path(__file__).resolve().parents[1] / "data" / "flood_zones_index.npz"
+TILES_PER_DEG = 20
+STEPS_PER_DEG = 100_000         # stored coordinate precision (~1 m)
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def classify_risk(zone: str | None, subtype: str | None) -> str:
     """Map a raw FLD_ZONE + ZONE_SUBTY to a simplified risk label."""
@@ -75,7 +74,7 @@ def classify_risk(zone: str | None, subtype: str | None) -> str:
     if zone in SFHA_ZONES:
         return "high"
     if zone == "X":
-        return "moderate" if "0.2 PCT" in subtype else "minimal"
+        return "moderate" if "0.2" in subtype else "minimal"
     if zone == "D":
         return "unknown"
     # Catch any AR/* variants not explicitly listed
@@ -84,18 +83,58 @@ def classify_risk(zone: str | None, subtype: str | None) -> str:
     return "unknown"
 
 
+def tile_id(col, row):
+    """One number for the tile ``col`` tiles east of -180 and ``row`` north of -90."""
+    return row * 360 * TILES_PER_DEG + col
+
+
+@lru_cache(maxsize=1)
+def _index() -> tuple[np.ndarray, np.ndarray]:
+    """(sorted tile ids, byte offset of each tile's start plus the file's end)."""
+    with np.load(FLOOD_INDEX) as f:
+        return f["tile"], np.concatenate(([0], np.cumsum(f["size"], dtype=np.int64)))
+
+
+@lru_cache(maxsize=32)
+def _tile(col: int, row: int) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """One tile, or None where FEMA has mapped nothing: how many times each zone covers its
+    south-west corner, then each border segment's (zone begun, zone ended) and its
+    (x0, y0, x1, y1) in steps from that corner."""
+    ids, offsets = _index()
+    tid = tile_id(col, row)
+    k = int(np.searchsorted(ids, tid))
+    if k == len(ids) or ids[k] != tid:
+        return None
+    try:
+        left = utils.read_range(FLOOD_URL, int(offsets[k]), int(offsets[k + 1]) - 1)
+    except Exception as exc:  # noqa: BLE001
+        raise FloodDataUnavailable(f"flood zone read failed: {exc}") from exc
+    corner, sides, segments = np.zeros(len(ZONES), np.int64), [], []
+    while left:         # one part from each study that reaches this tile
+        part = zlib.decompressobj()
+        raw, left = part.decompress(left), part.unused_data
+        at = len(ZONES)
+        corner += np.frombuffer(raw, np.int8, at)
+        lines = int.from_bytes(raw[at:at + 4], "little")
+        side = np.frombuffer(raw, np.uint8, 2 * lines, at + 4).reshape(2, lines)
+        numbers = np.frombuffer(raw, np.uint8, offset=at + 4 + 2 * lines).reshape(4, -1).T.tobytes()
+        numbers = np.frombuffer(numbers, "<u4").astype(np.int64)
+        length, steps = numbers[:lines], numbers[lines:]
+        x, y = np.cumsum((steps >> 1 ^ -(steps & 1)).reshape(2, -1), axis=1)
+        line = np.repeat(np.arange(lines), length)
+        i = np.flatnonzero(line[:-1] == line[1:])
+        sides.append(side[:, line[i]])
+        segments.append(np.stack((x[i], y[i], x[i + 1], y[i + 1])))
+    return corner, np.concatenate(sides, axis=1), np.concatenate(segments, axis=1)
+
+
 def fetch_flood_zone(lat: float, lon: float) -> dict:
-    """Query FEMA NFHL layer 28 for the flood zone at (lat, lon).
+    """The flood zone at (lat, lon): a dict with keys 'flood_zone' and 'flood_risk'.
 
-    Returns dict with keys 'flood_zone' and 'flood_risk'.
+    Memoized per rounded point, like the other point enrichers. The dict is copied out
+    so a caller can't mutate the shared entry.
 
-    Memoized per rounded point, like the other point enrichers: a parcel scored
-    several times in one process (the density sweep, a /label followed by a
-    sweep) asks the same question of FEMA each time, and the answer is a static
-    polygon layer. 6 dp ≈ 0.1 m, far finer than the zone polygons. The dict is
-    copied out so a caller can't mutate the shared entry.
-
-    Raises :class:`FloodDataUnavailable` when FEMA could not be reached, so the
+    Raises :class:`FloodDataUnavailable` when the file could not be reached, so the
     outage is not what gets memoized. A point genuinely outside the mapped area
     still returns the unknown dict — that answer is real and worth keeping.
     """
@@ -104,45 +143,29 @@ def fetch_flood_zone(lat: float, lon: float) -> dict:
 
 @lru_cache(maxsize=4096)
 def _flood_zone_at(lat: float, lon: float) -> dict:
-    geometry_json = json.dumps({"x": lon, "y": lat})
-    params = {
-        "geometry":     geometry_json,
-        "geometryType": "esriGeometryPoint",
-        "inSR":         "4326",
-        "spatialRel":   "esriSpatialRelIntersects",
-        "outFields":    "FLD_ZONE,ZONE_SUBTY",
-        "returnGeometry": "false",
-        "f":            "json",
-    }
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            r = utils.http_session().get(FEMA_URL, params=params, timeout=TIMEOUT)
-            r.raise_for_status()
-            data = r.json()
-        except Exception as exc:
-            log.warning("HTTP error (attempt %d/%d): %s", attempt, MAX_RETRIES, exc)
-            if attempt == MAX_RETRIES:
-                raise FloodDataUnavailable(
-                    f"FEMA NFHL failed after {MAX_RETRIES} attempts: {exc}") from exc
-            utils.retry_wait(attempt, BACKOFF)
-            continue
-
-        if "error" in data:
-            # A service-side error, not a verdict about this point.
-            log.warning("FEMA API error: %s", data["error"])
-            raise FloodDataUnavailable(f"FEMA NFHL error: {data['error']}")
-
-        features = data.get("features", [])
-        if not features:
-            # No polygon at this point → outside mapped area or open water
-            return {"flood_zone": None, "flood_risk": "unknown"}
-
-        attrs    = features[0].get("attributes", {})
-        zone     = attrs.get("FLD_ZONE")
-        subtype  = attrs.get("ZONE_SUBTY")
-        return {
-            "flood_zone": zone,
-            "flood_risk": classify_risk(zone, subtype),
-        }
-
-    return {"flood_zone": None, "flood_risk": "unknown"}
+    x, y = (lon + 180) * STEPS_PER_DEG, (lat + 90) * STEPS_PER_DEG
+    steps = STEPS_PER_DEG // TILES_PER_DEG
+    col, row = int((x + 0.5) // steps), int((y + 0.5) // steps)
+    tile = _tile(col, row)
+    if tile is None:
+        return {"flood_zone": None, "flood_risk": "unknown"}
+    corner, (begun, ended), (x0, y0, x1, y1) = tile
+    x, y = x - col * steps, y - row * steps
+    covers = np.concatenate(([0], corner))
+    # From the corner north to the point's latitude, then east to the point. Every border
+    # crossed puts us in the zone on its far side. The corner is half a step off the grid.
+    i = np.flatnonzero((x0 > -0.5) != (x1 > -0.5))
+    at = y0[i] + (-0.5 - x0[i]) * (y1[i] - y0[i]) / (x1[i] - x0[i])
+    north = i[(at > -0.5) & (at <= y)]
+    i = np.flatnonzero((y0 > y) != (y1 > y))
+    at = x0[i] + (y - y0[i]) * (x1[i] - x0[i]) / (y1[i] - y0[i])
+    east = i[(at > -0.5) & (at <= x)]
+    for crossed, into in ((north, x1[north] < x0[north]), (east, y1[east] > y0[east])):
+        step = np.where(into, 1, -1)
+        np.add.at(covers, begun[crossed], step)
+        np.add.at(covers, ended[crossed], -step)
+    found = np.flatnonzero(covers[1:] > 0)
+    if not len(found):
+        return {"flood_zone": None, "flood_risk": "unknown"}
+    zone, risk = ZONES[found[0]]
+    return {"flood_zone": zone, "flood_risk": risk}

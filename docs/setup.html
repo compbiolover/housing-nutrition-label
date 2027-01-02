@@ -76,7 +76,7 @@ source .venv/bin/activate
 pip install -e .                    # installs package + dependencies
 housing-simulate --preset icf-passive --lat 35.15 --lon -89.85   # score a house</code></pre>
   <p>Installing with <code>pip install -e .</code> (editable mode) gives you the <code>housing-simulate</code> and <code>housing-api</code> console commands, plus installs <code>requests</code> and <code>pandas</code> automatically from <code>pyproject.toml</code>.</p>
-  <p>Scoring is on-demand per address. There is no build step. The location-driven dimensions call a few keyless government APIs (FEMA flood, CDC PLACES, Census ACS) the first time a location is scored.</p>
+  <p>Scoring is on-demand per address. There is no build step. The location-driven dimensions read keyless public data (the Census geocoder, building and flood-zone files on this project's GitHub releases) the first time a location is scored.</p>
     </div>
   </details>
 </section>

@@ -2858,7 +2858,7 @@ def _point_fetches(flood_zone: str | None) -> tuple:
     Each is the same memoized public function the build calls later, called with
     the same point, so the later call is a cache hit rather than a second request.
     That equivalence is the whole contract, and it holds because every one of them
-    rounds the coordinate itself before it reaches its memo. FEMA is left out when
+    rounds the coordinate itself before it reaches its memo. The flood zone is left out when
     the caller supplied a flood zone: ``_auto_flood_zone`` only runs without one,
     and a fetch nobody reads is a request against somebody else's service for
     nothing.

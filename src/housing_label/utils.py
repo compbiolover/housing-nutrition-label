@@ -463,6 +463,9 @@ def host_of(url: str) -> str:
             # reader is told is missing and the unit that gets its own time budget.
             org = parts.path.strip("/").split("/", 1)[0]
             return f"{host}/{org}" if org else host
+        if host == "github.com" and "/releases/download/" in parts.path:
+            # Our packed files: each release is its own dataset.
+            return f"{host}/{parts.path.split('/releases/download/')[1].split('/')[0]}"
         return host or url or "unknown"
     except Exception:  # noqa: BLE001
         return url or "unknown"
@@ -472,14 +475,14 @@ _SHARED_HOST_RE = re.compile(r"^services\d*\.arcgis\.com$")
 
 
 # The public datasets behind a label, by the host that serves each one. A host is
-# the right key because each of these services is one dataset here: we ask
-# github.com exactly one question (the packed NSI file), and asking chronicdata.cdc.gov a
+# the right key because each of these services is one dataset here (our own packed files
+# on github.com are told apart by release, see ``host_of``): asking chronicdata.cdc.gov a
 # second one would be a second dataset with its own row. The names are what a
 # reader is told when one of them is missing from their label, so they are the
 # publisher's name for the data, not ours — "CDC PLACES", not "health".
 DATASET_NAMES = {
-    "github.com": "the USACE National Structure Inventory (2026 release)",
-    "hazards.fema.gov": "the FEMA National Flood Hazard Layer",
+    "github.com/nsi-2026": "the USACE National Structure Inventory (2026 release)",
+    "github.com/flood-2027-01": "the FEMA National Flood Hazard Layer (January 2027 copy)",
     "earthquake.usgs.gov": "the USGS seismic hazard service",
     "chronicdata.cdc.gov": "CDC PLACES",
     "geocoding.geo.census.gov": "the Census geocoder",
@@ -595,7 +598,7 @@ def drain() -> list[tuple[str, float]]:
 
 # ── Asking the independent upstreams at the same time ───────────────────────────
 # A label used to ask its datasets one after another: geocode, then the assessor,
-# then NSI, then the footprint, then FEMA, USGS
+# then NSI, then the footprint, then the flood zone, USGS
 # and PVGIS. Each answers in a fraction of a second to a couple of seconds, and
 # none of them needs another's answer — once the point is known, every one of them
 # is a question about that point. Asked in a row they cost the SUM, five to nine
@@ -784,6 +787,28 @@ def http_session():
         session.mount("http://", adapter)
         _thread_state.session = session
     return session
+
+
+def read_range(url: str, first: int, last: int) -> bytes:
+    """Bytes ``first`` to ``last`` of one of this project's packed data files. Raises the
+    last attempt's exception when every retry failed."""
+    for attempt in range(1, config.RETRIES + 1):
+        try:
+            # Streamed so a server that ignores the range is refused before it sends
+            # the whole file.
+            with http_session().get(
+                    url, headers={**config.HEADERS, "Range": f"bytes={first}-{last}"},
+                    timeout=config.TIMEOUT, stream=True) as r:
+                r.raise_for_status()
+                if r.status_code != 206:
+                    raise RuntimeError(f"asked for a byte range, got HTTP {r.status_code}")
+                return r.content
+        except Exception as exc:  # noqa: BLE001
+            if attempt == config.RETRIES:
+                gave_up(url, exc)
+                raise
+            retry_wait(attempt, config.BACKOFF)
+    raise AssertionError("unreachable: config.RETRIES is at least 1")
 
 
 def http_get(url: str, params: dict | None = None) -> dict:

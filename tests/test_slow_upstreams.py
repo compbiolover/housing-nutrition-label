@@ -234,6 +234,10 @@ def test_a_shared_arcgis_host_is_keyed_by_its_publisher():
     assert utils.host_of(fp) == "services2.arcgis.com/FiaPA4ga0iQKduv3"
     assert utils.host_of(fp) != utils.host_of(ga)
     assert utils.host_of("https://services2.arcgis.com") == "services2.arcgis.com"
+    from housing_label.enrich import fema_flood, structure
+    for url in (structure.NSI_URL, fema_flood.FLOOD_URL):       # one host, two datasets
+        assert utils.host_of(url) in utils.DATASET_NAMES
+    assert utils.host_of(structure.NSI_URL) != utils.host_of(fema_flood.FLOOD_URL)
     assert utils.host_of("https://gis.semcog.org/server/x") == "gis.semcog.org"
 
 
@@ -658,9 +662,9 @@ def test_the_label_says_which_dataset_it_gave_up_on():
     from housing_label.api import _dropped_datasets, _may_cache
 
     utils.begin(per_host=1)
-    utils._timings.starved = ["github.com", "made.up.example"]
+    utils._timings.starved = ["github.com/nsi-2026", "made.up.example"]
     assert _dropped_datasets() == [
-        {"host": "github.com", "dataset": "the USACE National Structure Inventory (2026 release)"},
+        {"host": "github.com/nsi-2026", "dataset": "the USACE National Structure Inventory (2026 release)"},
         # An upstream nobody added to the roster is still named, by its host: a
         # dataset that says "made.up.example" is searchable, one that says "a
         # public dataset" is not.

@@ -36,7 +36,6 @@ from functools import lru_cache
 import numpy as np
 
 from housing_label import utils
-from housing_label.config import TIMEOUT, RETRIES, BACKOFF, HEADERS
 from housing_label.data._util import num as _num
 
 
@@ -235,25 +234,10 @@ def _tile(col: int, row: int) -> dict[str, np.ndarray] | None:
     k = int(np.searchsorted(ids, tid))
     if k == len(ids) or ids[k] != tid:
         return None
-    first, last = int(offsets[k]), int(offsets[k + 1]) - 1
-    for attempt in range(1, RETRIES + 1):
-        try:
-            # Streamed so a server that ignores the range is refused before it sends
-            # the whole file.
-            with utils.http_session().get(
-                    NSI_URL, headers={**HEADERS, "Range": f"bytes={first}-{last}"},
-                    timeout=TIMEOUT, stream=True) as r:
-                r.raise_for_status()
-                if r.status_code != 206:
-                    raise RuntimeError(f"asked for a byte range, got HTTP {r.status_code}")
-                raw = zlib.decompress(r.content)
-            break
-        except Exception as exc:  # noqa: BLE001
-            if attempt == RETRIES:
-                utils.gave_up(NSI_URL, exc)
-                raise NSIUnavailable(
-                    f"NSI read failed after {RETRIES} attempts: {exc}") from exc
-            utils.retry_wait(attempt, BACKOFF)
+    try:
+        raw = zlib.decompress(utils.read_range(NSI_URL, int(offsets[k]), int(offsets[k + 1]) - 1))
+    except Exception as exc:  # noqa: BLE001
+        raise NSIUnavailable(f"NSI read failed: {exc}") from exc
     n, at, out = len(raw) // RECORD.itemsize, 0, {}
     for name in RECORD.names:
         out[name] = np.frombuffer(raw, RECORD[name], n, at)

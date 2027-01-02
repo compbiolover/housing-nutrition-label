@@ -8,9 +8,8 @@ without checking they are the same length.
 
 Each lookup below is wrapped in ``lru_cache`` for the life of the process, and
 each used to signal "the service did not answer" with the same value it uses for
-"the service answered, and there is nothing here" — a ``None``, or FEMA's
-``flood_risk: "unknown"``. That conflation is what made an outage sticky: one bad
-minute at FEMA or the Census geocoder pinned a degraded answer onto a coordinate
+"the service answered, and there is nothing here" — a ``None``. That conflation is what made an outage sticky: one bad
+minute at the Census geocoder pinned a degraded answer onto a coordinate
 until the process restarted, defeating ``api._may_cache``, which goes out of its
 way not to pin a degraded *label* to a URL for even six hours.
 
@@ -68,38 +67,6 @@ def _flaky(monkeypatch, module, payloads):
     monkeypatch.setattr(module.utils, "http_session",
                         lambda: SimpleNamespace(get=fake_get, post=fake_get))
     return calls
-
-
-# ── FEMA flood zone ────────────────────────────────────────────────────────────
-_FEMA_AE = {"features": [{"attributes": {"FLD_ZONE": "AE", "ZONE_SUBTY": None}}]}
-
-
-def test_flood_outage_is_not_memoized(monkeypatch):
-    from housing_label.enrich import fema_flood as ff
-
-    ff._flood_zone_at.cache_clear()
-    # Every attempt of the first call fails; the retry after that succeeds.
-    fails = [RuntimeError("boom")] * ff.MAX_RETRIES
-    calls = _flaky(monkeypatch, ff, fails + [_FEMA_AE])
-
-    with pytest.raises(ff.FloodDataUnavailable):
-        ff.fetch_flood_zone(35.1, -90.0)
-    spent = len(calls)
-    assert ff.fetch_flood_zone(35.1, -90.0)["flood_zone"] == "AE"
-    assert len(calls) > spent, "second call was served from the memo, not the network"
-
-
-def test_flood_no_polygon_here_is_memoized(monkeypatch):
-    """"Outside the mapped area" is a verdict about the point, so it is kept."""
-    from housing_label.enrich import fema_flood as ff
-
-    ff._flood_zone_at.cache_clear()
-    calls = _flaky(monkeypatch, ff, [{"features": []}])
-
-    assert ff.fetch_flood_zone(36.2, -91.1)["flood_risk"] == "unknown"
-    spent = len(calls)
-    assert ff.fetch_flood_zone(36.2, -91.1)["flood_risk"] == "unknown"
-    assert len(calls) == spent, "a real verdict should not be re-fetched"
 
 
 # ── USGS seismic ───────────────────────────────────────────────────────────────

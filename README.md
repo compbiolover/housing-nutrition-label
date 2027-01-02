@@ -262,7 +262,7 @@ taken from them live in this repository.
 | Source | Provides | API key |
 |---|---|---|
 | [Shelby County Assessor ArcGIS](https://www.shelbycountytn.gov/) | Parcel boundaries + CAMA building data | Free, no key |
-| [FEMA NFHL](https://msc.fema.gov/portal/home) | Flood zone designations | Free, no key |
+| [FEMA NFHL](https://msc.fema.gov/portal/home) (January 2027 copy) | Flood zone designations. Packed by `scripts/build_flood_zones.py` into a file on this repository's releases | Free, no key |
 | [NOAA Climate Normals](https://www.ncdc.noaa.gov/cdo-web/) | Temperature, heating/cooling degree days (1991–2020) | Free, no key |
 | [USGS CMIP6-LOCA2](https://doi.org/10.5066/P13OV6GY) | Sub-county climate-hazard projections (CMIP6-LOCA2 WMMM ~6 km, SSP2-4.5–5-8.5) | Free, no key |
 | [Argonne ClimRR](https://www.anl.gov/ccrds/climrr) | Projected Fire Weather Index (12 km, RCP8.5), the Climate Projections fire leg | Free, no key (bulk CSVs) |
