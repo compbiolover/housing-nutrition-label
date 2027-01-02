@@ -236,14 +236,14 @@ def test_better_build_scores_higher():
 # LOCATION taxonomy, and this test used to conflate the two: those sets say what a
 # score is ABOUT, this set says what it NEEDS. Resilience and Infrastructure
 # describe the location but resolve from bundled county data (or a national
-# fallback), so they survive offline while the tract-keyed dimensions do not.
+# fallback), and Water from the bundled system boundaries, so they survive offline while the tract-keyed dimensions do not.
 OFFLINE_SCORABLE = {"energy", "durability", "environmental",
-                    "infrastructure", "resilience"}
+                    "infrastructure", "resilience", "water"}
 
 
 def test_dims_needing_a_geocode_are_excluded_offline():
     """With network off there is no county and no tract, so every dimension that
-    keys off one is None — and the composite is the mean of what remains."""
+    keys off one is None (water keys off the bundled system boundaries instead) — and the composite is the mean of what remains."""
     cfg = _cfg("icf-passive")
     r = simulate(cfg)
     label = simulate_all_dimensions(cfg, r["total_score"], allow_network=False)
@@ -274,10 +274,10 @@ def test_offline_subscores_cover_only_what_resolved():
     assert label["construction_n_scored"] == 3
 
     # Offline, of the AGGREGATED location set (hybrids excluded) only
-    # infrastructure resolves — resilience is a hybrid and sits outside the
+    # infrastructure and water resolve — resilience is a hybrid and sits outside the
     # aggregate, so it does not count here even though it scores.
     from housing_label.simulate.dimensions import AGGREGATED_LOCATION
-    assert label["location_n_scored"] == 1
+    assert label["location_n_scored"] == 2
     assert by_key["resilience"] is not None, "the hybrid still scores as a row"
     assert "resilience" not in AGGREGATED_LOCATION
 
@@ -293,7 +293,7 @@ def test_override_includes_location_dim():
     by_key = {d["key"]: d for d in label["dimensions"]}
     assert by_key["walkability"]["score"] == 79.6
     assert by_key["walkability"]["national_grade"] == "B"
-    assert label["n_scored"] == 6
+    assert label["n_scored"] == 7
 
 
 def test_national_location_dims_offline_with_tract():

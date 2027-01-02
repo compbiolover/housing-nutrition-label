@@ -279,6 +279,7 @@ taken from them live in this repository.
 | [Census TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) 2026 | Distance from the parcel to the nearest highway, arterial and railroad (Noise). Rebuilt with `scripts/build_roads.py` | Free, no US copyright (bundled) |
 | [PVGIS](https://re.jrc.ec.europa.eu/) (EU JRC) on NREL NSRDB | County rooftop solar specific yield (Solar Potential) | Free, no key (bundled) |
 | [EPA SDWIS](https://www.epa.gov/ground-water-and-drinking-water/safe-drinking-water-information-system-sdwis-federal-reporting) | County community-water-system health-based violations (Water Quality) | Free, no key (bundled) |
+| [EPA Community Water Service Area Boundaries](https://www.epa.gov/ground-water-and-drinking-water/community-water-system-service-area-boundaries) (May 2026) | Which community water system serves the parcel, or none, which suggests a private well (Water Quality). Rebuilt with `scripts/build_water_areas.py` | Free, [MIT license](src/housing_label/data/water_areas_license.txt) (bundled) |
 | [Census ACS 5-yr Summary File](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | Socioeconomic indicators (poverty, income, housing-cost burden), national reference | Free, no key (bundled; the live scoring path needs no key) |
 | [Census ACS 5-yr Summary File](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | Tract year-built distribution — B25034 quartiles + B25035 median (the vintage stand-in and its spread, when nobody supplies the real year) | Free, no key (bundled) |
 | [Cook County Assessor](https://datacatalog.cookcountyil.gov/) (Open Data) | **Observed** parcel construction: year built, living area, exterior wall, basement type, condition, stories — Cook County, IL only, queried live and never bundled | Free, no key (off unless `ASSESSOR_ADAPTERS=1`) |
@@ -489,8 +490,10 @@ serving the old tract after a benchmark change, with every downstream score comp
 against the wrong geography and nothing reporting a problem.
 
 Omit the geography columns and skip `--geocode`, and the run still works, but it carries no
-tract and the eight location dimensions come back unscored — visible in `n_scored`, never
-filled with a placeholder.
+tract and the location dimensions that need one come back unscored — visible in `n_scored`,
+never filled with a placeholder. With or without a tract, a parcel inside no mapped community
+water system is read as being on a private well, so Water Quality is left unscored; set
+`water_source` to `public` where you know better.
 
 ## Address-search API
 

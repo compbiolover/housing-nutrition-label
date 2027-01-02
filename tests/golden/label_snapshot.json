@@ -3,7 +3,7 @@
     "assess_ratio_applied": 1.0,
     "classification_multiplier_applied": 1.0,
     "composite_national_grade": "C",
-    "composite_score": 50.6,
+    "composite_score": 52.4,
     "construction_n_scored": 4,
     "construction_national_grade": "B",
     "construction_raw_mean": 75.0,
@@ -75,16 +75,16 @@
       },
       {
         "key": "water",
-        "national_grade": "B",
-        "score": 76.3
+        "national_grade": "A",
+        "score": 100.0
       }
     ],
     "fire_loss": 159.76,
     "fiscal_ratio": 0.62,
     "location_n_scored": 8,
-    "location_national_grade": "F",
-    "location_raw_mean": 46.4,
-    "location_score": 18.7,
+    "location_national_grade": "D",
+    "location_raw_mean": 49.4,
+    "location_score": 28.6,
     "n_scored": 13,
     "resilience_building_score": 67.3,
     "resilience_site_score": 61.9,
@@ -275,8 +275,8 @@
   "icf_passive_la": {
     "assess_ratio_applied": 1.0,
     "classification_multiplier_applied": 1.0,
-    "composite_national_grade": "C",
-    "composite_score": 58.3,
+    "composite_national_grade": "B",
+    "composite_score": 60.1,
     "construction_n_scored": 4,
     "construction_national_grade": "A",
     "construction_raw_mean": 99.0,
@@ -348,16 +348,16 @@
       },
       {
         "key": "water",
-        "national_grade": "B",
-        "score": 76.3
+        "national_grade": "A",
+        "score": 100.0
       }
     ],
     "fire_loss": 71.56,
     "fiscal_ratio": 0.62,
     "location_n_scored": 8,
-    "location_national_grade": "F",
-    "location_raw_mean": 46.4,
-    "location_score": 18.7,
+    "location_national_grade": "D",
+    "location_raw_mean": 49.4,
+    "location_score": 28.6,
     "n_scored": 13,
     "resilience_building_score": 84.8,
     "resilience_site_score": 61.9,

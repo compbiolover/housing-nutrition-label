@@ -224,22 +224,21 @@ def test_seismic_outside_the_grid_asks_usgs_and_never_guesses(monkeypatch):
 
 
 def test_point_lookups_do_not_wait_for_the_county(monkeypatch):
-    """The footprint, water and building services need only the point. Behind the
+    """The footprint and building services need only the point. Behind the
     county lookup, they added its whole wait to every cold label."""
     import threading
-    from housing_label.enrich import footprint, structure, water_system
+    from housing_label.enrich import footprint, structure
     from housing_label.simulate import location
-    started = [threading.Event() for _ in range(3)]
+    started = [threading.Event() for _ in range(2)]
     for event, (module, name) in zip(started, ((footprint, "warm"),
-                                               (structure, "structure_for_point"),
-                                               (water_system, "water_system_for_point"))):
+                                               (structure, "structure_for_point"))):
         monkeypatch.setattr(module, name, lambda *a, _e=event, **k: _e.set())
     monkeypatch.setattr(footprint, "footprint_for_point", lambda *a, **k: None)
     seen = []
     monkeypatch.setattr(location, "geographies_for_coords",
                         lambda lat, lon: seen.extend(e.wait(2) for e in started))
     location.resolve_location(lat=35.1, lon=-90.0, want_assessor=False)
-    assert seen == [True, True, True]
+    assert seen == [True, True]
 
 
 def test_supplied_geography_resolves_offline_without_geocoding():

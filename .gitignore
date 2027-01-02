@@ -41,6 +41,7 @@ dist/
 *.txt
 !requirements-api.txt
 !docs/robots.txt
+!src/housing_label/data/*_license.txt
 *.pdf
 Your Walk Score API Key.pdf
 

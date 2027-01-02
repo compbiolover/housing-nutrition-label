@@ -60,8 +60,8 @@ def read_lines(path: pathlib.Path) -> list[tuple[int, np.ndarray]]:
     return out
 
 
-def thin(line: np.ndarray) -> np.ndarray:
-    """The fewest vertices found that stay within THIN_M of the line (Douglas-Peucker)."""
+def thin(line: np.ndarray, within: float = THIN_M) -> np.ndarray:
+    """The fewest vertices found that stay ``within`` meters of the line (Douglas-Peucker)."""
     x = line[:, 0] * _M_PER_DEG_LAT * np.cos(np.radians(line[0, 1]))
     y = line[:, 1] * _M_PER_DEG_LAT
     keep = np.zeros(len(line), bool)
@@ -73,7 +73,7 @@ def thin(line: np.ndarray) -> np.ndarray:
             continue
         d = segment_m(x[a + 1:b], y[a + 1:b], x[a], y[a], x[b], y[b])
         far = int(d.argmax())
-        if d[far] > THIN_M:
+        if d[far] > within:
             mid = a + 1 + far
             keep[mid] = True
             todo += [(a, mid), (mid, b)]

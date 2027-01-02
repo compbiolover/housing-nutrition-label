@@ -488,7 +488,6 @@ DATASET_NAMES = {
     # ArcGIS Online's shared hosts are keyed by host AND publishing organization
     # (see ``host_of``): one shard serves several unrelated publishers.
     "services2.arcgis.com/FiaPA4ga0iQKduv3": "the USA Structures building footprints",
-    "services.arcgis.com/cJ9YHowT8TU7DUyn": "the EPA water-system service areas",
     # County assessor adapters (enrich/assessor), keyed on what each one queries.
     "gis.cookcountyil.gov": "the Cook County Assessor records",
     "datacatalog.cookcountyil.gov": "the Cook County Assessor records",
@@ -596,7 +595,7 @@ def drain() -> list[tuple[str, float]]:
 
 # ── Asking the independent upstreams at the same time ───────────────────────────
 # A label used to ask its datasets one after another: geocode, then the assessor,
-# then NSI, then the water systems, then the footprint, then FEMA, USGS
+# then NSI, then the footprint, then FEMA, USGS
 # and PVGIS. Each answers in a fraction of a second to a couple of seconds, and
 # none of them needs another's answer — once the point is known, every one of them
 # is a question about that point. Asked in a row they cost the SUM, five to nine

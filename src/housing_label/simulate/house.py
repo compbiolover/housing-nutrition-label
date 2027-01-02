@@ -3113,7 +3113,7 @@ def build_label_parts(*, address: str | None = None,
                     "EPA service areas · no mapped community system at this point",
                     "moderate")
             else:
-                # No detection (off-network, or the layer was unreachable). The model
+                # No detection (no location resolved). The model
                 # still proceeds as public, so the panel says so — an assumption the
                 # scoring acts on must be visible, not silent.
                 autofilled["water_source"] = (

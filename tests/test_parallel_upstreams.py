@@ -123,7 +123,7 @@ def stubbed_point(monkeypatch):
         {"structure_type": "single_family", "num_units": 1, "stories": 2,
          "sqft": 1800.0, "source": "NSI"}))
     monkeypatch.setattr(water_system, "water_system_for_point",
-                        _sleepy({"status": "outside"}))
+                        lambda lat, lon: {"status": "outside"})
     monkeypatch.setattr(footprint, "warm", _sleepy())
     seen = {}
 
@@ -145,8 +145,8 @@ def test_enrichers_cost_the_slowest_not_the_sum(stubbed_point):
     loc = L.resolve_location(address="1 Main St", also_fetch=(
         lambda la, lo: (time.sleep(_NAP), warmed.append((la, lo))),))
     elapsed = time.monotonic() - started
-    # Five tasks of _NAP each: 1.5 s in a row, one _NAP side by side.
-    assert elapsed < 3 * _NAP, f"enrichers ran in series ({elapsed:.2f}s)"
+    # Four tasks of _NAP each: 1.2 s in a row, one _NAP side by side.
+    assert elapsed < 2.5 * _NAP, f"enrichers ran in series ({elapsed:.2f}s)"
     assert warmed == [(41.0, -87.0)], "the caller's warming fetch was not run at the point"
     assert loc.assessor.year_built == 1925
     assert loc.structure_type == "single_family" and loc.stories == 2
