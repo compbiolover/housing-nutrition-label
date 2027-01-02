@@ -33,6 +33,7 @@ URL = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/qu
 WORKERS = 6         # connections to FEMA at once
 PAGE = 200          # flood areas per request
 THIN_M = 2.0
+SLICE = 3_000_000   # edges matched at a time
 RAW = 10_000_000    # steps per degree at which two polygons' shared vertices match
 STEPS = STEPS_PER_DEG // TILES_PER_DEG      # coordinate steps along one side of a tile
 SESSION = requests.Session()    # FEMA resets many new connections, so keep the ones that work
@@ -75,31 +76,20 @@ def areas(ids: list[int]) -> list[dict]:
     return areas(ids[:half]) + areas(ids[half:])
 
 
-def borders(rings: list[np.ndarray], zones: list[int]) -> list[tuple[int, int, np.ndarray]]:
-    """(zone begun, zone ended, vertices) of each stretch of border, walking along it with
-    the zone begun on the right.
-
-    FEMA draws an outer ring clockwise and a hole the other way, so a zone is always to
-    the right of its own ring. Two rings of one zone back to back cancel out. Where FEMA
-    maps a place twice, both copies are kept, so they add up rather than cancel.
-    """
-    sizes = np.array([len(r) for r in rings])
-    xy = np.concatenate(rings).astype(np.int64)
-    vertex = xy[:, 0] << 32 | (xy[:, 1] + 2 ** 31)
-    same_ring = np.repeat(np.arange(len(rings)), sizes)
-    at = np.flatnonzero((same_ring[:-1] == same_ring[1:]) & (vertex[:-1] != vertex[1:]))
+def _matched(at: np.ndarray, vertex: np.ndarray, zone: np.ndarray):
+    """(vertex it starts from, layer, zone begun * 16 + zone ended) of each edge that is
+    still a border once every copy of it, in either direction, is added up."""
     a, b = vertex[at], vertex[at + 1]
     forward = a < b
     low, high = np.minimum(a, b), np.maximum(a, b)
     order = np.lexsort((high, low))
     low, high = low[order], high[order]
-    new = np.r_[True, (low[1:] != low[:-1]) | (high[1:] != high[:-1])]
+    new = np.ones(len(at), bool)
+    new[1:] = (low[1:] != low[:-1]) | (high[1:] != high[:-1])
     edge = np.cumsum(new) - 1
     first = order[new]              # the first ring to draw each edge gives its direction
     sign = np.where(forward[order] == forward[first][edge], 1, -1)
-    zone = np.repeat(zones, sizes)[at[order]]
-
-    sides, where = np.unique(edge * 16 + zone, return_inverse=True)
+    sides, where = np.unique(edge * 16 + zone[at[order]], return_inverse=True)
     net = np.zeros(len(sides), np.int64)
     np.add.at(net, where, sign)
 
@@ -113,7 +103,30 @@ def borders(rings: list[np.ndarray], zones: list[int]) -> list[tuple[int, int, n
     pair = np.zeros(len(keys), np.int64)
     pair[np.searchsorted(keys, begun_key)] += begun * 16
     pair[np.searchsorted(keys, ended_key)] += ended
-    start, layer = at[first[keys >> 8]], keys & 255
+    return at[first[keys >> 8]], keys & 255, pair
+
+
+def borders(rings: list[np.ndarray], zones: list[int]) -> list[tuple[int, int, np.ndarray]]:
+    """(zone begun, zone ended, vertices) of each stretch of border, walking along it with
+    the zone begun on the right.
+
+    FEMA draws an outer ring clockwise and a hole the other way, so a zone is always to
+    the right of its own ring. Two rings of one zone back to back cancel out. Where FEMA
+    maps a place twice, both copies are kept, so they add up rather than cancel.
+    """
+    sizes = np.array([len(r) for r in rings])
+    xy = np.concatenate(rings)
+    vertex = xy[:, 0].astype(np.int64) << 32 | (xy[:, 1].astype(np.int64) + 2 ** 31)
+    zone = np.repeat(np.array(zones, np.uint8), sizes)
+    drawn = vertex[:-1] != vertex[1:]
+    drawn[np.cumsum(sizes)[:-1] - 1] = False        # a ring's last vertex starts nothing
+    at = np.flatnonzero(drawn)
+    # Both copies of a shared edge land in the same slice, so slices can be matched one at
+    # a time: the largest counties have tens of millions of edges.
+    slices = len(at) // SLICE + 1
+    which = np.minimum(vertex[at], vertex[at + 1]) % slices
+    start, layer, pair = (np.concatenate(c) for c in zip(
+        *(_matched(at[which == n], vertex, zone) for n in range(slices))))
     order = np.lexsort((start, layer))
     start, layer, pair = start[order], layer[order], pair[order]
     breaks = np.flatnonzero((np.diff(start) != 1) | (np.diff(layer) != 0) | (np.diff(pair) != 0)) + 1
