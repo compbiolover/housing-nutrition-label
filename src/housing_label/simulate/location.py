@@ -108,8 +108,8 @@ class Location:
     place_geoid: str | None = None        # 7-digit Census PLACE GEOID when incorporated
     # Community water system serving this point (EPA ORD service-area boundaries):
     # {status: served|outside, pwsid, name, population_served, provenance}. None
-    # when the lookup was skipped or the service was unreachable — which is NOT
-    # "outside", and must not be read as evidence of a private well.
+    # on a Location built by hand without the lookup — which is NOT "outside", and
+    # must not be read as evidence of a private well.
     water_system: dict | None = None
     notes: dict = field(default_factory=dict)
 
@@ -334,13 +334,12 @@ def resolve_location(
     """
     notes: dict = {}
     warming: list = []
-    futures: list = []       # [structure, water, footprint candidates, assessor?]
+    futures: list = []       # [structure, footprint candidates, assessor?]
 
     from housing_label.enrich.footprint import footprint_for_point
     from housing_label.enrich.footprint import warm as footprint_warm
     from housing_label.enrich.structure import NSI_URL, NSIUnavailable, structure_for_point
-    from housing_label.enrich.water_system import (
-        ServiceAreaUnavailable, water_system_for_point)
+    from housing_label.enrich.water_system import water_system_for_point
 
     def _structure():
         # Building structure (USACE NSI, 2026 release): what kind of
@@ -360,26 +359,12 @@ def resolve_location(
         # choice is made below, once both are back, from memoized candidates.
         footprint_warm(loc.lat, loc.lon)
 
-    def _water():
-        # Which public water system serves this point, if any (EPA ORD
-        # service-area boundaries). This is the parcel->utility join the Water
-        # Quality dimension was missing: without it, county community-water-
-        # system compliance was broadcast onto homes that are on a private well
-        # and no system at all. Best effort — an unreachable service leaves
-        # water_system None (unknown), deliberately distinct from a mapped
-        # "outside".
-        try:
-            return water_system_for_point(loc.lat, loc.lon,
-                                          allow_network=allow_network), False
-        except ServiceAreaUnavailable:
-            return None, True
-
     def start(lat_, lon_):
         # Started the moment the point is known — before the geographies lookup on
         # the coordinate path, since none of these needs a county. They are
         # collected, and their answers applied, further down.
         if allow_network:
-            futures.extend(utils.fan_out(_structure, _water, _footprint_candidates))
+            futures.extend(utils.fan_out(_structure, _footprint_candidates))
             warming.extend(utils.fan_out(
                 *(functools.partial(_quietly, f, lat_, lon_) for f in also_fetch)))
 
@@ -553,15 +538,15 @@ def resolve_location(
         # the label build's point fetches — are canceled if the window ran out
         # before they started: their consumers make the same call directly, and a
         # queued warmer left behind would hold a pool slot for the next request.
-        for warmer in [futures[2], *warming]:
+        for warmer in [futures[1], *warming]:
             warmer.cancel()
-        structure, water = futures[0], futures[1]
+        structure = futures[0]
 
         if want_assessor:
             # Fails open to None, so a county portal having a bad day is
             # indistinguishable from a county with no adapter — which is correct,
             # because the label's response to both is identical.
-            loc.assessor = _outcome(futures[3], None,
+            loc.assessor = _outcome(futures[2], None,
                                     _assessor_host(loc.county_fips))
             if loc.assessor is not None:
                 notes["assessor"] = (
@@ -591,16 +576,6 @@ def resolve_location(
         else:
             notes["structure"] = "building type unknown (no NSI match)"
 
-        from housing_label.enrich import water_system as _water
-        loc.water_system, water_unavailable = _outcome(water, (None, True),
-                                                       utils.host_of(_water._URL))
-        if water_unavailable:
-            notes["water_system"] = ("EPA service-area layer unavailable; water "
-                                     "source not detected")
-        elif loc.water_system and loc.water_system.get("status") == "outside":
-            notes["water_system"] = ("no mapped community water system at this "
-                                     "point (EPA service areas)")
-
         # Real footprint geometry (area + perimeter) for the embodied-carbon model,
         # independent of NSI — best effort, None when the point isn't a mapped
         # building. NSI floor area ÷ stories ≈ the home's footprint — a hint to
@@ -628,6 +603,15 @@ def resolve_location(
             notes["footprint"] = "no USA Structures footprint (no mapped building at point, or service unavailable)"
     else:
         notes["structure"] = "skipped (no network)"
+
+    # Which public water system serves this point, if any (EPA service areas). This is
+    # the parcel->utility join the Water Quality dimension was missing: without it,
+    # county community-water-system compliance was broadcast onto homes that are on a
+    # private well and no system at all. Bundled, so it is answered offline too.
+    loc.water_system = water_system_for_point(loc.lat, loc.lon)
+    if loc.water_system["status"] == "outside":
+        notes["water_system"] = ("no mapped community water system at this "
+                                 "point (EPA service areas)")
 
     return loc
 

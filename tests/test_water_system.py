@@ -8,23 +8,26 @@ are on no system at all. Until now the only way to say so was for the owner to
 tell us. EPA's service-area boundaries supply the missing join.
 
 The behavior these tests pin is mostly about what happens when the answer is
-*not* clean: an unreachable service must not read as "this house is on a well",
-and a stated source must always beat a detected one.
+*not* clean: no lookup must not read as "this house is on a well", and a stated source must always beat a detected one.
 
-Runs without network (the lookup is stubbed). This file alone: ``pytest tests/test_water_system.py``.
+Runs without network (the boundaries are bundled). This file alone: ``pytest tests/test_water_system.py``.
 """
 
 from __future__ import annotations
 
+import json
 import pathlib
-from unittest import mock
+
+import numpy as np
+import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 from housing_label.enrich import water_system as ws_mod
-from housing_label.simulate.location import Location
+from housing_label.simulate.location import Location, resolve_location
 from housing_label.simulate.dimensions import resolve_water_source
 from housing_label.simulate.house import build_label_parts
+from scripts import build_water_areas as build
 
 _SERVED = {"status": "served", "pwsid": "TN0000450",
            "name": "MEMPHIS LIGHT, GAS, & WATER", "population_served": 659500,
@@ -53,51 +56,81 @@ def _water(lbl):
 
 
 # ── The lookup itself ────────────────────────────────────────────────────────
-def test_non_community_systems_are_filtered_out():
+@pytest.fixture
+def areas(monkeypatch, tmp_path):
+    """Serve (attributes, rings) boundaries through the real packer and reader."""
+    caches = (ws_mod._system_at, ws_mod._rings, ws_mod._areas)
+
+    def serve(*features):
+        page = tmp_path / "page.json"
+        page.write_text(json.dumps({"features": [
+            {"attributes": {"PWS_Name": "", "Population_Served_Count": None, **attrs},
+             "geometry": {"rings": rings}} for attrs, rings in features]}))
+        np.savez(tmp_path / "areas.npz", **build.columns(build.pack_page(page)[1]))
+        monkeypatch.setattr(ws_mod, "AREAS_PATH", tmp_path / "areas.npz")
+        for c in caches:
+            c.cache_clear()
+    yield serve
+    for c in caches:
+        c.cache_clear()
+
+
+def _box(west, south, east, north):
+    return [[west, south], [west, north], [east, north], [east, south], [west, south]]
+
+
+def test_non_community_systems_are_left_out(areas):
     """SDWIS community-system compliance does not describe a campground's or a
     school's own well, and living inside its footprint is not being served by it."""
-    assert ws_mod._is_community({"Service_Area_Type": "Residential Area"}) is True
-    assert ws_mod._is_community({"Service_Area_Type": ""}) is True
-    for kind in ("Non-Community", "Transient Non-Community", "non-transient"):
-        assert ws_mod._is_community({"Service_Area_Type": kind}) is False, kind
+    assert build.is_community({"Service_Area_Type": "Residential Area"}) is True
+    assert build.is_community({"Service_Area_Type": None}) is True
+    for kind in ("Non-Community", "Transient Non-Community", "Other Non-transient Area"):
+        assert build.is_community({"Service_Area_Type": kind}) is False, kind
+    areas(({"PWSID": "TOWN"}, [_box(-89.1, 35.0, -89.0, 35.1)]),
+          ({"PWSID": "CAMP", "Service_Area_Type": "Other Transient Area"}, [_box(-88.1, 35.0, -88.0, 35.1)]))
+    assert ws_mod.water_system_for_point(35.05, -89.05)["pwsid"] == "TOWN"
+    assert ws_mod.water_system_for_point(35.05, -88.05)["status"] == "outside"
 
 
-def test_overlapping_areas_pick_the_larger_system():
+def test_overlapping_areas_pick_the_larger_system(areas):
     """A wholesaler's area can sit over a retailer's; the system serving the most
     people is the likelier provider at a dwelling."""
-    feats = [{"PWSID": "SMALL", "Population_Served_Count": 200,
-              "Service_Area_Type": "Residential Area"},
-             {"PWSID": "BIG", "Population_Served_Count": 90_000,
-              "Service_Area_Type": "Residential Area"}]
-    with mock.patch.object(ws_mod, "_query", return_value=feats):
-        ws_mod._system_at.cache_clear()
-        out = ws_mod.water_system_for_point(35.0, -89.0)
-    assert out["pwsid"] == "BIG"
+    box = [_box(-89.1, 35.0, -89.0, 35.1)]
+    areas(({"PWSID": "SMALL", "Population_Served_Count": 200}, box),
+          ({"PWSID": "BIG", "PWS_Name": "CAÑON CITY", "Population_Served_Count": 90_000,
+            "Model_Method": "Random Forest"}, box), ({"PWSID": "UNKNOWN"}, box))
+    out = ws_mod.water_system_for_point(35.05, -89.05)
+    assert (out["status"], out["pwsid"], out["name"]) == ("served", "BIG", "CAÑON CITY")
+    assert out["population_served"] == 90_000
+    assert out["provenance"] == "EPA-modeled (Random Forest)"
 
 
-def test_no_mapped_system_is_outside_not_none():
-    with mock.patch.object(ws_mod, "_query", return_value=[]):
-        ws_mod._system_at.cache_clear()
-        out = ws_mod.water_system_for_point(35.1, -89.1)
-    assert out["status"] == "outside" and out["pwsid"] is None
+def test_holes_second_parts_and_corners_of_the_box(areas):
+    """A town inside a district it is not part of, a system in two pieces, and a point
+    inside a boundary's box but not the boundary."""
+    areas(({"PWSID": "RING"}, [_box(-89.10, 35.0, -89.0, 35.1), _box(-89.07, 35.03, -89.03, 35.07),
+                               _box(-88.90, 35.0, -88.8, 35.1)]),
+          ({"PWSID": "WEDGE"}, [[[-87.0, 35.0], [-87.0, 35.1], [-86.9, 35.0], [-87.0, 35.0]]]))
+    at = lambda lat, lon: ws_mod.water_system_for_point(lat, lon)["pwsid"]  # noqa: E731
+    assert at(35.01, -89.05) == at(35.05, -89.09) == at(35.05, -88.85) == "RING"
+    assert at(35.05, -89.05) is None, "in the hole"
+    assert at(35.05, -88.95) is None, "between the two pieces"
+    assert at(35.02, -86.98) == "WEDGE" and at(35.09, -86.91) is None
 
 
-def test_off_network_returns_none():
-    ws_mod._system_at.cache_clear()
-    assert ws_mod.water_system_for_point(35.2, -89.2, allow_network=False) is None
+def test_a_system_too_small_to_thin_is_kept(areas):
+    """A 3 m strip thins to a line, and a line holds no homes."""
+    areas(({"PWSID": "TINY"}, [_box(-89.00004, 35.0, -89.0, 35.001)]))
+    assert ws_mod.water_system_for_point(35.0005, -89.00002)["pwsid"] == "TINY"
 
 
-def test_outage_raises_rather_than_reporting_outside():
-    """An outage that read as "outside" would unscore Water Quality for every
-    address while it lasted — and cache that. It has to be a distinct signal."""
-    with mock.patch.object(ws_mod, "_query",
-                           side_effect=ws_mod.ServiceAreaUnavailable("boom")):
-        ws_mod._system_at.cache_clear()
-        try:
-            ws_mod.water_system_for_point(35.3, -89.3)
-        except ws_mod.ServiceAreaUnavailable:
-            return
-    raise AssertionError("expected ServiceAreaUnavailable")
+def test_the_bundled_boundaries_answer_known_places():
+    memphis = ws_mod.water_system_for_point(35.1495, -90.049)
+    assert memphis["status"] == "served" and memphis["pwsid"] == "TN0000450"
+    assert ws_mod.water_system_for_point(40.0, -40.0)["status"] == "outside"    # open ocean
+    assert len(ws_mod._areas()["pwsid"]) > 44_000
+    assert "Copyright (c) 2025 US EPA" in (
+        ws_mod.AREAS_PATH.parent / "water_areas_license.txt").read_text()
 
 
 # ── What it decides ──────────────────────────────────────────────────────────
@@ -116,11 +149,18 @@ def test_detection_fills_an_unstated_source():
 
 
 def test_unknown_detection_resolves_to_public():
-    """No water_system means the lookup was skipped or the service was unreachable.
-    That is NOT "outside", and must not unscore Water Quality — it resolves to the
+    """No water_system means no lookup was made. That is NOT "outside", and must not unscore Water Quality — it resolves to the
     pre-detection behavior."""
     assert resolve_water_source({}, _loc(None)) == "public"
     assert resolve_water_source({}, None) == "public"
+
+
+def test_detection_works_offline():
+    """The boundaries are bundled, so an offline batch run detects a well as a live
+    label does."""
+    geo = {"county_fips": "47157", "state_fips": "47"}
+    served = resolve_location(lat=35.1495, lon=-90.049, allow_network=False, geography=geo)
+    assert served.water_system["pwsid"] == "TN0000450"
 
 
 def test_a_detected_well_leaves_water_quality_unscored():
@@ -169,8 +209,4 @@ def test_a_detected_well_also_drops_the_public_water_cost():
 
 
 if __name__ == "__main__":
-    for _name, _fn in sorted(list(globals().items())):
-        if _name.startswith("test_"):
-            _fn()
-            print(f"  ok  {_name}")
-    print("water-system tests passed")
+    raise SystemExit(pytest.main([__file__]))

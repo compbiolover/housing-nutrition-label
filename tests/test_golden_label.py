@@ -18,7 +18,7 @@ below for what that cost.
 
 ``allow_network=False`` still matters on top of that, and for a different reason.
 It suppresses the enrichers that go out per parcel — NSI structure, building
-footprint, EPA water system, PVGIS solar — each of which
+footprint, PVGIS solar — each of which
 degrades to a bundled or unscored value on its own. Supplying the geography does
 not make those live; it only removes the one dependency that had no fallback.
 
@@ -190,5 +190,7 @@ def test_the_two_locations_actually_score_differently():
     la = {d["key"]: d["score"] for d in cur["baseline_la"]["dimensions"]}
     differing = {k for k in shelby if shelby[k] != la[k]}
     location_driven = {"health", "air_quality", "noise", "socioeconomic",
-                       "walkability", "climate", "solar", "water", "infrastructure"}
+                       "walkability", "climate", "solar", "infrastructure"}
+    # Not water: each point is scored on its own utility, and both have clean records.
+    assert shelby["water"] == la["water"] == 100.0
     assert location_driven <= differing, sorted(location_driven - differing)

@@ -141,9 +141,8 @@ def resolve_water_source(cfg: dict, location=None) -> str:
     direction — a dimension left blank with a note, rather than another population's
     water reported as this home's.
 
-    An unreachable service leaves ``water_system`` None, which is NOT "outside" and
-    resolves to "public" — the pre-detection behavior, so an outage cannot unscore
-    Water Quality for every address at once."""
+    A ``water_system`` of None (no location, or no lookup) is NOT "outside" and
+    resolves to "public"."""
     stated = cfg.get("water_source")
     if stated is not None:
         return stated
@@ -1010,8 +1009,8 @@ def simulate_all_dimensions(
     # not proof, since ~40% of the layer is EPA-modeled and a small system may be
     # unmapped — but unscoring on that evidence fails in the safe direction: the
     # cost of being wrong is a dimension left blank with a note, against the cost
-    # of confidently reporting another population's water. An unreachable service
-    # leaves water_system None, which is NOT "outside" and changes nothing.
+    # of confidently reporting another population's water. A
+    # water_system of None (no lookup) is NOT "outside" and changes nothing.
     ws = getattr(location, "water_system", None) or {}
     stated = cfg.get("water_source")
     on_private_well = resolve_water_source(cfg, location) == "well"

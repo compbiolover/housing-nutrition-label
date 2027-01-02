@@ -23,8 +23,8 @@ relative grade**, which the live path has no notion of. See below.
 
 The network is the whole problem, and geography is the whole answer
 ------------------------------------------------------------------
-Scoring a parcel touches up to six upstream services (geocoder, NSI, USA
-Structures, FEMA, PVGIS, EPA). At portfolio scale that is millions of
+Scoring a parcel touches up to five upstream services (geocoder, NSI, USA
+Structures, FEMA, PVGIS). At portfolio scale that is millions of
 calls against free government endpoints — not slow so much as antisocial, and it
 would be rate-limited long before it finished.
 
@@ -35,7 +35,10 @@ anyone else can get from a Census bulk file — scores all thirteen dimensions w
 **no network at all**, at roughly 600 parcels/sec on one core.
 
 Supply ``lat``/``lon`` without geography and an offline run still works, but it
-carries no tract, and the eight location dimensions come back unscored. That is
+carries no tract, and the location dimensions that need one come back unscored. So
+does Water Quality, tract or not, for a parcel inside no mapped community water
+system: it is read as being on a private well unless ``water_source`` says
+otherwise. That is
 reported per row (``n_scored``) rather than hidden, because a label with five of
 thirteen dimensions is a different product from one with thirteen.
 
