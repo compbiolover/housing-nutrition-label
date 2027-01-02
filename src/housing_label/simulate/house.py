@@ -2864,12 +2864,9 @@ def _point_fetches(flood_zone: str | None) -> tuple:
     nothing.
     """
     from housing_label.enrich.fema_flood import fetch_flood_zone
-    from housing_label.enrich.road_noise import layer_fetches
     from housing_label.enrich.seismic_lookup import get_pga
     from housing_label.enrich.solar_point import solar_yield_near
-    # Road noise is warmed one TIGERweb layer per task: its three layers are three
-    # independent requests, and asked in one task they were the longest chain left.
-    fetches = [get_pga, solar_yield_near, *layer_fetches()]
+    fetches = [get_pga, solar_yield_near]
     if flood_zone is None:
         fetches.append(fetch_flood_zone)
     return tuple(fetches)
@@ -3414,7 +3411,7 @@ def print_density(comp: dict) -> None:
 # upstream calls to the one location resolve. tests/test_trajectory.py pins that.
 #
 # That guardrail is why there is no whole-label as-of parameter. Re-running
-# build_label_parts per year would re-hit PVGIS and TIGERweb — doubling the p95 of
+# build_label_parts per year would re-hit PVGIS — inflating the p95 of
 # the slowest endpoint and the third-party quota it burns — to produce a label
 # whose composite and axes are computed on a yardstick that doesn't apply to them.
 

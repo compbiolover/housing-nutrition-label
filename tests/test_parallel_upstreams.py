@@ -237,51 +237,11 @@ def test_warmed_footprint_candidates_are_not_fetched_again(monkeypatch):
     assert len(calls) == before == 1, "the build re-asked for warmed candidates"
 
 
-def test_warmed_noise_layers_are_not_fetched_again(monkeypatch):
-    from housing_label.enrich import road_noise as R
-    R._nearest_on_layer.cache_clear()
-    R._sources_at.cache_clear()
-    calls = []
-    monkeypatch.setattr(R, "_query", lambda lat, lon, layer: calls.append(layer) or [])
-    for warm in R.layer_fetches():
-        warm(41.12345678, -87.12345678)
-    assert sorted(calls) == sorted(layer for layer, _ in R._SOURCES.values())
-    R.noise_sources_near(41.12345678, -87.12345678)
-    assert len(calls) == len(R._SOURCES), "the build re-asked for a warmed layer"
-
-
-def test_a_failed_noise_layer_is_retried_not_memoized(monkeypatch):
-    from housing_label.enrich import road_noise as R
-    R._nearest_on_layer.cache_clear()
-    R._sources_at.cache_clear()
-    state = {"down": True}
-
-    def query(lat, lon, layer):
-        if state["down"]:
-            raise R.RoadDataUnavailable("down")
-        return []
-    monkeypatch.setattr(R, "_query", query)
-    with pytest.raises(R.RoadDataUnavailable):
-        R.noise_sources_near(40.5, -88.5)
-    state["down"] = False
-    assert R.noise_sources_near(40.5, -88.5)["any_within_threshold"] is False
-
-
 def test_flood_is_not_warmed_when_the_caller_gave_a_zone():
     from housing_label.enrich.fema_flood import fetch_flood_zone
     from housing_label.simulate.house import _point_fetches
     assert fetch_flood_zone in _point_fetches(None)
     assert fetch_flood_zone not in _point_fetches("AE")
-
-
-def test_warming_fetches_round_like_the_calls_they_stand_in_for(monkeypatch):
-    """The build calls the public functions with cfg's coordinate; the warm entry
-    must land under the same memo key or it is a wasted request."""
-    from housing_label.enrich import road_noise as R
-    seen = []
-    monkeypatch.setattr(R, "_nearest_on_layer", lambda la, lo, layer: seen.append((la, lo)))
-    R.layer_fetches()[0](41.123456789, -87.987654321)
-    assert seen == [(round(41.123456789, 6), round(-87.987654321, 6))]
 
 
 # --- 4. one scoring pass per question in flight -----------------------------------
@@ -460,7 +420,7 @@ def test_calls_started_together_still_run_together():
 
 
 def test_a_host_dropped_by_several_workers_is_named_once():
-    """Three TIGERweb workers refused at the same moment must not list the
+    """Three workers refused at the same moment must not list the
     dataset three times in the payload."""
     utils.begin(budget=30, per_host=12)
     try:

@@ -134,17 +134,6 @@ def begin(budget: float | None = None, per_host: float | None = None) -> None:
 # paths that turn an outage into a note were all written years before this.
 _MIN_CALL = 1.0     # a call given less than this cannot succeed; refuse it instead
 
-# Services that get less than the usual per-host share. TIGERweb answers in under
-# two seconds or hangs, and its rows have a tract figure to fall back on.
-_HOST_SHARE = {"tigerweb.geo.census.gov": 6.0}
-
-
-def _share(host: str) -> float | None:
-    """Seconds ``host`` may spend on this request in all; None = unlimited."""
-    per_host = getattr(_timings, "host_budget", None)
-    return None if per_host is None else min(per_host, _HOST_SHARE.get(host, per_host))
-
-
 # Refusals are raised as a requests timeout so existing handlers catch them
 # unchanged; TimeoutError only for a source tree without requests, where nothing
 # can be refused anyway because nothing can be sent.
@@ -161,7 +150,7 @@ def remaining(host: str) -> tuple[float | None, float | None]:
     if calls is None:
         return (None, None)
     deadline = getattr(_timings, "deadline", None)
-    share = _share(host)
+    share = getattr(_timings, "host_budget", None)
     total_left = None if deadline is None else deadline - time.monotonic()
     host_left = None
     if share is not None:
@@ -171,7 +160,7 @@ def remaining(host: str) -> tuple[float | None, float | None]:
 
 # Calls to a host that are still running, by start time — shared through the
 # window like ``calls``, because a label now asks one host from several threads at
-# once (TIGERweb's three layers). A host is charged the wall clock it kept us
+# once (a county assessor's layers). A host is charged the wall clock it kept us
 # waiting, counting overlapping calls once: a call joining ten seconds into a
 # sibling's twelve gets only what is left, and three calls that hang together for
 # three seconds cost three, not nine, which would leave nothing for their retries.
@@ -229,7 +218,7 @@ def _capped(timeout, allow: float):
 
 
 # The dropped-host list is shared by every thread working for one label (see
-# fan_out), and "not already listed, then append" is two steps: three TIGERweb
+# fan_out), and "not already listed, then append" is two steps: three
 # workers refused at once could each find the host absent and each add it, naming
 # one dataset three times in the payload. The lock makes the check and the append
 # one step.
@@ -428,14 +417,14 @@ def install_timing() -> None:
                 if host_left is not None and (total_left is None or host_left <= total_left):
                     raise UpstreamTooSlow(
                         f"{host} is too slow to fit in this label: it has used the "
-                        f"{_share(host):.0f}s it gets")
+                        f"{_timings.host_budget:.0f}s it gets")
                 raise UpstreamTooSlow(
                     f"no time left for {host}: this label's upstream budget is spent")
             # One call can't outlive the budget either — a 12s read timeout with
             # 4s left in the window would blow through it on its own. Nor may it
             # take more than half the host's share, or a first attempt that hangs
             # leaves no time for the retry.
-            share = _share(host)
+            share = getattr(_timings, "host_budget", None)
             if share is not None:
                 allow = min(allow, max(share / 2, _MIN_CALL))
             kwargs["timeout"] = _capped(kwargs.get("timeout"), allow)
@@ -608,7 +597,7 @@ def drain() -> list[tuple[str, float]]:
 
 # ── Asking the independent upstreams at the same time ───────────────────────────
 # A label used to ask its datasets one after another: geocode, then the assessor,
-# then NSI, then the water systems, then the footprint, then FEMA, USGS, TIGERweb
+# then NSI, then the water systems, then the footprint, then FEMA, USGS
 # and PVGIS. Each answers in a fraction of a second to a couple of seconds, and
 # none of them needs another's answer — once the point is known, every one of them
 # is a question about that point. Asked in a row they cost the SUM, five to nine

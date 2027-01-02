@@ -461,7 +461,7 @@ def test_only_a_figure_for_this_home_claims_to_beat_us_homes():
             ("", "Beats 40% of US homes"),
             ("PVGIS-NSRDB rooftop yield, queried at this parcel rather than at the county's centroid", "Beats 40% of US homes"),
             ("BTS transportation-noise exposure (tract 47157006600), refined to this parcel: x", "Beats 40% of US homes"),
-            ("BTS transportation-noise exposure (tract 47157006600) — TIGERweb unavailable, so this is the tract figure, not refined to the parcel", "Neighborhood figure"),
+            ("BTS transportation-noise exposure (tract 47157006600)", "Neighborhood figure"),
             ("Census Tract 47157006600 (CDC PLACES)", "Neighborhood figure"),
             ("CDC Tracking PM2.5/ozone (tract 47157006600) + EPA radon zone (county 47157)", "Neighborhood figure"),
             ("PVGIS-NSRDB rooftop yield (county 47157) — PVGIS unavailable, so this is the county centroid's yield, not this parcel's", "County figure"),

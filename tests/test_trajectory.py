@@ -182,7 +182,7 @@ def test_timeline_runs_exactly_one_scoring_pass():
     new requests in a warm process and a call-counting test would pass while the
     thing it guards against was happening. This catches the obvious future
     mistake, which is threading a whole-label as-of through here by re-running
-    the pass per year: that re-hits PVGIS and TIGERweb once per year requested,
+    the pass per year: that re-hits PVGIS once per year requested,
     on a cold cache, for a label whose composite is computed on a yardstick that
     doesn't apply to it.
     """

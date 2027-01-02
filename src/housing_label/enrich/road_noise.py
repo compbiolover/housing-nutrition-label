@@ -12,9 +12,8 @@ Map exists as a 30 m raster, but its public ArcGIS service is ``TilesOnly`` (it
 renders map images and cannot be queried at a point), the bundled upstream product
 is already tract-aggregated, and the national raster is far too large to ship.
 
-What IS obtainable at a point, keylessly, is the geometry of the noise SOURCES:
-Census TIGERweb publishes primary roads, secondary roads and railroads as queryable
-layers. Distance to the nearest one is a real parcel-level fact, and >=60 dB is a
+What IS obtainable at a point is the geometry of the noise SOURCES: the Census
+TIGER/Line files hold every primary road, secondary road and railroad. Distance to the nearest one is a real parcel-level fact, and >=60 dB is a
 loud bar that transportation noise only clears close to its source.
 
 So this module answers a narrower question than "how loud is it here" — it answers
@@ -35,183 +34,120 @@ These are attenuation distances instead, from line-source geometry (roughly
   * a freeway is ~75-80 dBA at 15 m, so >=60 dB reaches a few hundred meters
   * a busy arterial is ~65-70 dBA at 15 m, so >=60 dB reaches tens of meters
   * a local street rarely clears 60 dB L_eq beyond its own right-of-way, which is
-    why local roads are not queried at all — including them would flag every
+    why local roads are not stored at all — including them would flag every
     parcel in the country, since every house is on a road.
 
-Attribution: US Census Bureau TIGERweb (public domain).
+The lines are bundled, so nothing here asks the network. ``scripts/build_roads.py``
+packs them, thinned to within ``THIN_M`` of the published line; each label unpacks
+only the 0.25-degree tile (or few) around its point.
+
+Source: US Census Bureau TIGER/Line Shapefiles (not subject to copyright).
 """
 
 from __future__ import annotations
 
 import math
-import functools
+import pathlib
+import zlib
 from functools import lru_cache
 
-from housing_label import utils
-from housing_label.config import BACKOFF, HEADERS, RETRIES, TIMEOUT
+import numpy as np
 
+SOURCE = "US Census TIGER/Line 2026 (primary/secondary roads, railroads)"
+ROADS_PATH = pathlib.Path(__file__).resolve().parents[1] / "data" / "roads.npz"
+TILES_PER_DEG = 4
+STEPS_PER_DEG = 100_000     # stored coordinate precision (~1 m)
+THIN_M = 2.0                # TIGER's own accuracy is no better than several meters
 
-class RoadDataUnavailable(RuntimeError):
-    """TIGERweb could not be reached (every retry failed).
-
-    Distinct from "no sources found nearby": an outage that read as "nothing
-    around" would hand every address in the country a quiet-parcel refinement at
-    once. Raised so the caller declines to refine rather than refining wrongly.
-    """
-
-
-_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/"
-        "Transportation/MapServer/{layer}/query")
-
-# TIGERweb layer ids, with the distance at which each class can still plausibly
-# deliver >=60 dB. Local roads (layer 8) are deliberately absent — see the module
-# docstring.
+# TIGER feature class codes (MTFCC), with the distance at which each class can still
+# plausibly deliver >=60 dB. Local roads (S1400) are deliberately absent — see the
+# module docstring. A segment's class is stored as its place here, counting from 1.
 _SOURCES = {
-    "primary":   (2, 300.0),   # interstates + primary highways
-    "secondary": (6, 100.0),   # US/state highways, major arterials (finest scale)
-    "rail":      (9, 300.0),   # mainline railroads
+    "primary":   ("S1100", 300.0),   # interstates + primary highways
+    "secondary": ("S1200", 100.0),   # US/state highways, major arterials
+    "rail":      ("R1011", 300.0),   # mainline railroads
 }
 
 # How far out to look. Wider than the largest threshold so "nothing within the
-# threshold" is a measured absence rather than an artifact of the search box.
+# threshold" is a measured absence rather than an artifact of the search radius.
 _SEARCH_M = 1200.0
 _M_PER_DEG_LAT = 111320.0
 
 
-def _haversine_ish_m(lat0: float, lon0: float, lat: float, lon: float) -> float:
-    return math.hypot((lat - lat0) * _M_PER_DEG_LAT,
-                      (lon - lon0) * _M_PER_DEG_LAT * math.cos(math.radians(lat0)))
+def segment_m(px, py, ax, ay, bx, by):
+    """Distance from point(s) p to line SEGMENT(s) ab, all in planar meters.
 
-
-def _query(lat: float, lon: float, layer: int) -> list[dict]:
-    """Features of one layer within the search box. Raises on total failure."""
-    dlat = _SEARCH_M / _M_PER_DEG_LAT
-    dlon = dlat / max(math.cos(math.radians(lat)), 0.1)
-    params = {
-        "geometry": f"{lon - dlon},{lat - dlat},{lon + dlon},{lat + dlat}",
-        "geometryType": "esriGeometryEnvelope",
-        "inSR": "4326", "outSR": "4326",
-        "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "NAME,MTFCC",
-        "returnGeometry": "true",
-        "f": "json",
-    }
-    for attempt in range(1, RETRIES + 1):
-        try:
-            r = utils.http_session().get(_URL.format(layer=layer), params=params,
-                                         headers=HEADERS, timeout=TIMEOUT)
-            r.raise_for_status()
-            data = r.json() or {}
-            if "error" in data:
-                raise RuntimeError("tigerweb error response")
-            return data.get("features") or []
-        except Exception as exc:  # noqa: BLE001
-            if attempt == RETRIES:
-                raise RoadDataUnavailable(
-                    f"TIGERweb layer {layer} failed after {RETRIES} attempts: {exc}"
-                ) from exc
-            utils.retry_wait(attempt, BACKOFF)
-    return []   # unreachable
-
-
-def _point_segment_m(lat: float, lon: float,
-                     lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Meters from a point to a line SEGMENT (not to its endpoints).
-
-    Worked in a local planar frame — meters east/north of the query point — which
-    is exact enough at the hundreds-of-meters scale these thresholds live at.
+    To the segment and not to its endpoints: a vertex is never closer than the line
+    it belongs to, so vertex distance can only OVERstate how far a road is, and
+    overstating is exactly what grants the quiet-parcel credit.
     """
-    k = _M_PER_DEG_LAT * math.cos(math.radians(lat))
-    px, py = 0.0, 0.0                                    # the query point, at origin
-    ax, ay = (lon1 - lon) * k, (lat1 - lat) * _M_PER_DEG_LAT
-    bx, by = (lon2 - lon) * k, (lat2 - lat) * _M_PER_DEG_LAT
     dx, dy = bx - ax, by - ay
-    seg2 = dx * dx + dy * dy
-    if seg2 <= 0.0:                                      # degenerate segment
-        return math.hypot(ax - px, ay - py)
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / seg2))
-    return math.hypot(ax + t * dx - px, ay + t * dy - py)
+    t = ((px - ax) * dx + (py - ay) * dy) / np.maximum(dx * dx + dy * dy, 1e-12)
+    t = np.clip(t, 0.0, 1.0)
+    return np.hypot(ax + t * dx - px, ay + t * dy - py)
 
 
-def _nearest_m(lat: float, lon: float, features: list[dict]) -> float | None:
-    """Distance to the nearest point on any returned line, or None if none.
-
-    True point-to-SEGMENT distance, not point-to-vertex. The difference matters and
-    it matters in the dangerous direction: a vertex is never closer than the line
-    it belongs to, so vertex distance can only ever OVERstate how near a road is —
-    and overstating is exactly what grants the quiet-parcel credit. TIGER puts few
-    vertices on a long straight run, so a house beside the midpoint of a straight
-    interstate could have looked hundreds of meters clear of it.
-    """
-    best = None
-    for f in features:
-        for path in (f.get("geometry") or {}).get("paths") or []:
-            for (lon1, lat1), (lon2, lat2) in zip(path, path[1:]):
-                d = _point_segment_m(lat, lon, lat1, lon1, lat2, lon2)
-                if best is None or d < best:
-                    best = d
-            if len(path) == 1 and len(path[0]) >= 2:     # single-vertex path
-                d = _haversine_ish_m(lat, lon, path[0][1], path[0][0])
-                if best is None or d < best:
-                    best = d
-    return best
+def tile_id(col, row):
+    """One number for the tile ``col`` tiles east of -180 and ``row`` north of -90."""
+    return row * 360 * TILES_PER_DEG + col
 
 
-@lru_cache(maxsize=3 * 4096)
-def _nearest_on_layer(lat: float, lon: float, layer: int) -> float | None:
-    """Meters to the nearest feature of one layer, memoized per layer.
-
-    Per layer rather than only per point because the three layers are three
-    independent requests, and a label asks them at the same time (see
-    :func:`layer_fetches`); the point-level answer below is then assembled from
-    three memo hits. A layer that fails raises and is not memoized, so an outage
-    on one layer is retried next time without re-asking the two that answered.
-    """
-    return _nearest_m(lat, lon, _query(lat, lon, layer))
+@lru_cache(maxsize=1)
+def _packed() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(sorted tile ids, offset of each tile's start plus the end, every tile's bytes)."""
+    with np.load(ROADS_PATH) as f:
+        return f["tile"], np.concatenate(([0], np.cumsum(f["size"], dtype=np.int64))), f["data"]
 
 
-def _warm_layer(lat: float, lon: float, *, layer: int) -> None:
-    # Rounded exactly as noise_sources_near rounds, or the warm entry would sit
-    # under a different key from the one the label build later asks for.
-    _nearest_on_layer(round(float(lat), 6), round(float(lon), 6), layer)
-
-
-def layer_fetches() -> tuple:
-    """One ``(lat, lon)`` warming fetch per TIGERweb layer this module reads.
-
-    For ``resolve_location(also_fetch=...)``: three requests side by side instead
-    of one after another. They were the longest serial chain left in a label —
-    0.7 + 0.1 + 1.7 s at one Chicago address — once everything else ran at once.
-    """
-    return tuple(functools.partial(_warm_layer, layer=layer)
-                 for layer, _ in _SOURCES.values())
+@lru_cache(maxsize=32)
+def _tile(col: int, row: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """One tile's vertices in line order: (lon, lat, class). The class is that of the
+    segment arriving from the vertex before; 0 starts a new line."""
+    ids, offsets, data = _packed()
+    tid = tile_id(col, row)
+    k = int(np.searchsorted(ids, tid))
+    raw = b""
+    if k < len(ids) and ids[k] == tid:
+        raw = zlib.decompress(data[offsets[k]:offsets[k + 1]])
+    n = len(raw) // 9
+    steps = np.frombuffer(raw, np.uint8, 8 * n).reshape(4, 2 * n).T.tobytes()
+    x, y = np.cumsum(np.frombuffer(steps, "<i4").reshape(2, n), axis=1, dtype=np.int64)
+    return x / STEPS_PER_DEG - 180, y / STEPS_PER_DEG - 90, np.frombuffer(raw, "u1", n, 8 * n)
 
 
 @lru_cache(maxsize=4096)
-def _sources_at(lat: float, lon: float, allow_network: bool) -> dict | None:
-    if not allow_network:
-        return None
-    out: dict = {"distances_m": {}, "within_threshold": [], "thresholds_m": {}}
-    for name, (layer, threshold) in _SOURCES.items():
-        d = _nearest_on_layer(lat, lon, layer)
-        out["distances_m"][name] = None if d is None else round(d, 1)
-        out["thresholds_m"][name] = threshold
-        if d is not None and d <= threshold:
-            out["within_threshold"].append(name)
-    out["any_within_threshold"] = bool(out["within_threshold"])
-    out["source"] = "US Census TIGERweb (primary/secondary roads, railroads)"
-    return out
+def _sources_at(lat: float, lon: float) -> dict:
+    dlat = _SEARCH_M / _M_PER_DEG_LAT
+    m_per_deg_lon = _M_PER_DEG_LAT * max(math.cos(math.radians(lat)), 0.1)
+    dlon = _SEARCH_M / m_per_deg_lon
+    west, east = (math.floor((lon + d + 180) * TILES_PER_DEG) for d in (-dlon, dlon))
+    south, north = (math.floor((lat + d + 90) * TILES_PER_DEG) for d in (-dlat, dlat))
+    nearest = dict.fromkeys(_SOURCES, math.inf)
+    for row in range(south, north + 1):
+        for col in range(west, east + 1):
+            x, y, kind = _tile(col, row)
+            # Meters east and north of the point: exact enough this close to it.
+            x, y = (x - lon) * m_per_deg_lon, (y - lat) * _M_PER_DEG_LAT
+            for code, name in enumerate(_SOURCES, 1):
+                i = np.flatnonzero(kind == code)
+                if len(i):
+                    d = segment_m(0.0, 0.0, x[i - 1], y[i - 1], x[i], y[i]).min()
+                    nearest[name] = min(nearest[name], float(d))
+    within = [n for n, (_code, limit) in _SOURCES.items() if nearest[n] <= limit]
+    return {
+        "distances_m": {n: round(d, 1) if d <= _SEARCH_M else None for n, d in nearest.items()},
+        "within_threshold": within,
+        "thresholds_m": {n: limit for n, (_code, limit) in _SOURCES.items()},
+        "any_within_threshold": bool(within),
+        "source": SOURCE,
+    }
 
 
-def noise_sources_near(lat: float, lon: float,
-                       allow_network: bool = True) -> dict | None:
+def noise_sources_near(lat: float, lon: float) -> dict:
     """Nearest primary road, secondary road and railroad to a point.
 
-    Keys: ``distances_m`` (per class, None when none within ~1.2 km),
+    Keys: ``distances_m`` (per class, None when none within 1.2 km),
     ``thresholds_m``, ``within_threshold`` (class names inside their distance),
     ``any_within_threshold``, ``source``.
-
-    Returns None off-network. Raises ``RoadDataUnavailable`` when TIGERweb itself
-    is unreachable, so an outage cannot be mistaken for "nothing nearby".
     """
-    return _sources_at(round(float(lat), 6), round(float(lon), 6), allow_network)
+    return _sources_at(round(float(lat), 6), round(float(lon), 6))
