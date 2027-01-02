@@ -100,6 +100,7 @@ def begin(budget: float | None = None, per_host: float | None = None) -> None:
     """
     _timings.calls = []
     _timings.inflight = {}
+    _timings.busy = {}
     _timings.deadline = None if not budget else time.monotonic() + float(budget)
     _timings.host_budget = float(per_host) if per_host else None
     _timings.starved = []
@@ -133,6 +134,17 @@ def begin(budget: float | None = None, per_host: float | None = None) -> None:
 # paths that turn an outage into a note were all written years before this.
 _MIN_CALL = 1.0     # a call given less than this cannot succeed; refuse it instead
 
+# Services that get less than the usual per-host share. TIGERweb answers in under
+# two seconds or hangs, and its rows have a tract figure to fall back on.
+_HOST_SHARE = {"tigerweb.geo.census.gov": 6.0}
+
+
+def _share(host: str) -> float | None:
+    """Seconds ``host`` may spend on this request in all; None = unlimited."""
+    per_host = getattr(_timings, "host_budget", None)
+    return None if per_host is None else min(per_host, _HOST_SHARE.get(host, per_host))
+
+
 # Refusals are raised as a requests timeout so existing handlers catch them
 # unchanged; TimeoutError only for a source tree without requests, where nothing
 # can be refused anyway because nothing can be sent.
@@ -149,41 +161,35 @@ def remaining(host: str) -> tuple[float | None, float | None]:
     if calls is None:
         return (None, None)
     deadline = getattr(_timings, "deadline", None)
-    per_host = getattr(_timings, "host_budget", None)
+    share = _share(host)
     total_left = None if deadline is None else deadline - time.monotonic()
     host_left = None
-    if per_host is not None:
-        # The record is the meter: what this host has already cost this request.
-        # It holds one entry per logical call — see the seam's redirect note, which
-        # is what keeps a redirecting host from being billed twice for one answer.
-        host_left = per_host - sum(t for n, t in calls if n == host) - _active_span(host)
+    if share is not None:
+        host_left = share - _busy_span(host)
     return (total_left, host_left)
 
 
 # Calls to a host that are still running, by start time — shared through the
 # window like ``calls``, because a label now asks one host from several threads at
-# once (TIGERweb's three layers). The completed-call meter alone cannot see work
-# in flight: a call starting ten seconds into a sibling's twelve would be handed
-# the host's whole share again and hold the label to twenty-two. Charging the span
-# the host has been busy keeps every call to it inside the share, measured from
-# the first one still running, while calls that start together still run together.
+# once (TIGERweb's three layers). A host is charged the wall clock it kept us
+# waiting, counting overlapping calls once: a call joining ten seconds into a
+# sibling's twelve gets only what is left, and three calls that hang together for
+# three seconds cost three, not nine, which would leave nothing for their retries.
 _inflight_lock = threading.Lock()
 
 
-def _active_span(host: str) -> float:
-    """Seconds since the earliest still-running call to ``host`` began, else 0."""
-    inflight = getattr(_timings, "inflight", None)
-    if not inflight:
-        return 0.0
+def _busy_span(host: str) -> float:
+    """Seconds this request has had at least one call to ``host`` running."""
     with _inflight_lock:
-        starts = inflight.get(host)
-        return time.monotonic() - min(starts) if starts else 0.0
+        starts = (getattr(_timings, "inflight", None) or {}).get(host)
+        done = (getattr(_timings, "busy", None) or {}).get(host, 0.0)
+        return done + (time.monotonic() - min(starts) if starts else 0.0)
 
 
 @contextlib.contextmanager
 def _running(host: str):
     """Mark a call to ``host`` as in flight for the life of the block."""
-    inflight = getattr(_timings, "inflight", None)
+    inflight, busy = getattr(_timings, "inflight", None), getattr(_timings, "busy", None)
     if inflight is None:
         yield
         return
@@ -194,9 +200,11 @@ def _running(host: str):
         yield
     finally:
         with _inflight_lock:
-            starts = inflight.get(host) or []
-            if start in starts:
-                starts.remove(start)
+            starts = inflight[host]
+            starts.remove(start)
+            # Bill only up to the earliest sibling still running; it bills the rest.
+            until = min(starts, default=time.monotonic())
+            busy[host] = busy.get(host, 0.0) + max(0.0, until - start)
 
 
 def allowance(host: str) -> float | None:
@@ -420,11 +428,16 @@ def install_timing() -> None:
                 if host_left is not None and (total_left is None or host_left <= total_left):
                     raise UpstreamTooSlow(
                         f"{host} is too slow to fit in this label: it has used the "
-                        f"{getattr(_timings, 'host_budget', 0):.0f}s one dataset gets")
+                        f"{_share(host):.0f}s it gets")
                 raise UpstreamTooSlow(
                     f"no time left for {host}: this label's upstream budget is spent")
             # One call can't outlive the budget either — a 12s read timeout with
-            # 4s left in the window would blow through it on its own.
+            # 4s left in the window would blow through it on its own. Nor may it
+            # take more than half the host's share, or a first attempt that hangs
+            # leaves no time for the retry.
+            share = _share(host)
+            if share is not None:
+                allow = min(allow, max(share / 2, _MIN_CALL))
             kwargs["timeout"] = _capped(kwargs.get("timeout"), allow)
         _timings.depth = 1
         try:
@@ -587,6 +600,7 @@ def drain() -> list[tuple[str, float]]:
     _timings.starved = None
     _timings.failed = None
     _timings.inflight = None
+    _timings.busy = None
     _timings.last = None
     _timings.depth = 0
     return sorted(calls, key=lambda c: -c[1])
@@ -643,7 +657,8 @@ def _window() -> dict | None:
             "host_budget": getattr(_timings, "host_budget", None),
             "starved": getattr(_timings, "starved", None),
             "failed": getattr(_timings, "failed", None),
-            "inflight": getattr(_timings, "inflight", None)}
+            "inflight": getattr(_timings, "inflight", None),
+            "busy": getattr(_timings, "busy", None)}
 
 
 def _adopt(window: dict | None) -> None:
@@ -654,6 +669,7 @@ def _adopt(window: dict | None) -> None:
     _timings.starved = window.get("starved")
     _timings.failed = window.get("failed")
     _timings.inflight = window.get("inflight")
+    _timings.busy = window.get("busy")
     # Per-thread by nature: which host THIS thread is about to retry, and whether
     # it is inside a redirect. Never inherited.
     _timings.last = None

@@ -67,15 +67,18 @@ def test_a_host_dropped_in_a_worker_is_dropped_for_the_request():
 
 
 def test_a_hosts_share_is_metered_across_threads():
+    """One meter per label, in wall clock: workers one after another add up, and
+    workers side by side are charged once, or three layers hanging together would
+    spend the time their own retries need."""
     utils.begin(budget=30, per_host=1.0)
     try:
         def spend():
-            with utils.timed("usgs.example.gov"):
-                time.sleep(0.6)
-        utils.gather(utils.fan_out(spend, spend))
-        assert utils.allowance("usgs.example.gov") <= 0, (
-            "two workers each under the per-host share, together over it, were "
-            "not charged as one host — the budget is per label, not per thread")
+            with utils._running("usgs.example.gov"):
+                time.sleep(0.3)
+        utils.gather(utils.fan_out(spend, spend, spend))
+        assert 0.4 < utils.allowance("usgs.example.gov") <= 0.7
+        utils.gather(utils.fan_out(spend))
+        assert utils.allowance("usgs.example.gov") <= 0.4
     finally:
         utils.drain()
 

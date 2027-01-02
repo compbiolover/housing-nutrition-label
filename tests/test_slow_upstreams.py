@@ -381,7 +381,7 @@ def test_a_host_that_used_its_share_is_refused_rather_than_waited_for():
     calls = []
     with _seam(lambda self, request, **kw: calls.append(kw) or "sent"):
         utils.begin(per_host=10)
-        utils._timings.calls = [("slow.example.gov", 10.0)]   # its share, spent
+        utils._timings.busy = {"slow.example.gov": 10.0}   # its share, spent
         try:
             requests.sessions.Session().send(_sent())
         except utils.UpstreamTooSlow as exc:
@@ -399,7 +399,7 @@ def test_a_slow_dataset_costs_nobody_else_its_speed():
     in the rows that had nothing wrong with them."""
     with _seam(lambda self, request, **kw: "sent"):
         utils.begin(budget=60, per_host=5)
-        utils._timings.calls = [("slow.example.gov", 5.0)]
+        utils._timings.busy = {"slow.example.gov": 5.0}
         assert requests.sessions.Session().send(_sent("https://fine.example.gov/x")) == "sent"
         assert utils.starved() == [], "a healthy host was refused for somebody else's cost"
 
@@ -434,6 +434,23 @@ def test_one_call_cannot_outlive_the_budget():
         utils.begin(budget=30, per_host=30)
         requests.sessions.Session().send(_sent(), timeout=2)
         assert seen["timeout"] == 2, seen
+
+
+def test_a_first_attempt_leaves_time_for_the_retry():
+    """A 12s timeout against a 12s share let one hung attempt spend all of it, so
+    the retry was always refused."""
+    seen = []
+    with _seam(lambda self, request, **kw: seen.append(kw["timeout"]) or "sent"):
+        utils.begin(budget=30, per_host=12)
+        for host in ("slow.example.gov", "tigerweb.geo.census.gov"):
+            requests.sessions.Session().send(_sent(f"https://{host}/x"), timeout=12)
+        assert seen == [6.0, 3.0], seen
+        # Hung for all of it: the retry still goes out, and then that is that.
+        utils._timings.busy["tigerweb.geo.census.gov"] = 3.3
+        requests.sessions.Session().send(_sent("https://tigerweb.geo.census.gov/x"), timeout=12)
+        assert 2 < seen[-1] <= 2.7, seen
+        utils._timings.busy["tigerweb.geo.census.gov"] = 6.0
+        assert utils.allowance("tigerweb.geo.census.gov") <= 0
 
 
 def test_a_redirect_is_one_call_not_two():
@@ -505,7 +522,7 @@ def test_retrying_never_sleeps_into_a_budget_that_is_spent():
         # Spent: no sleep at all.
         slept.clear()
         utils.begin(per_host=5)
-        utils._timings.calls = [("slow.example.gov", 5.0)]
+        utils._timings.busy = {"slow.example.gov": 5.0}
         utils._timings.last = "slow.example.gov"
         utils.retry_wait(1, 2)
         assert slept == [], slept
@@ -514,7 +531,7 @@ def test_retrying_never_sleeps_into_a_budget_that_is_spent():
         # leave enough of it for the attempt the wait is for.
         slept.clear()
         utils.begin(per_host=5)
-        utils._timings.calls = [("slow.example.gov", 3.0)]
+        utils._timings.busy = {"slow.example.gov": 3.0}
         utils._timings.last = "slow.example.gov"
         utils.retry_wait(3, 2)          # wants 8s, has 2s
         assert slept and slept[0] < 2, slept
