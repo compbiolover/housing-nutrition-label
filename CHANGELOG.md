@@ -9,6 +9,19 @@ pre-1.0 (`0.y.z`), breaking changes bump the **minor** version and everything el
 [release-please](https://github.com/googleapis/release-please) from Conventional Commit
 PR titles — edit entries by editing the open release PR, not this file directly.
 
+## [0.2.32](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.31...v0.2.32) (2027-01-02)
+
+
+### Features
+
+* bundle EPA's water system boundaries instead of calling its live service ([#381](https://github.com/compbiolover/housing-nutrition-label/issues/381)) ([fe38015](https://github.com/compbiolover/housing-nutrition-label/commit/fe38015d54ad66bea118bb297c599cae83e6aa79))
+* **noise:** read roads and railroads from bundled Census TIGER/Line data ([#378](https://github.com/compbiolover/housing-nutrition-label/issues/378)) ([f6f9c92](https://github.com/compbiolover/housing-nutrition-label/commit/f6f9c923878963f99bb96ee4d0656c8b90fba4b8))
+
+
+### Code Refactoring
+
+* **assessor:** drop the unused county lookup from the multi-county adapters ([#380](https://github.com/compbiolover/housing-nutrition-label/issues/380)) ([3b3a2a2](https://github.com/compbiolover/housing-nutrition-label/commit/3b3a2a25e667441c7b48680ae88e515bcd869874))
+
 ## [0.2.31](https://github.com/compbiolover/housing-nutrition-label/compare/v0.2.30...v0.2.31) (2027-01-02)
 
 
