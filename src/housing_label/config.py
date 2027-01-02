@@ -46,6 +46,8 @@ BACKOFF: int = _env_int("HTTP_BACKOFF", 2)     # back-off multiplier (BACKOFF **
 #                         Spent, its next call is refused where it stands, its
 #                         module raises the same "unavailable" it raises for an
 #                         outage, and its dimension comes back N/A with a note.
+#                         One call gets at most half of it, so a retry still fits.
+#                         utils._HOST_SHARE gives some services less.
 #   UPSTREAM_BUDGET       seconds of wall clock the whole score may spend before
 #                         it must answer with what it has — the backstop for six
 #                         mildly slow datasets rather than one badly slow one.

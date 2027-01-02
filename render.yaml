@@ -68,7 +68,9 @@ services:
       # including the nine dimensions that answered — to the one that didn't.
       # UPSTREAM_HOST_BUDGET is what any ONE service may spend on a score; spent,
       # its next call is refused where it stands, its dimension comes back N/A
-      # with a note, and the rest of the label is returned. UPSTREAM_BUDGET is the
+      # with a note, and the rest of the label is returned. One call gets at most
+      # half of it (so 6 s here, whatever HTTP_TIMEOUT says), leaving time for a
+      # retry; TIGERweb gets a smaller share (utils._HOST_SHARE). UPSTREAM_BUDGET is the
       # wall clock for the whole score — the backstop for six mildly slow datasets
       # rather than one badly slow one. Both sit inside the page's own 45 s
       # deadline with room for the scoring itself. "0" disables either. These are

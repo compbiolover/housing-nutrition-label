@@ -80,7 +80,8 @@ Operational env vars::
     HTTP_RETRIES       attempts per upstream call (default 3; render.yaml sets 2)
     UPSTREAM_HOST_BUDGET
                        seconds any ONE dataset may spend on a score (default 12;
-                       "0" disables). Spent, its next call is refused, its module
+                       "0" disables; one call gets at most half, so a retry
+                       fits). Spent, its next call is refused, its module
                        reports the same "unavailable" it reports for an outage,
                        and its rows come back N/A — with the dataset named in the
                        payload as ``slow_upstreams`` — rather than the reader
