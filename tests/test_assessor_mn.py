@@ -203,11 +203,11 @@ _WASHINGTON, _DAKOTA, _CARVER = "27163", "27037", "27019"
 
 
 def _lookup(exact, near=(), address=None, county=_RAMSEY, slices=None, params=None,
-            urls=None, extra=None, tiger=None):
+            urls=None, extra=None):
     """Drive ``mn.lookup()`` over recorded rows, beneath the real transport call.
 
     ``exact`` is what the point lands inside; ``near`` is what the 80 m buffer
-    finds. ``tiger`` is the county TIGERweb would name, for a call without one.
+    finds.
     """
     slices = [] if slices is None else slices
     params = [] if params is None else params
@@ -217,8 +217,6 @@ def _lookup(exact, near=(), address=None, county=_RAMSEY, slices=None, params=No
         slices.append(read_slice)
         params.append(request)
         urls.append(url)
-        if "tigerweb" in url:
-            return {"features": [{"attributes": {"GEOID": tiger}}] if tiger else []}
         rows = list(near) if request.get("distance") else list(exact)
         return {"features": [{"attributes": dict(a)} for a in rows], **(extra or {})}
 
@@ -566,12 +564,11 @@ def test_each_county_reads_its_own_layer():
     assert urls == [mn.url_for(_HENNEPIN)]
 
 
-def test_without_a_county_the_point_is_routed_by_tigerweb():
+def test_without_a_county_it_covers_there_is_no_guess():
     urls = []
-    got = _lookup([_HOUSE], county=None, tiger="27123", urls=urls)
-    assert got is not None and got.year_built == 2006
-    assert "tigerweb" in urls[0] and urls[1] == mn.url_for(_RAMSEY)
-    assert _lookup([_HOUSE], county=None, tiger="27109") is None
+    assert _lookup([_HOUSE], county=None, urls=urls) is None
+    assert _lookup([_HOUSE], county="27109", urls=urls) is None
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 def test_a_truncated_response_is_refused_rather_than_read():

@@ -26,8 +26,7 @@ One request, like Florida
 The standard's attributes sit on the polygon, so a lookup is a containment query,
 plus an 80 m buffered query only when the geocode landed off every parcel or on
 the wrong one. The county decides which layer: the registry passes the county it
-routed on, and only a direct call without one asks Census TIGERweb which county
-the point is in (``COUNTY_URL``).
+routed on, and a call without one is answered with None.
 
 How full it is, measured
 ------------------------
@@ -316,9 +315,6 @@ DATA_VINTAGE = "MetroGIS Regional Parcel Dataset, current quarter"
 SERVICE_URL = ("https://arcgis.metc.state.mn.us/data1/rest/services/parcels"
                "/Parcels/FeatureServer")
 PARCEL_URL = SERVICE_URL + "/{layer}/query"
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (a direct call). The registry always says.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: The shared budget and read slice, restated so the budget test has something to
 #: pin; see "Why the shared clock is enough" in the module docstring.
@@ -687,9 +683,7 @@ def _candidate_at(lat: float, lon: float, address: str | None = None,
     deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
     fips = str(county_fips).strip().zfill(5) if county_fips else None
     if fips not in COUNTY_FIPS:
-        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-        if fips is None:
-            return None
+        return None
     cfg = COUNTIES[fips]
     chosen = select_parcel(
         lambda d: _parcels(cfg, lat, lon, d, address, deadline=deadline),

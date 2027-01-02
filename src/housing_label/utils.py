@@ -483,7 +483,6 @@ DATASET_NAMES = {
     "earthquake.usgs.gov": "the USGS seismic hazard service",
     "chronicdata.cdc.gov": "CDC PLACES",
     "geocoding.geo.census.gov": "the Census geocoder",
-    "tigerweb.geo.census.gov": "the Census TIGERweb map service",
     "api.census.gov": "the Census ACS API",
     "re.jrc.ec.europa.eu": "the PVGIS solar-yield service",
     # ArcGIS Online's shared hosts are keyed by host AND publishing organization

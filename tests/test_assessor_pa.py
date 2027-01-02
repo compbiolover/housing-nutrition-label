@@ -88,7 +88,7 @@ _POINTS = {"42091": (40.10, -75.12), "42133": (39.957, -76.724),
 
 
 def _lookup(fips, exact, near=(), address=None, county_fips="same", seen=None,
-            exceeded=False, county_answer=None):
+            exceeded=False):
     """Drive ``pa.lookup()`` over recorded rows through the real transport helpers.
 
     ``exact`` is what the point lands inside, ``near`` what an 80 m search finds.
@@ -99,8 +99,6 @@ def _lookup(fips, exact, near=(), address=None, county_fips="same", seen=None,
 
     def fake(url, params, deadline, read_slice=None):
         seen.append((url, params, deadline, read_slice))
-        if url == pa.COUNTY_URL:
-            return {"features": [{"attributes": {"GEOID": county_answer or fips}}]}
         rows = list(near) if params.get("distance") else list(exact)
         body = {"features": [{"attributes": a} for a in rows]}
         if exceeded:
@@ -559,46 +557,18 @@ def test_the_counties_other_modules_or_decisions_own_are_not_claimed():
         assert fips not in pa.COUNTY_FIPS, fips
 
 
-def test_the_callers_county_picks_the_layer_and_skips_the_boundary_request():
+def test_the_callers_county_picks_the_layer():
     seen = []
     _lookup("42133", [_YORK_HOUSE], [_YORK_HOUSE], address="27 E SOUTH ST, PA 17401",
             seen=seen)
     assert seen and all(u == pa.YORK_URL for u, _, _, _ in seen)
 
 
-def test_without_a_county_the_point_is_routed_by_census_counties():
+def test_without_a_county_it_covers_there_is_no_guess():
     seen = []
-    got = _lookup("42133", [_YORK_HOUSE], [_YORK_HOUSE], address="27 E SOUTH ST, PA 17401",
-                  county_fips=None, seen=seen)
-    assert got is not None and got.year_built == 1890
-    assert seen[0][0] == pa.COUNTY_URL
-    assert seen[0][1]["outFields"] == "GEOID"
-
-
-def test_a_point_outside_every_layer_makes_no_request():
-    seen = []
-
-    def fake(url, params, deadline, read_slice=None):
-        seen.append(url)
-        return {"features": []}
-
-    pa._lookup_cached.cache_clear()
-    saved = _shared.get_json
-    _shared.get_json = fake
-    try:
-        assert pa.lookup(39.95, -75.16, "1 S PENN SQ, PHILADELPHIA, PA") is None  # Philadelphia
-    finally:
-        _shared.get_json = saved
-        pa._lookup_cached.cache_clear()
-    assert seen == []
-
-
-def test_a_boundary_answer_outside_the_four_counties_is_no_answer():
-    seen = []
-    got = _lookup("42133", [_YORK_HOUSE], address="27 E SOUTH ST, PA 17401",
-                  county_fips=None, county_answer="42001", seen=seen)
-    assert got is None
-    assert [u for u, _, _, _ in seen] == [pa.COUNTY_URL]
+    for county in (None, "42001"):
+        assert _lookup("42133", [_YORK_HOUSE], county_fips=county, seen=seen) is None
+    assert seen == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -612,9 +582,9 @@ def test_the_whole_budget_fits_inside_what_the_host_allows_one_service():
 def test_every_request_gets_the_modules_slice_and_one_shared_deadline():
     seen = []
     started = time.monotonic()
-    _lookup("42091", [_MONTCO_HOUSE], [_MONTCO_HOUSE], county_fips=None,
+    _lookup("42091", [_MONTCO_HOUSE], [_MONTCO_HOUSE],
             address="1183 JERICHO RD, PA 19046", seen=seen)
-    assert len(seen) == 3, "county, containment, the address-uniqueness buffer"
+    assert len(seen) == 2, "containment, the address-uniqueness buffer"
     assert all(s == pa.READ_SLICE_S for _, _, _, s in seen)
     assert len({d for _, _, d, _ in seen}) == 1, "each request was handed its own budget"
     assert abs(seen[0][2] - started - pa.LOOKUP_TIMEOUT) < 0.5

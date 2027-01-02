@@ -28,15 +28,13 @@ Three words this file leans on:
 * **grid address** — Utah numbers its streets as coordinates: "325 E 300 N" is
   325 units east on the street 300 units north of the city's origin.
 
-One request per county, and one to find the county
---------------------------------------------------
+One layer per county
+--------------------
 Like Florida, each layer carries the parcel shape and the assessor's facts on one
 record, so the lookup is a point query. Unlike Florida there are 29 layers, so the
 lookup needs the county first. The registry passes the county it routed on to any
-adapter whose ``lookup`` accepts ``county_fips``, which this one does, so in the
-product no extra request is made. Without one — a direct call, or a county outside
-``COUNTY_FIPS`` — it asks UGRC's own 29-polygon county boundaries layer
-(``COUNTY_URL``, median 0.12 s).
+adapter whose ``lookup`` accepts ``county_fips``, which this one does. Without one,
+or with a county outside ``COUNTY_FIPS``, the answer is None.
 
 One row per building, not per parcel
 ------------------------------------
@@ -189,7 +187,6 @@ product's own HTTP session:
   ==================================  ======  ======  ======  ======
   request                             median     p90     p95     max
   ==================================  ======  ======  ======  ======
-  "which county is this dot in?"       0.12 s  0.13 s  0.14 s  0.21 s
   "which parcel is this dot inside?"   0.13 s  0.15 s  0.16 s  0.52 s
   "what is within 80 m of this dot?"   0.14 s  0.18 s  0.22 s  0.61 s
   ==================================  ======  ======  ======  ======
@@ -201,14 +198,15 @@ none of the 831 requests came near, and a four-second budget against a worst
 observed lookup of three requests summing to 1.4 s. ``READ_SLICE_S`` and
 ``LOOKUP_TIMEOUT`` are named only so every request visibly passes them; a test pins
 their sum under ``config.UPSTREAM_HOST_BUDGET``. End to end, a lookup took a median
-of 0.40 s (p95 0.52 s, slowest 1.15 s), county request included.
+of 0.40 s (p95 0.52 s, slowest 1.15 s), including a county request since
+removed.
 
 What the adapter is worth, end to end
 -------------------------------------
 277 homes drawn at random from the layers themselves (residential class, a
 recorded year), in proportion to each county's residential rows, geocoded through
 the Census matcher and ``assessor_address`` exactly as the product does, then
-looked up with no county passed:
+looked up:
 
   =====================================  =====
   sampled                                  277
@@ -323,9 +321,6 @@ DATA_VINTAGE = "UGRC LIR parcels (county tax-roll attributes)"
 
 #: A template, not a URL: ``{service}`` is the county's entry in COUNTY_SERVICES.
 PARCEL_URL = _ORG + "/{service}/FeatureServer/0/query"
-#: UGRC's county boundaries, used only when the caller did not say which county
-#: the point is in. See ``_county_at``.
-COUNTY_URL = _ORG + "/UtahCountyBoundaries/FeatureServer/0/query"
 
 #: How long the service may go quiet before the silence is a stall, and the budget
 #: for a whole Utah lookup. Both are the SHARED defaults, kept on purpose and named
@@ -709,9 +704,6 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
     deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
     fips = str(county_fips).strip().zfill(5) if county_fips else None
     if fips not in COUNTY_FIPS:
-        fips = _shared.county_at(
-            lat, lon, COUNTY_FIPS, deadline=deadline, url=COUNTY_URL, field="FIPS_STR")
-    if fips is None:
         return None
     url = PARCEL_URL.format(service=COUNTY_SERVICES[fips])
     unit = unit_of(address)

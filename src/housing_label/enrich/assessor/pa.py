@@ -186,9 +186,8 @@ drawn at random from the layers themselves), with the module's own field lists:
   ==============  ====================================  ====================================
 
 Each maximum is the first request on a fresh connection. An 80 m buffer returned
-at most 86 parcels against transfer limits of 1,000 and 2,000. The county
-request a direct call makes (Census TIGERweb counties) took 0.41–0.51 s over five.
-So the SHARED clock stands — one-second read slice, four-second budget — and
+at most 86 parcels against transfer limits of 1,000 and 2,000. So the
+SHARED clock stands — one-second read slice, four-second budget — and
 ``READ_SLICE_S``/``LOOKUP_TIMEOUT`` are named only so every request visibly
 passes them; a test pins their sum under ``config.UPSTREAM_HOST_BUDGET``.
 
@@ -198,7 +197,7 @@ What the adapter is worth, end to end
 among residential records with a year; 72 Montgomery, 56 York, 46 Northampton,
 46 Cumberland), each typed as "<roll address>[ #unit], PA <ZIP>", geocoded
 through the Census matcher and ``assessor_address`` exactly as the product does,
-then looked up with NO county passed (so the county request is exercised too):
+then looked up:
 
   =====================================  =====  =====  =====  =====  =====
   (Montgomery / York / Northampton /       all     MC     YK     NH     CU
@@ -225,7 +224,7 @@ roll's plain PLEASANT AVE — the last refused on purpose, as Utah refuses a
 directional the roll does not write); and 1 refused by the one-address-one-home
 rule (529 W Simpson Street, above). 12 typed addresses were unknown to Census.
 End to end a lookup took a median of 0.34 s (p95 0.49 s, slowest 1.21 s),
-county request included.
+including a county request since removed.
 
 The first run, before two fixes, found 1 wrong parcel (529 W Simpson — hence
 the rule) and 29 Northampton records whose id had lost its inner spacing
@@ -312,9 +311,6 @@ NORTHAMPTON_URL = ("https://gis.northamptoncounty.org/arcgisweb/rest/services"
                    "/Assessment_Services/Land_Records_LGM/MapServer/0/query")
 CUMBERLAND_URL = ("https://services1.arcgis.com/1Cfo0re3un0w6a30/arcgis/rest/services"
                   "/Tax_Parcels/FeatureServer/0/query")
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (the registry always does). See ``_county_at``.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: How long a county service may go quiet before the silence is a stall, and the
 #: budget for a whole lookup. Both are the SHARED defaults, kept on purpose and
@@ -758,18 +754,6 @@ COUNTIES = {
 }
 COUNTY_FIPS = frozenset(COUNTIES)
 
-#: Each layer's extent in WGS84, rounded outward to 0.01°, measured with
-#: returnExtentOnly on 2026-10-03. Used only to skip the county request for a
-#: point that cannot be in any of the four; Montgomery's and Northampton's boxes
-#: overlap no other, York's and Cumberland's overlap along the Yellow Breeches.
-_EXTENTS = {
-    "42091": (-75.70, 39.97, -75.01, 40.45),
-    "42133": (-77.15, 39.71, -76.22, 40.23),
-    "42095": (-75.62, 40.53, -75.04, 40.98),
-    "42041": (-77.62, 39.94, -76.85, 40.34),
-}
-
-
 # ── choosing the parcel ────────────────────────────────────────────────────────
 
 
@@ -875,19 +859,6 @@ def _parcel_at(county: _County, lat: float, lon: float, address: str | None,
     return None
 
 
-def _county_at(lat: float, lon: float, *, deadline: float) -> str | None:
-    """The FIPS of the covered county this point is in, or None.
-
-    Needed only when the caller does not pass the county the registry routed on.
-    A point outside all four layers' extents costs nothing; inside one, Census
-    TIGERweb's county polygons answer (median 0.43 s over 5 requests).
-    """
-    if not any(x0 <= lon <= x1 and y0 <= lat <= y1
-               for x0, y0, x1, y1 in _EXTENTS.values()):
-        return None
-    return _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-
-
 # ── the record ─────────────────────────────────────────────────────────────────
 
 
@@ -928,8 +899,6 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
     deadline = deadline_from(None, LOOKUP_TIMEOUT)
     fips = str(county_fips).strip().zfill(5) if county_fips else None
     if fips not in COUNTIES:
-        fips = _county_at(lat, lon, deadline=deadline)
-    if fips is None:
         return None
     county = COUNTIES[fips]
     row = _parcel_at(county, lat, lon, address, deadline=deadline)

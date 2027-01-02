@@ -525,17 +525,6 @@ _HELD_FOR_TERMS = frozenset({"51059", "51013"})       # Fairfax, Arlington
 _NO_PUBLIC_YEAR = frozenset({"51153", "51107", "51510"})  # Prince William, Loudoun,
 #                                                          # Alexandria
 
-#: The module's clock: the largest any locality is given. Both run on the shared
-#: four-second budget and one-second read slice, which every measured request
-#: fit (slowest 0.73 s; see "The clock" in the module docstring). A test pins each
-#: pair, and this one, under ``config.UPSTREAM_HOST_BUDGET``.
-READ_SLICE_S = max(c.read_slice for c in COUNTIES.values())
-LOOKUP_TIMEOUT = max(c.timeout for c in COUNTIES.values())
-
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (a direct call). The registry always says.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
-
 
 # ── reading one record ─────────────────────────────────────────────────────────
 
@@ -637,14 +626,10 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
     parcel is never taken.
     """
     fips = str(county_fips).strip().zfill(5) if county_fips else None
-    if fips in COUNTY_FIPS:
-        deadline = deadline_from(deadline, COUNTIES[fips].timeout)
-    else:
-        deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-        if fips is None:
-            return None
+    if fips not in COUNTY_FIPS:
+        return None
     cfg = COUNTIES[fips]
+    deadline = deadline_from(deadline, cfg.timeout)
     unit = unit_of(address)
     at_point: list[dict] = []
 

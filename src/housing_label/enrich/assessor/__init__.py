@@ -105,8 +105,7 @@ def assessor_for_point(lat: float | None, lon: float | None,
         return None
     try:
         # An adapter that serves several counties from different layers (Utah's
-        # 28 county services) can take the county the geocoder already resolved,
-        # and skip asking a boundary service which county the point is in.
+        # 28 county services) needs the county the geocoder already resolved.
         if _takes_county(adapter):
             record = adapter.lookup(float(lat), float(lon), address,
                                     county_fips=str(county_fips).strip().zfill(5))

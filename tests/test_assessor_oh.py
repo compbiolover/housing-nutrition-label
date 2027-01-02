@@ -129,12 +129,11 @@ _POINT = (39.9529, -83.0371)
 
 
 def _lookup(exact, near=(), address=None, county=FRANKLIN, slices=None,
-            params=None, urls=None, county_answer=FRANKLIN, exceeded=False):
+            params=None, urls=None, exceeded=False):
     """Drive ``oh.lookup()`` over recorded rows, through the real transport helper.
 
     ``exact`` is what the point lands inside; ``near`` what a buffered search
-    finds. ``county`` is what the caller passes (None makes the adapter ask
-    TIGERweb, which answers ``county_answer``). ``slices``, ``params`` and
+    finds. ``county`` is what the caller passes. ``slices``, ``params`` and
     ``urls`` collect what each request was handed.
     """
     slices = [] if slices is None else slices
@@ -145,9 +144,6 @@ def _lookup(exact, near=(), address=None, county=FRANKLIN, slices=None,
         slices.append(read_slice)
         params.append(request)
         urls.append(url)
-        if url == oh.COUNTY_URL:
-            feats = ([{"attributes": {"GEOID": county_answer}}] if county_answer else [])
-            return {"features": feats}
         if exceeded:
             raise _shared.TruncatedResponse("truncated at the transfer limit")
         rows = list(near) if request.get("distance") else list(exact)
@@ -725,31 +721,18 @@ def test_the_counties_with_no_public_year_built_are_not_claimed():
         assert fips not in oh.COUNTY_FIPS, fips
 
 
-def test_the_callers_county_picks_the_layer_and_skips_the_county_request():
+def test_the_callers_county_picks_the_layer():
     for fips in oh.COUNTY_FIPS:
         urls = []
         _lookup([], county=fips, urls=urls)
-        assert oh.COUNTY_URL not in urls
         assert urls and all(u == oh.COUNTIES[fips].url for u in urls), fips
 
 
-def test_without_a_county_the_point_is_located_first():
+def test_without_a_county_it_covers_there_is_no_guess():
     urls = []
-    got = _lookup([_MONT_HOUSE], county=None, county_answer=MONTGOMERY, urls=urls)
-    assert got is not None and got.year_built == 1966
-    assert urls[0] == oh.COUNTY_URL
-    assert all(u == oh.MONTGOMERY_URL for u in urls[1:])
-
-
-def test_a_point_outside_the_covered_counties_is_no_answer():
-    assert _lookup([_FR_HOUSE], county=None, county_answer=None) is None
-    assert _lookup([_FR_HOUSE], county=None, county_answer="39061") is None
-
-
-def test_a_county_this_adapter_does_not_claim_is_located_rather_than_trusted():
-    urls = []
-    _lookup([_FR_HOUSE], county="39061", urls=urls)
-    assert urls[0] == oh.COUNTY_URL
+    assert _lookup([_FR_HOUSE], county=None, urls=urls) is None
+    assert _lookup([_FR_HOUSE], county="39061", urls=urls) is None
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -762,7 +745,6 @@ def test_every_countys_whole_budget_fits_inside_what_the_host_allows_one_service
     from housing_label import config
     for cfg in oh.COUNTIES.values():
         assert cfg.timeout + cfg.read_slice < config.UPSTREAM_HOST_BUDGET, cfg.name
-    assert oh.LOOKUP_TIMEOUT + oh.READ_SLICE_S < config.UPSTREAM_HOST_BUDGET
 
 
 def test_montgomery_gets_its_own_clock_and_the_quick_counties_keep_the_shared_one():

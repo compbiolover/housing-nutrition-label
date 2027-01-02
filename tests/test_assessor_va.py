@@ -124,7 +124,7 @@ _RVA_POINT = (37.5516, -77.4706)
 
 
 def _lookup(exact=(), near=(), address=None, county=CHESTERFIELD, parcels=(),
-            pin_rows=None, slices=None, params=None, urls=None, county_answer=None,
+            pin_rows=None, slices=None, params=None, urls=None,
             exceeded=False, point=None):
     """Drive ``va.lookup()`` over recorded rows, through the real transport helper.
 
@@ -143,9 +143,6 @@ def _lookup(exact=(), near=(), address=None, county=CHESTERFIELD, parcels=(),
         slices.append(read_slice)
         params.append(request)
         urls.append(url)
-        if url == va.COUNTY_URL:
-            feats = ([{"attributes": {"GEOID": county_answer}}] if county_answer else [])
-            return {"features": feats}
         if exceeded:
             raise _shared.TruncatedResponse("truncated at the transfer limit")
         if url == va.RICHMOND_PARCEL_URL:
@@ -533,25 +530,20 @@ def test_url_for_names_each_localitys_own_publisher():
     assert utils.host_of(va.RICHMOND_PARCEL_URL) == utils.host_of(va.RICHMOND_IMPROVEMENT_URL)
 
 
-def test_the_callers_county_picks_the_layer_and_skips_the_county_request():
+def test_the_callers_county_picks_the_layer():
     urls = []
     _lookup([_CH_HOUSE], urls=urls)
     assert urls and all(u == va.CHESTERFIELD_URL for u in urls)
     urls = []
     _rva([_RVA_HOUSE], urls=urls)
-    assert va.COUNTY_URL not in urls and va.CHESTERFIELD_URL not in urls
+    assert urls and va.CHESTERFIELD_URL not in urls
 
 
-def test_without_a_county_the_point_is_located_first():
+def test_without_a_county_it_covers_there_is_no_guess():
     urls = []
-    got = _lookup([_CH_HOUSE], county=None, county_answer=CHESTERFIELD, urls=urls)
-    assert got is not None and got.year_built == 1981
-    assert urls[0] == va.COUNTY_URL
-
-
-def test_a_point_outside_the_covered_localities_is_no_answer():
-    assert _lookup([_CH_HOUSE], county=None, county_answer=None) is None
-    assert _lookup([_CH_HOUSE], county=None, county_answer="51059") is None
+    assert _lookup([_CH_HOUSE], county=None, urls=urls) is None
+    assert _lookup([_CH_HOUSE], county="51059", urls=urls) is None
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -564,7 +556,6 @@ def test_every_localitys_whole_budget_fits_inside_what_the_host_allows_one_servi
     from housing_label import config
     for fips, cfg in va.COUNTIES.items():
         assert cfg.timeout + cfg.read_slice < config.UPSTREAM_HOST_BUDGET, fips
-    assert va.LOOKUP_TIMEOUT + va.READ_SLICE_S < config.UPSTREAM_HOST_BUDGET
 
 
 def test_each_request_is_handed_its_localitys_read_slice():
