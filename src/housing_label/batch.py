@@ -23,8 +23,8 @@ relative grade**, which the live path has no notion of. See below.
 
 The network is the whole problem, and geography is the whole answer
 ------------------------------------------------------------------
-Scoring a parcel touches up to seven upstream services (geocoder, NSI, USA
-Structures, FEMA, TIGERweb, PVGIS, EPA). At portfolio scale that is millions of
+Scoring a parcel touches up to six upstream services (geocoder, NSI, USA
+Structures, FEMA, PVGIS, EPA). At portfolio scale that is millions of
 calls against free government endpoints — not slow so much as antisocial, and it
 would be rate-limited long before it finished.
 

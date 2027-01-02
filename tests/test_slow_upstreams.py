@@ -442,15 +442,14 @@ def test_a_first_attempt_leaves_time_for_the_retry():
     seen = []
     with _seam(lambda self, request, **kw: seen.append(kw["timeout"]) or "sent"):
         utils.begin(budget=30, per_host=12)
-        for host in ("slow.example.gov", "tigerweb.geo.census.gov"):
-            requests.sessions.Session().send(_sent(f"https://{host}/x"), timeout=12)
-        assert seen == [6.0, 3.0], seen
+        requests.sessions.Session().send(_sent("https://slow.example.gov/x"), timeout=12)
+        assert seen == [6.0], seen
         # Hung for all of it: the retry still goes out, and then that is that.
-        utils._timings.busy["tigerweb.geo.census.gov"] = 3.3
-        requests.sessions.Session().send(_sent("https://tigerweb.geo.census.gov/x"), timeout=12)
-        assert 2 < seen[-1] <= 2.7, seen
-        utils._timings.busy["tigerweb.geo.census.gov"] = 6.0
-        assert utils.allowance("tigerweb.geo.census.gov") <= 0
+        utils._timings.busy["slow.example.gov"] = 6.3
+        requests.sessions.Session().send(_sent("https://slow.example.gov/x"), timeout=12)
+        assert 5 < seen[-1] <= 5.7, seen
+        utils._timings.busy["slow.example.gov"] = 12.0
+        assert utils.allowance("slow.example.gov") <= 0
 
 
 def test_a_redirect_is_one_call_not_two():

@@ -924,35 +924,23 @@ def simulate_all_dimensions(
     # a population statistic. In a rural tract containing one highway corridor it
     # belongs to the homes beside the corridor, and every other parcel inherits it.
     #
-    # TIGERweb gives a real point-level fact: how far to the nearest primary road,
+    # Census TIGER gives a real point-level fact: how far to the nearest primary road,
     # secondary road or railroad. >=60 dB is a loud bar that transportation noise
     # only clears close to its source, so a parcel outside every class's
     # attenuation distance is very unlikely to be in the exposed fraction.
     #
     # The refinement only ever IMPROVES a score, and only on positive evidence:
-    #   * sources resolved (an outage refines nothing — otherwise one TIGERweb
-    #     failure would hand every address in the country a quiet-parcel credit)
     #   * nothing within its threshold
     #   * the tract itself is below the national median, since above it the driver
-    #     may be aviation, which is in the BTS map and not in TIGERweb
+    #     may be aviation, which is in the BTS map and not in TIGER
     # and it floors at the p10 score rather than reaching 100, because the evidence
     # supports "as quiet as the quietest tenth of tracts" and not "exactly zero".
     noise_sources = None
     noise_refined = False
-    noise_sources_unavailable = False
     if noise_score is not None and noise.get("pct_ge60db") is not None:
-        from housing_label.enrich.road_noise import (
-            noise_sources_near, RoadDataUnavailable)
-        try:
-            noise_sources = noise_sources_near(cfg["lat"], cfg["lon"],
-                                               allow_network=allow_network)
-        except RoadDataUnavailable:
-            # location_notes is assembled further down; record the fact and emit
-            # it there rather than reaching forward into a name that does not exist
-            # yet.
-            noise_sources_unavailable = True
-        if (noise_sources is not None
-                and not noise_sources["any_within_threshold"]
+        from housing_label.enrich.road_noise import noise_sources_near
+        noise_sources = noise_sources_near(cfg["lat"], cfg["lon"])
+        if (not noise_sources["any_within_threshold"]
                 and noise["pct_ge60db"] < noise_data.MEDIAN_TRACT_PCT):
             noise_refined = True
             noise_score = max(noise_score, noise_data.QUIET_FLOOR_SCORE)
@@ -1208,10 +1196,6 @@ def simulate_all_dimensions(
                 f"parcel: {_how} — beyond the distance >=60 dB carries, so this "
                 f"parcel is very unlikely to be in the tract's exposed share. "
                 f"Aviation noise is not visible to this check")
-        elif noise_sources_unavailable:
-            location_notes["noise"] = (
-                f"BTS transportation-noise exposure ({_n_geo}) — TIGERweb "
-                f"unavailable, so this is the tract figure, not refined to the parcel")
         else:
             location_notes["noise"] = f"BTS transportation-noise exposure ({_n_geo})"
     if solar and solar_score is not None:

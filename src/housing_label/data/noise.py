@@ -63,7 +63,7 @@ _PCT_YS = [100.0, 90.0, 75.0, 50.0, 25.0, 10.0, 5.0, 1.0, 0.0]
 #
 # MEDIAN_TRACT_PCT is the p50 anchor. It gates the refinement: above it a tract has
 # real, widespread exposure, and the cause may be something the road layers cannot
-# see — aviation above all, which is in the BTS map but not in TIGERweb. Declining
+# see — aviation above all, which is in the BTS map but not in TIGER. Declining
 # to refine there is the fail-safe direction.
 MEDIAN_TRACT_PCT = _PCT_XS[3]        # 1.85% of residents at >=60 dB
 #

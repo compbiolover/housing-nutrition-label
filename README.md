@@ -276,6 +276,7 @@ taken from them live in this repository.
 | [CDC PLACES](https://www.cdc.gov/places/) | Census-tract health metrics (national Health Impact reference) | Free, no key (bundled) |
 | [CDC EPH Tracking](https://ephtracking.cdc.gov/) + [EPA Map of Radon Zones](https://www.epa.gov/radon/epa-map-radon-zones) | County PM2.5, ozone & radon zone (Air Quality) | Free, no key (bundled) |
 | [US DOT BTS National Transportation Noise Map](https://www.bts.gov/geospatial/national-transportation-noise-map) | Tract transportation-noise exposure (Noise) | Free, no key (bundled) |
+| [Census TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) 2026 | Distance from the parcel to the nearest highway, arterial and railroad (Noise). Rebuilt with `scripts/build_roads.py` | Free, no US copyright (bundled) |
 | [PVGIS](https://re.jrc.ec.europa.eu/) (EU JRC) on NREL NSRDB | County rooftop solar specific yield (Solar Potential) | Free, no key (bundled) |
 | [EPA SDWIS](https://www.epa.gov/ground-water-and-drinking-water/safe-drinking-water-information-system-sdwis-federal-reporting) | County community-water-system health-based violations (Water Quality) | Free, no key (bundled) |
 | [Census ACS 5-yr Summary File](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | Socioeconomic indicators (poverty, income, housing-cost burden), national reference | Free, no key (bundled; the live scoring path needs no key) |
