@@ -18,7 +18,7 @@ below for what that cost.
 
 ``allow_network=False`` still matters on top of that, and for a different reason.
 It suppresses the enrichers that go out per parcel — NSI structure, building
-footprint, EPA water system, TIGERweb road noise, PVGIS solar — each of which
+footprint, EPA water system, PVGIS solar — each of which
 degrades to a bundled or unscored value on its own. Supplying the geography does
 not make those live; it only removes the one dependency that had no fallback.
 

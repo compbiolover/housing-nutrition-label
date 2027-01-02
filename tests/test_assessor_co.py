@@ -139,14 +139,13 @@ _POINT = (39.75, -105.0)
 
 
 def _lookup(exact, near=(), address=None, county=DENVER, buildings=(), slices=None,
-            params=None, urls=None, deadlines=None, county_answer=DENVER,
+            params=None, urls=None, deadlines=None,
             exceeded=False):
     """Drive ``co.lookup()`` over recorded rows, through the real transport helper.
 
     ``exact`` is what the point lands inside; ``near`` what a buffered search
     finds; ``buildings`` what the second hop returns. ``county`` is what the
-    caller passes (None makes the adapter ask TIGERweb, which answers
-    ``county_answer``). ``slices``, ``params``, ``urls`` and ``deadlines`` collect
+    caller passes. ``slices``, ``params``, ``urls`` and ``deadlines`` collect
     what each request was handed.
     """
     slices = [] if slices is None else slices
@@ -160,9 +159,6 @@ def _lookup(exact, near=(), address=None, county=DENVER, buildings=(), slices=No
         params.append(request)
         urls.append(url)
         deadlines.append(deadline)
-        if url == co.COUNTY_URL:
-            feats = [{"attributes": {"GEOID": county_answer}}] if county_answer else []
-            return {"features": feats}
         if exceeded:
             raise _shared.TruncatedResponse("truncated at the transfer limit")
         if url in second:
@@ -641,18 +637,17 @@ def test_url_for_names_each_countys_own_publisher():
     assert co.url_for("08005") is None
 
 
-def test_the_callers_county_picks_the_layer_and_skips_the_county_request():
+def test_the_callers_county_picks_the_layer():
     urls = []
     _lookup([_JEF_HOUSE], address="2520 S HARLAN ST, CO", county=JEFFERSON, urls=urls)
-    assert co.COUNTY_URL not in urls and urls == [co.JEFFERSON_URL]
+    assert urls == [co.JEFFERSON_URL]
 
 
-def test_without_a_county_the_point_is_asked_which_county_it_is_in():
+def test_without_a_county_it_covers_there_is_no_guess():
     urls = []
-    got = _lookup([_JEF_HOUSE], address="2520 S HARLAN ST, CO", county=None,
-                  county_answer=JEFFERSON, urls=urls)
-    assert got is not None and urls[0] == co.COUNTY_URL
-    assert _lookup([_JEF_HOUSE], county=None, county_answer=None) is None
+    assert _lookup([_JEF_HOUSE], county=None, urls=urls) is None
+    assert _lookup([_JEF_HOUSE], county="08005", urls=urls) is None
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -671,7 +666,6 @@ def test_each_countys_requests_carry_its_own_read_slice():
 def test_every_budget_fits_inside_what_the_host_allows_one_service():
     from housing_label import config
     pairs = [(c.timeout, c.read_slice) for c in co.COUNTIES.values()]
-    pairs.append((co.LOOKUP_TIMEOUT, co.READ_SLICE_S))
     for timeout, slice_ in pairs:
         assert timeout + slice_ < config.UPSTREAM_HOST_BUDGET, (timeout, slice_)
     assert co.COUNTIES[ADAMS].timeout > _shared.TIMEOUT, (

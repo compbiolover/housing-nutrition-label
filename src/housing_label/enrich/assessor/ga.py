@@ -209,10 +209,8 @@ forgiven here:
 Which county
 ------------
 The registry passes the county it routed on to an adapter whose ``lookup``
-accepts ``county_fips``, as this one does, so the product makes no extra request.
-A direct call without one asks Census TIGERweb's county polygons (``COUNTY_URL``,
-median 0.08 s); a county passed explicitly but outside ``COUNTY_FIPS`` is answered
-with None.
+accepts ``county_fips``, as this one does. A call without one, or with one outside
+``COUNTY_FIPS``, is answered with None.
 
 Timing
 ------
@@ -225,16 +223,15 @@ product's HTTP session (Forsyth and Chatham twice):
   containment, four counties (300)             0.13 s  0.16 s  0.19 s  0.54 s
   80 m buffer, four counties (300)             0.13 s  0.16 s  0.17 s  4.93 s
   Fulton footprints by ParcelID (75)           0.21 s  0.25 s  0.27 s  0.44 s
-  TIGERweb county (63; direct calls only)      0.08 s  0.09 s  0.10 s  0.40 s
   ===========================================  ======  ======  ======  ======
 
 One request of 738 exceeded 0.75 s: a 4.9 s Forsyth buffered query that the
 second pass at the same 45 points did not repeat (its max was 0.36 s). So Georgia
 keeps the SHARED clock: a one-second read slice and a four-second budget against
-a worst Fulton chain (county, containment, buffer, footprints) of about 2 s. A
-lookup end to end took a median 0.34 s (p95 0.60 s, max 1.26 s), county request
-included. ``READ_SLICE_S`` and ``LOOKUP_TIMEOUT`` are named so every request
-visibly passes them; a test pins their sum under ``config.UPSTREAM_HOST_BUDGET``.
+a worst Fulton chain (containment, buffer, footprints) of about 2 s. A
+lookup end to end took a median 0.34 s (p95 0.60 s, max 1.26 s), including
+a county request since removed. ``READ_SLICE_S`` and ``LOOKUP_TIMEOUT`` are named
+so every request visibly passes them; a test pins their sum under ``config.UPSTREAM_HOST_BUDGET``.
 
 What the adapter is worth, end to end
 -------------------------------------
@@ -242,7 +239,7 @@ What the adapter is worth, end to end
 from random residential footprints; Clayton, Chatham, Forsyth 45 each, from
 random residential parcels with a year), typed as "address, city, GA ZIP",
 geocoded through the Census matcher and ``assessor_address`` exactly as the
-product does, then looked up with no county passed:
+product does, then looked up:
 
   =====================================  =========================================
   sampled                                  210
@@ -312,10 +309,6 @@ FORSYTH_URL = ("https://services2.arcgis.com/StQaZGYzUARPnrpL/arcgis/rest/servic
                "/TylerParcels/FeatureServer/90/query")
 RICHMOND_URL = ("https://gismap.augustaga.gov/arcgis/rest/services/Map_LayersTS"
                 "/MapServer/316/query")
-#: Census TIGERweb county polygons, asked only when the caller did not say which
-#: county the point is in (a direct call). The registry passes the county it
-#: routed on, so the product never makes this request. See ``_county_at``.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 #: How long a county service may go quiet before the silence is a stall, and the
 #: budget for a whole Georgia lookup. Both are the SHARED defaults, kept on
@@ -806,10 +799,9 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
                    county_fips: str | None = None,
                    _bucket: int = 0) -> AssessorRecord | None:
     deadline = deadline_from(None, LOOKUP_TIMEOUT)
-    fips = county_fips if county_fips else _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-    if fips not in COUNTY_FIPS:
+    if county_fips not in COUNTY_FIPS:
         return None
-    county = _COUNTIES[fips]
+    county = _COUNTIES[county_fips]
     parcel = _parcel_at(county, lat, lon, address, deadline=deadline)
     if not parcel:
         return None
@@ -837,5 +829,4 @@ def url_for(county_fips: str) -> str | None:
     return county.url if county else None
 
 
-# A county passed explicitly but not in COUNTY_FIPS is answered with None, not re-routed.
 lookup = guarded_lookup("Georgia", _lookup_cached, takes_county=True)

@@ -136,12 +136,11 @@ def _lifted(monkeypatch):
 
 
 def _lookup(exact, near=(), address=None, county=MILWAUKEE, slices=None,
-            params=None, urls=None, county_answer=MILWAUKEE, exceeded=False):
+            params=None, urls=None, exceeded=False):
     """Drive ``wi.lookup()`` over recorded rows, through the real transport helper.
 
     ``exact`` is what the point lands inside; ``near`` what a buffered search
-    finds. ``county`` is what the caller passes (None makes the adapter ask
-    TIGERweb, which answers ``county_answer``).
+    finds. ``county`` is what the caller passes.
     """
     slices = [] if slices is None else slices
     params = [] if params is None else params
@@ -151,9 +150,6 @@ def _lookup(exact, near=(), address=None, county=MILWAUKEE, slices=None,
         slices.append(read_slice)
         params.append(request)
         urls.append(url)
-        if url == wi.COUNTY_URL:
-            feats = ([{"attributes": {"GEOID": county_answer}}] if county_answer else [])
-            return {"features": feats}
         if exceeded:
             raise _shared.TruncatedResponse("truncated at the transfer limit")
         rows = list(near) if request.get("distance") else list(exact)
@@ -527,23 +523,11 @@ def test_url_for_names_each_citys_own_layer():
     assert wi.url_for("55133") is None
 
 
-def test_without_a_county_the_point_is_located_first(_lifted):
+def test_without_a_county_it_covers_there_is_no_guess(_lifted):
     urls = []
-    got = _lookup([_MSN_HOUSE], address="117 PINE RIDGE TRL, MADISON, WI",
-                  county=None, county_answer=DANE, urls=urls)
-    assert got is not None and got.year_built == 1986
-    assert urls[0] == wi.COUNTY_URL and all(u == wi.MADISON_URL for u in urls[1:])
-
-
-def test_without_a_county_a_held_or_uncovered_point_is_no_answer():
-    assert _lookup([_MKE_HOUSE], county=None, county_answer=MILWAUKEE) is None
-    assert _lookup([_MKE_HOUSE], county=None, county_answer=None) is None
-
-
-def test_a_county_passed_explicitly_but_not_registered_is_not_rerouted(_lifted):
-    urls = []
+    assert _lookup([_MKE_HOUSE], county=None, urls=urls) is None
     assert _lookup([_MKE_HOUSE], county="55133", urls=urls) is None
-    assert urls == []
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -556,7 +540,6 @@ def test_every_citys_whole_budget_fits_inside_what_the_host_allows_one_service()
     from housing_label import config
     for cfg in wi.CITIES.values():
         assert cfg.timeout + cfg.read_slice < config.UPSTREAM_HOST_BUDGET, cfg.name
-    assert wi.LOOKUP_TIMEOUT + wi.READ_SLICE_S < config.UPSTREAM_HOST_BUDGET
 
 
 def test_both_cities_ask_for_more_than_the_shared_read_slice():

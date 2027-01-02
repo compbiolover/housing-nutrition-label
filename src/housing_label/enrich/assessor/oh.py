@@ -205,18 +205,15 @@ containment at 1.07 s and the slowest buffered query at 2.38 s — all of it spe
 before the first byte, which is exactly the silence a read slice bounds — so the
 slice clears it, and the budget covers the slowest pair (1.07 + 2.38 s) with
 room. **Delaware** gets a 2-second slice, because the research run
-saw a 1.79 s containment there that this run did not. A direct call that must
-first ask TIGERweb for the county (0.06-0.08 s; the registry always passes the
-county, so the product never makes it) starts on the largest budget. Each pair,
-and the module's, is pinned under ``config.UPSTREAM_HOST_BUDGET`` by a test.
+saw a 1.79 s containment there that this run did not. Each pair is pinned
+under ``config.UPSTREAM_HOST_BUDGET`` by a test.
 
 What the adapter is worth, end to end
 -------------------------------------
 394 homes drawn at random from the layers themselves (random object ids among
 residential rows with a year; at least 40 per county, 55 in each of the two
 largest), typed as street, state and ZIP, geocoded through the Census matcher and
-``assessor_address`` exactly as the product does, then looked up with no county
-passed (so the TIGERweb request is included):
+``assessor_address`` exactly as the product does, then looked up:
 
   ==========  ======  ========  ========  =====  ==========  ===========
   county      sample  geocoded  resolved  wrong  year exact  sqft exact
@@ -326,9 +323,6 @@ LORAIN_URL = ("https://services1.arcgis.com/vGBb7WYV10mOJRNM/arcgis/rest/service
 #: auditors' records in Franklin's schema. Used for Fairfield and Licking only.
 COLUMBUS_URL = ("https://maps.columbus.gov/arcgis/rest/services"
                 "/CityServices/KeyLayers/MapServer/3/query")
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (a direct call). The registry always says.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── Ohio's shared land-use codes ───────────────────────────────────────────────
@@ -660,13 +654,6 @@ COUNTIES: dict[str, County] = {
 }
 
 COUNTY_FIPS = frozenset(COUNTIES)
-
-#: The module's own clock: the largest any county is given, which is what a
-#: lookup that must first ask which county it is in starts with. Each county's
-#: requests run on that county's ``read_slice`` and ``timeout``; a test pins every
-#: pair, and this one, under ``config.UPSTREAM_HOST_BUDGET``.
-READ_SLICE_S = max(c.read_slice for c in COUNTIES.values())
-LOOKUP_TIMEOUT = max(c.timeout for c in COUNTIES.values())
 
 
 # ── reading one row ─────────────────────────────────────────────────────────────
@@ -1014,14 +1001,10 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
     parcel is never taken.
     """
     fips = str(county_fips).strip().zfill(5) if county_fips else None
-    if fips in COUNTY_FIPS:
-        deadline = deadline_from(deadline, COUNTIES[fips].timeout)
-    else:
-        deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-        if fips is None:
-            return None
+    if fips not in COUNTY_FIPS:
+        return None
     cfg = COUNTIES[fips]
+    deadline = deadline_from(deadline, cfg.timeout)
     unit = unit_of(address)
     fetched: dict[float, list[dict]] = {}
 

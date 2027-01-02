@@ -286,9 +286,6 @@ BOULDER_URL = ("https://maps.bouldercounty.org/arcgis/rest/services"
                "/PARCELS/PARCELS_OWNER/FeatureServer/0/query")
 BOULDER_BUILDINGS_URL = ("https://maps.bouldercounty.org/arcgis/rest/services"
                          "/CamaView/PropSearch_BLDG_ATTRIBUTES/MapServer/1/query")
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (a direct call). The registry always says.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── small readers ──────────────────────────────────────────────────────────────
@@ -798,11 +795,6 @@ COUNTIES: dict[str, County] = {
 
 COUNTY_FIPS = frozenset(COUNTIES)
 
-#: The module's own clock: the largest any county is given, which is what a
-#: lookup that must first ask which county it is in starts with.
-READ_SLICE_S = max(c.read_slice for c in COUNTIES.values())
-LOOKUP_TIMEOUT = max(c.timeout for c in COUNTIES.values())
-
 
 def _douglas_vintage(buildings: list | None) -> str:
     base = "Douglas County Assessor property improvements"
@@ -1031,14 +1023,10 @@ def _lookup_cached(lat: float, lon: float, address: str | None,
                    county_fips: str | None = None,
                    _bucket: int = 0) -> AssessorRecord | None:
     fips = str(county_fips).strip().zfill(5) if county_fips else None
-    if fips in COUNTY_FIPS:
-        deadline = deadline_from(None, COUNTIES[fips].timeout)
-    else:
-        deadline = deadline_from(None, LOOKUP_TIMEOUT)
-        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-        if fips is None:
-            return None
+    if fips not in COUNTY_FIPS:
+        return None
     cfg = COUNTIES[fips]
+    deadline = deadline_from(None, cfg.timeout)
     parcel = _parcel_at(lat, lon, address, cfg, deadline=deadline)
     if parcel is None:
         return None

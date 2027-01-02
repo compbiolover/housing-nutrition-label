@@ -104,12 +104,11 @@ _UTAH_COUNTY = "49049"
 
 
 def _lookup(exact, near=(), address=None, county=_UTAH_COUNTY, slices=None,
-            params=None, urls=None, county_answer=_UTAH_COUNTY, exceeded=False):
+            params=None, urls=None, exceeded=False):
     """Drive ``ut.lookup()`` over recorded rows, through the real transport helper.
 
     ``exact`` is what the point lands inside; ``near`` what a buffered search
-    finds. ``county`` is what the caller passes (None makes the adapter ask the
-    boundaries layer, which answers ``county_answer``). ``slices``, ``params`` and
+    finds. ``county`` is what the caller passes. ``slices``, ``params`` and
     ``urls`` collect what each request was handed.
     """
     slices = [] if slices is None else slices
@@ -120,9 +119,6 @@ def _lookup(exact, near=(), address=None, county=_UTAH_COUNTY, slices=None,
         slices.append(read_slice)
         params.append(request)
         urls.append(url)
-        if url == ut.COUNTY_URL:
-            feats = [{"attributes": {"FIPS_STR": county_answer}}] if county_answer else []
-            return {"features": feats}
         if exceeded:
             # What the real get_json raises on ``exceededTransferLimit``.
             raise _shared.TruncatedResponse("services1.arcgis.com: truncated")
@@ -536,12 +532,9 @@ def test_the_field_list_is_explicit_and_carries_nothing_private():
 
 
 def test_the_requested_fields_are_what_reaches_the_service():
-    params, urls = [], []
-    _lookup([_HOUSE], params=params, urls=urls, county=None)
-    parcel_requests = [p for p, u in zip(params, urls) if u != ut.COUNTY_URL]
-    assert parcel_requests and all(p["outFields"] == ut._FIELDS for p in parcel_requests)
-    county_requests = [p for p, u in zip(params, urls) if u == ut.COUNTY_URL]
-    assert county_requests and all(p["outFields"] == "FIPS_STR" for p in county_requests)
+    params = []
+    _lookup([_HOUSE], params=params)
+    assert params and all(p["outFields"] == ut._FIELDS for p in params)
 
 
 # ── the county, and the 29 services ────────────────────────────────────────────
@@ -576,30 +569,17 @@ def test_juab_is_not_claimed_because_it_publishes_nothing_the_label_can_use():
     assert "49023" in ut.COUNTY_SERVICES
 
 
-def test_the_callers_county_picks_the_service_and_skips_the_boundary_request():
+def test_the_callers_county_picks_the_service():
     urls = []
     _lookup([_SL_HOUSE], county="49035", urls=urls)
-    assert ut.COUNTY_URL not in urls
     assert urls and all("/Parcels_SaltLake_LIR/" in u for u in urls)
 
 
-def test_without_a_county_the_point_is_located_first():
+def test_without_a_county_it_covers_there_is_no_guess():
     urls = []
-    got = _lookup([_HOUSE], county=None, urls=urls, county_answer="49049")
-    assert got is not None
-    assert urls[0] == ut.COUNTY_URL
-    assert all("/Parcels_Utah_LIR/" in u for u in urls[1:])
-
-
-def test_a_point_outside_utah_is_no_answer():
-    assert _lookup([_HOUSE], county=None, county_answer=None) is None
-    assert _lookup([_HOUSE], county=None, county_answer="56041") is None
-
-
-def test_a_county_this_adapter_does_not_claim_is_located_rather_than_trusted():
-    urls = []
-    _lookup([_HOUSE], county="17031", urls=urls)
-    assert urls[0] == ut.COUNTY_URL
+    assert _lookup([_HOUSE], county=None, urls=urls) is None
+    assert _lookup([_HOUSE], county="17031", urls=urls) is None
+    assert urls == [], "no service is asked when the county is not one of ours"
 
 
 # ── the clock ──────────────────────────────────────────────────────────────────
@@ -607,7 +587,7 @@ def test_a_county_this_adapter_does_not_claim_is_located_rather_than_trusted():
 
 def test_every_request_passes_the_modules_read_slice():
     slices = []
-    assert _lookup([_HOUSE], slices=slices, county=None) is not None
+    assert _lookup([_HOUSE], slices=slices) is not None
     assert slices and all(s == ut.READ_SLICE_S for s in slices), slices
 
 
@@ -620,14 +600,12 @@ def test_the_whole_budget_fits_inside_what_the_host_allows_one_service():
 
 
 def test_every_request_shares_one_clock_started_once():
-    """County, containment and buffer all run against one deadline — the budget is a
+    """Containment and buffer both run against one deadline — the budget is a
     ceiling on the whole lookup, not an allowance each request gets afresh."""
     seen = []
 
     def note(url, request, deadline, read_slice=None):
         seen.append(deadline)
-        if url == ut.COUNTY_URL:
-            return {"features": [{"attributes": {"FIPS_STR": "49049"}}]}
         return {"features": []}
 
     ut._lookup_cached.cache_clear()
@@ -635,11 +613,11 @@ def test_every_request_shares_one_clock_started_once():
     _shared.get_json = note
     try:
         started = time.monotonic()
-        ut.lookup(*_POINT, "924 E 100 N, PROVO, UT")
+        ut.lookup(*_POINT, "924 E 100 N, PROVO, UT", _UTAH_COUNTY)
     finally:
         _shared.get_json = saved
         ut._lookup_cached.cache_clear()
-    assert len(seen) == 3, f"expected county, containment and buffer, got {len(seen)}"
+    assert len(seen) == 2, f"expected containment and buffer, got {len(seen)}"
     assert len(set(seen)) == 1, "each request was handed its own budget"
     assert abs((seen[0] - started) - ut.LOOKUP_TIMEOUT) < 0.5
 
@@ -655,7 +633,6 @@ def test_the_service_falling_over_is_not_evidence_of_absence():
     saved = _shared.get_json
     _shared.get_json = boom
     try:
-        assert ut.lookup(*_POINT, "924 E 100 N, PROVO, UT") is None
         assert ut.lookup(*_POINT, "924 E 100 N, PROVO, UT", "49049") is None
     finally:
         _shared.get_json = saved

@@ -118,8 +118,7 @@ _Y_CONDO = {"VAL_PARID": "111   483", "SITEADDRES": "2520 CALLAWAY CT", "UNIT": 
 _POINT = (33.79, -84.36)
 
 
-def _lookup(county, exact, near=(), footprints=(), address=None, *, calls=None,
-            pass_county=True, county_at=None):
+def _lookup(county, exact, near=(), footprints=(), address=None, *, calls=None):
     """Drive ``ga.lookup()`` over recorded rows.
 
     ``exact`` is what the point lands inside; ``near`` is what a buffered search
@@ -127,15 +126,12 @@ def _lookup(county, exact, near=(), footprints=(), address=None, *, calls=None,
     answered through the real transport helper, so the field lists, the id
     filter, the unit filter and the parcel choice are exercised rather than
     stepped over. ``calls``, when passed, collects (url, params, deadline, slice)
-    for every request. ``county_at`` is what TIGERweb answers when the caller
-    passes no county.
+    for every request.
     """
     calls = [] if calls is None else calls
 
     def fake(url, params, deadline, read_slice=None):
         calls.append((url, params, deadline, read_slice))
-        if url == ga.COUNTY_URL:
-            return {"features": [{"attributes": {"GEOID": county_at or county}}]}
         if url == ga.FULTON_STRUCTURES_URL:
             return {"features": [{"attributes": a} for a in footprints]}
         rows = list(near) if params.get("distance") else list(exact)
@@ -145,9 +141,7 @@ def _lookup(county, exact, near=(), footprints=(), address=None, *, calls=None,
     saved = _shared.get_json
     _shared.get_json = fake
     try:
-        if pass_county:
-            return ga.lookup(*_POINT, address, county_fips=county)
-        return ga.lookup(*_POINT, address)
+        return ga.lookup(*_POINT, address, county_fips=county)
     finally:
         _shared.get_json = saved
         ga._lookup_cached.cache_clear()
@@ -446,19 +440,13 @@ def test_a_held_county_is_answered_with_nothing_and_asked_nothing():
            "structsize": 2013.0}
     assert _lookup(RICHMOND, [row], calls=calls) is None
     assert calls == [], "a held county must not even be queried"
-    assert _lookup(RICHMOND, [row], calls=calls, pass_county=False) is None
-    assert all(u == ga.COUNTY_URL for u, *_ in calls)
 
 
-def test_without_a_county_the_point_is_routed_by_tigerweb():
+def test_without_a_county_it_covers_there_is_no_guess():
     calls = []
-    got = _lookup(CLAYTON, [_C_HOUSE], calls=calls, pass_county=False)
-    assert got is not None and got.year_built == 1962
-    assert [u for u, *_ in calls][:2] == [ga.COUNTY_URL, ga.CLAYTON_URL]
-
-
-def test_a_point_tigerweb_places_in_an_unanswered_county_gets_nothing():
-    assert _lookup(CLAYTON, [_C_HOUSE], pass_county=False, county_at="13135") is None
+    assert _lookup(None, [_C_HOUSE], calls=calls) is None
+    assert _lookup("13135", [_C_HOUSE], calls=calls) is None
+    assert calls == [], "no service is asked when the county is not one of ours"
 
 
 # ── privacy: the field lists ────────────────────────────────────────────────────

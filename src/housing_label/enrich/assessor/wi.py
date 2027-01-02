@@ -273,9 +273,6 @@ MILWAUKEE_URL = ("https://milwaukeemaps.milwaukee.gov/arcgis/rest/services"
                  "/property/parcels_mprop/MapServer/2/query")
 MADISON_URL = ("https://maps.cityofmadison.com/arcgis/rest/services"
                "/Public/OPEN_DATA2/FeatureServer/0/query")
-#: Census TIGERweb counties, asked only when the caller did not say which county
-#: the point is in (a direct call). The registry always says.
-COUNTY_URL = _shared.TIGER_COUNTY_URL
 
 
 # ── reading a Milwaukee MPROP row ──────────────────────────────────────────────
@@ -572,12 +569,6 @@ _HELD_FOR_COVERAGE = frozenset({"55079", "55025"})
 
 COUNTY_FIPS = frozenset(CITIES) - _HELD_FOR_COVERAGE
 
-#: The module's own clock: the largest any city is given, which is what a lookup
-#: that must first ask which county it is in starts with. Each city's requests
-#: run on that city's pair; a test pins every pair under the host budget.
-READ_SLICE_S = max(c.read_slice for c in CITIES.values())
-LOOKUP_TIMEOUT = max(c.timeout for c in CITIES.values())
-
 
 # ── candidates ─────────────────────────────────────────────────────────────────
 
@@ -684,17 +675,11 @@ def _parcel_at(lat: float, lon: float, address: str | None = None,
     parcel is never taken. A county passed explicitly but not registered is
     answered with None, not re-routed.
     """
-    if county_fips:
-        fips = str(county_fips).strip().zfill(5)
-        if fips not in COUNTY_FIPS:
-            return None
-        deadline = deadline_from(deadline, CITIES[fips].timeout)
-    else:
-        deadline = deadline_from(deadline, LOOKUP_TIMEOUT)
-        fips = _shared.county_at(lat, lon, COUNTY_FIPS, deadline=deadline)
-        if fips is None:
-            return None
+    fips = str(county_fips).strip().zfill(5) if county_fips else None
+    if fips not in COUNTY_FIPS:
+        return None
     cfg = CITIES[fips]
+    deadline = deadline_from(deadline, cfg.timeout)
     unit = unit_of(address)
     fetched: dict[float, list[dict]] = {}
 

@@ -633,30 +633,6 @@ def select_parcel(fetch, address: str | None, address_of, locality=frozenset()):
     return hits[0] if len(hits) == 1 else None
 
 
-#: Census TIGERweb's county polygons, for an adapter called without a county.
-TIGER_COUNTY_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services"
-                    "/TIGERweb/State_County/MapServer/1/query")
-
-
-def county_at(lat: float, lon: float, counties, *, deadline: float,
-              url: str = TIGER_COUNTY_URL, field: str = "GEOID") -> str | None:
-    """The FIPS of the one county in ``counties`` this point is in, or None.
-
-    Only for a caller that did not say: the registry passes the county it routed
-    on to an adapter whose ``lookup`` accepts it, so in the product this request
-    is never made.
-    """
-    body = get_json(url, {
-        "geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint",
-        "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
-        "outFields": field, "returnGeometry": "false", "f": "json",
-    }, deadline, _READ_SLICE_S) or {}
-    found = {str(((f or {}).get("attributes") or {}).get(field) or "").strip()
-             for f in (body.get("features") or [])}
-    found &= counties
-    return found.pop() if len(found) == 1 else None
-
-
 def norm_unit(unit) -> str:
     """A unit for comparison: letters and digits only, uppercased. Leading zeros
     are kept, because "01" and "1" can be two units in one building."""
